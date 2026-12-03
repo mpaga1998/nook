@@ -1,6 +1,5 @@
 import type { Pin, PinCategory } from "./pinTypes";
 import { supabase } from "../../lib/supabaseClient";
-import { calculateAge } from "../profile/profileApi";
 
 type DbPinRow = {
   id: string;
@@ -24,7 +23,7 @@ type DbPinRow = {
     username: string | null;
     role: "traveler" | "hostel";
     hostel_name: string | null;
-    dob: string | null;
+    age: number | null;
     handle: string | null;
   } | null;
 
@@ -68,7 +67,7 @@ export type PinFilters = {
    * an authenticated user who has a profile row.
    */
   creatorType?: "traveler" | "hostel";
-  // NOTE: ageRanges is intentionally absent. Age is computed from profiles.dob
+  // NOTE: ageRanges is intentionally absent. Age comes from profiles.age (kept in sync with dob by a DB trigger; dob itself is private)
   // in the mapping layer — there is no created_by_age column in the database.
   // Age filtering stays in the client-side useMemo inside useMapPins.
 };
@@ -78,7 +77,7 @@ export type PinFilters = {
 const SELECT_DEFAULT = `
   id, title, description, category, lat, lng, created_at, created_by, bookmark_count,
   report_count, comment_count, tips, image_urls, source_url, source_author, source_platform,
-  profiles:created_by (id, username, role, hostel_name, dob, handle),
+  profiles:created_by (id, username, role, hostel_name, age, handle),
   reaction_counts:pin_reaction_counts (likes_count, dislikes_count)
 `;
 
@@ -87,7 +86,7 @@ const SELECT_DEFAULT = `
 const SELECT_INNER = `
   id, title, description, category, lat, lng, created_at, created_by, bookmark_count,
   report_count, comment_count, tips, image_urls, source_url, source_author, source_platform,
-  profiles:created_by!inner (id, username, role, hostel_name, dob, handle),
+  profiles:created_by!inner (id, username, role, hostel_name, age, handle),
   reaction_counts:pin_reaction_counts (likes_count, dislikes_count)
 `;
 
@@ -157,7 +156,7 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
         row.profiles?.role === "hostel"
           ? row.profiles?.hostel_name ?? "Hostel"
           : row.profiles?.username ?? "Traveler",
-      createdByAge: row.profiles?.dob ? calculateAge(row.profiles.dob) : null,
+      createdByAge: row.profiles?.age ?? null,
       createdByHandle: row.profiles?.handle ?? null,
 
       // ✅ now works
