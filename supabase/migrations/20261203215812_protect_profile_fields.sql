@@ -49,7 +49,7 @@ create trigger trg_profiles_guard
   for each row execute function public.fn_profiles_guard();
 
 -- Backfill age for existing rows (runs as owner, so the guard allows it).
-update public.profiles set dob = dob;
+update public.profiles set dob = dob where dob is not null or age is not null;
 
 create or replace function public.get_my_profile()
  returns setof public.profiles
@@ -76,6 +76,5 @@ revoke execute on function public.is_admin() from public, anon;
 grant execute on function public.get_my_profile() to authenticated;
 grant execute on function public.is_admin() to authenticated;
 
-drop policy pin_reports_select_own_or_admin on public.pin_reports;
-create policy pin_reports_select_own_or_admin on public.pin_reports as permissive for select to authenticated
+alter policy pin_reports_select_own_or_admin on public.pin_reports
   using (((reporter_id = auth.uid()) OR public.is_admin()));
