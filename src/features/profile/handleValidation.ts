@@ -7,7 +7,7 @@
  *   - Reject reserved names (admin, api, etc.) without a migration
  *
  * Keep the regex in sync with the DB CHECK in
- * supabase/migrations/20260428_add_public_profile_fields.sql.
+ * supabase/migrations_archive/20260428_add_public_profile_fields.sql.
  */
 
 export const HANDLE_REGEX = /^[a-z0-9_-]{3,30}$/;
