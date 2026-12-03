@@ -5,7 +5,7 @@ Do phases top-to-bottom; each assumes the previous is done.
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done
 
-**Progress:** 32 / 50 steps complete — **Phase 1 ✅ · Phase 2 ✅ · Phase 3 ✅ · Phase 5 ✅**
+**Progress:** 38 / 50 steps complete — **Phase 1 ✅ · Phase 2 ✅ · Phase 3 ✅ · Phase 4 ✅ · Phase 5 ✅ · Phase 6 [5/6] · Phase 7 [2/4] · Phase 9 [1/4]**
 
 ---
 
@@ -83,8 +83,8 @@ Before real users land.
 
 Can happen in parallel with earlier phases, but must be decided before fundraising.
 
-- [ ] **7.1** Pick a niche and commit. Candidates: backpacker/hostel 18-35 (half-built already), solo-travel safety + community, long-term nomad routes. Rewrite landing page and empty states around it.
-- [ ] **7.2** Reshape onboarding for the wedge. E.g. backpacker-focused signup asks "what region next?" and seeds map + suggests people to follow.
+- [x] **7.1** Pick a niche and commit — backpackers 18-35 in Europe, with the "secluded corner / hidden gems" framing. Wedge committed across (a) brand copy: InitialPage subtitle changed from generic *"Discover amazing places…"* to *"Hidden corners, shared by travelers who actually went."*, primary CTA from *"Create your custom travel itinerary!"* to *"Plan the trip the algorithm wouldn't give you"*, plus an `index.html` `<title>` rename. (b) AI persona: `api/lib/prompts.ts` system prompt rewritten to open as *"You are nook's itinerary planner — built for backpackers, biased toward hidden corners over tourist traps."*, with a six-bullet **NOOK STYLE** block governing every recommendation: prefer-quieter-equivalent, local-first food, walking/transit over taxis, evening = small-bars-default-with-nightlife-exception, community-pins-as-highest-priority, vocabulary blacklist (*iconic / must-see / world-famous / amazing / unforgettable*). (c) Trip-shape commitments: new "What's the vibe?" picker at the top of the itinerary form with six backpacker-coded values (Solo wanderer / Hostel-hop / Friends on a budget / Slow-travel / First time abroad / Work-exchange), each injecting kind-specific bias rules into the prompt. Hostel-hop overrides accommodation budget; slow-travel overrides pace. Override-precedence rule placed at top of NOOK STYLE so trip-shape and explicit user intent (notes/interests) deterministically beat budget/pace defaults. Form gracefully hides the picker for hostel-role accounts. (d) Quality fixes from real-output review: famous-within-its-scene framed as the wedge (not the violation), interests upgraded from "tailor" to "commitments," late-night activities count as the day's main activity (not extra), evening-quiet default carves an exception when nightlife is listed. (e) Analytics: `itinerary_generated` event tagged with `tripType` so we can measure which sub-audience the wedge actually attracts. Empty-states rewrite deferred to Phase 9.3 — the wedge is *committed* in the surfaces a new user lands on, but every empty state across the app is a Phase 9 polish pass.
+- [x] **7.2** Reshape onboarding for the wedge — scoped down from the original "destination picker + suggest people to follow" framing because (a) the destination picker already exists as the "Where next?" CTA on InitialPage and (b) suggesting curators/hostels to follow is premature when neither group has joined the platform yet (users-first strategy: people attract hostels, not vice versa). Replaced with a "lead with the AI" pattern: small dismissable welcome banner on InitialPage that surfaces only for first-time visitors (`localStorage.nook_welcome_dismissed` gate), copy *"First time on nook? The fastest way in: plan a trip. The AI knows the corners."*, primary CTA opens the itinerary modal directly and dismisses the banner. The AI is the only feature that gives day-one value regardless of pin density, and the wedge-aligned prompt + community-pins context means even sparse seed content surfaces inside generated itineraries. Empty-map state (9.3) reinforces the same pattern from the map side. Full onboarding (curator suggestions, region-aware seeding, profile-completion nudges) deferred until seed content + curator accounts exist — re-evaluate when ≥100 real pins and ≥5 curator/hostel accounts are live.
 - [ ] **7.3** Seed content in chosen wedge. Manually add 100-300 high-quality pins in target region(s) before launch. A community map with zero pins is dead on arrival.
 - [ ] **7.4** Unit economics doc. Avg OpenAI cost/active user/month. Free tier cap. Where paid starts. One page for the investor deck.
 
@@ -101,7 +101,7 @@ Can happen in parallel with earlier phases, but must be decided before fundraisi
 
 - [ ] **9.1** Design system. shadcn/ui (free, good) or similar. Replace inline-styled buttons/inputs/modals.
 - [ ] **9.2** Accessibility pass. ARIA labels on icon buttons, keyboard nav in modals, visible focus states, contrast audit.
-- [ ] **9.3** Empty states everywhere. "You haven't X yet — here's how to start" with CTAs.
+- [x] **9.3** Empty states everywhere. Most surfaces already shipped empty states through earlier phases (FeedPage "Your feed is waiting" with explore-map CTA in 5.3, NotificationsPage "No notifications yet" in 5.4, BookmarkedPinsTab + SavedItinerariesTab in 3.4, PublicProfilePage 404 + per-section emptiness in 5.1). The final gap was the map itself: a brand-new user signing up could land on a region with no pins and see a blank canvas with no path forward. New `src/features/map/MapEmptyState.tsx` — small non-blocking card positioned absolutely near the bottom-center of the map, renders when `filteredPins.length === 0 && !loading && mapRef.current` is set. Two CTAs: *"Plan a trip in this area"* opens the itinerary modal (already mounted in MapView), and *"Drop the first pin"* seeds a draft pin at the current map center via the existing setDraft() flow. Pointer-events scoped to the card so map interaction stays intact behind it. The empty state vanishes naturally the moment a pin appears in the viewport — no explicit dismiss needed.
 - [ ] **9.4** Performance pass. Lighthouse run, fix obvious wins (lazy-load itinerary modal, memoize marker list, etc.).
 
 ---
@@ -124,4 +124,4 @@ Can happen in parallel with earlier phases, but must be decided before fundraisi
 
 ---
 
-*Last updated: 2026-04-25 (Phase 3.3 / 3.4 / 3.5 shipped — toasts + skeletons + image compression / transforms.)*
+*Last updated: 2026-05-05 (Phase 4 ✅ · Phase 5 ✅ · Phase 6 [5/6] — Sentry, Vercel Analytics, Playwright, CI, husky. Phase 7 Trip Type feature shipped.)*

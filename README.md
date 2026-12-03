@@ -1,165 +1,106 @@
-# travelBuddy
+# nook
 
-A full-stack travel planning app that combines an interactive map UI with authenticated user profiles and AI-assisted itinerary generation.
+A community map for travelers. Drop pins on places you love — restaurants, viewpoints, beaches, hidden gems — with photos, tips, and reactions. Browse what other travelers and local hostels have pinned, plan trips with AI-generated itineraries, and build a personal "want-to-visit" list.
 
-- **Frontend:** React + TypeScript + Vite
-- **Backend:** Node/Express (TypeScript)
-- **Auth & DB:** Supabase
-- **Maps:** Mapbox GL
-- **AI:** OpenAI (server-side)
-- **State:** Zustand
+## Stack
 
----
+| Layer | Tech |
+|---|---|
+| Frontend | React 18 + TypeScript, Vite |
+| Map | Mapbox GL JS |
+| Backend (API routes) | Vercel Serverless Functions (`api/`) |
+| Database + Auth | Supabase (Postgres + Row-Level Security) |
+| AI | OpenAI (itinerary generation, place extraction) |
+| Error tracking | Sentry (optional) |
+| E2E tests | Playwright |
 
-## Features
+## Getting started
 
-- **Supabase Auth** (login/signup) and session-based routing
-- **User Profiles** in a `profiles` table (auto-created if missing)
-- **Map-based UI** (Mapbox GL) for exploring / planning travel
-- **AI itinerary generation** via a server-side OpenAI integration
-- Optional dev helpers for **ngrok** tunneling during development
+### 1. Prerequisites
 
----
+- Node 18+
+- A [Supabase](https://supabase.com) project
+- A [Mapbox](https://mapbox.com) account (public token)
+- An [OpenAI](https://platform.openai.com) API key
+- [Vercel CLI](https://vercel.com/docs/cli) (`npm i -g vercel`) for local API routes
 
-## Tech Stack
+### 2. Environment variables
 
-### Frontend
-- React 18 + TypeScript
-- Vite dev server
+```bash
+cp .env.example .env
+```
 
-### Backend
-- Express server written in TypeScript
-- Loads environment variables and calls OpenAI from the server (so your API key stays off the client)
+Fill in every value in `.env` — see `.env.example` for descriptions. The required ones are:
 
-### Data/Auth
-- Supabase (`@supabase/supabase-js`)
-- Uses a `profiles` table and a small “self-heal” flow to create a row if one doesn’t exist.
+| Variable | Where to get it |
+|---|---|
+| `VITE_SUPABASE_URL` | Supabase → Project Settings → API |
+| `VITE_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API (**server-only, never commit**) |
+| `VITE_MAPBOX_TOKEN` | Mapbox → Tokens |
+| `OPENAI_API_KEY` | platform.openai.com → API keys |
 
----
+`VITE_SENTRY_DSN` and `SENTRY_DSN` are optional — leave empty to disable error tracking.
 
-## Repository Structure (high level)
+### 3. Database
 
-- `src/` – React frontend
-  - `src/lib/supabaseClient.ts` – creates the Supabase client (requires env vars)
-  - `src/lib/ensureProfile.ts` – ensures the authenticated user has a `profiles` row
-  - `src/features/...` – app features (auth, map, profile, etc.)
-- `server/` – Express backend (TypeScript)
-  - `server/index.ts` – backend entrypoint (started by `npm run dev`)
-  - `server/services/openaiService.ts` – OpenAI itinerary generation logic
-- `api/` – serverless-style API code (used for deployment patterns like Vercel)
-  - `api/lib/openai.ts` – OpenAI itinerary generation pipeline utilities
-- `supabase/` – local Supabase config / seed
-- `SUPABASE_MIGRATION.md` – notes for updating the DB schema (example: DOB field)
+Apply all migrations in order:
 
----
+```bash
+supabase db push
+# or manually run files in supabase/migrations/ against your project
+```
 
-## Getting Started
-
-### 1) Install dependencies
+### 4. Install & run
 
 ```bash
 npm install
-```
 
-### 2) Configure environment variables
+# Full local dev (frontend + API routes via Vercel dev server):
+npm run dev
 
-You will need **Supabase** + **OpenAI** environment variables.
-
-Create a `.env` file in the repo root (or use your platform’s env var UI in production):
-
-```bash
-# Supabase (frontend + server)
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-
-# OpenAI (server only)
-OPENAI_API_KEY=your_openai_api_key
-
-# Optional (model override)
-OPENAI_FALLBACK_MODEL=gpt-3.5-turbo
-```
-
-Notes:
-- `VITE_...` variables are exposed to the frontend by Vite.
-- `OPENAI_API_KEY` must **never** be used in the browser—this project reads it server-side.
-
-### 3) Run the app (recommended)
-
-Runs backend + frontend together:
-
-```bash
-npm run dev:all
-```
-
-This starts:
-- Backend on `http://localhost:3000`
-- Frontend on `http://localhost:5173`
-
-### Alternative: run separately
-
-Frontend only:
-
-```bash
+# Frontend only (no API routes):
 npm run dev:frontend
 ```
 
-Backend only:
+The app runs at `http://localhost:3000` (Vercel dev) or `http://localhost:5173` (Vite only).
+
+### 5. E2E tests
 
 ```bash
-npm run dev
+# First time only — install Playwright browsers:
+npm run test:e2e:install
+
+# Run all tests (headless):
+npm run test:e2e
+
+# Interactive UI mode:
+npm run test:e2e:ui
 ```
 
----
+Tests expect the dev server to be running on `http://localhost:3000`.
 
-## Supabase setup
+## Deploying to Vercel
 
-You’ll need a Supabase project with a `profiles` table.
+1. Push the repo to GitHub and import it in the [Vercel dashboard](https://vercel.com/new).
+2. Set all environment variables from `.env.example` in **Project Settings → Environment Variables**.
+3. Vercel auto-detects the Vite frontend and serves `api/` as serverless functions — no extra config needed.
+4. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MAPBOX_TOKEN` for the **Production** environment; `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` for **Server** (non-VITE) only.
 
-### Migration example: Date of Birth (DOB)
+## Project structure
 
-If you want to add DOB support, see:
-- `SUPABASE_MIGRATION.md`
-
----
-
-## Deployment notes
-
-This repo includes both:
-- `server/` (Express server) for local/full server deployments
-- `api/` (serverless-style code) which can be used for platforms like Vercel
-
-Pick one deployment approach and ensure environment variables are set in the hosting provider.
-
----
-
-## Troubleshooting
-
-### “Missing Supabase env vars…”
-
-Make sure you set:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
-The app throws early if these are missing (see `src/lib/supabaseClient.ts`).
-
-### “OPENAI_API_KEY is not set…”
-
-Set `OPENAI_API_KEY` in the backend/server environment.
-
----
-
-## Scripts
-
-- `npm run dev` – run backend (Express + TS)
-- `npm run dev:frontend` – run frontend (Vite)
-- `npm run dev:all` – run both concurrently
-- `npm run dev:ngrok` – backend + frontend + ngrok tunnels
-- `npm run build` – typecheck + build frontend
-- `npm run lint` – run ESLint
-- `npm run preview` – preview the built frontend
-
----
-
-## License
-
-Add a license if you plan to open-source this project (e.g., MIT).
+```
+src/
+  app/            # (reserved)
+  components/     # Shared UI primitives
+  features/       # Feature modules (map, pins, itinerary, profile, …)
+  lib/            # Shared utilities and Supabase client
+  pages/          # Top-level page components
+api/
+  lib/            # Shared server utilities (auth, rate limiting, OpenAI, …)
+  itinerary/      # AI itinerary generation endpoints
+  pins/           # Pin CRUD endpoints
+  social/         # (upcoming) Social URL extraction
+supabase/
+  migrations/     # Postgres migrations (apply in order)
+```

@@ -1,11 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "rm -f package-lock.json && npm install",
+  "installCommand": "npm ci",
   "functions": {
     "api/itinerary.ts": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/itinerary/save.ts": {
+      "maxDuration": 30
+    },
+    "api/social/extract.ts": {
       "maxDuration": 30
     }
   },

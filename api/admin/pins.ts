@@ -3,6 +3,8 @@ import dotenv from 'dotenv';
 import { requireAdmin } from '../lib/requireAdmin.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { captureApiError } from '../lib/sentryServer.js';
+import { applyCors } from '../lib/cors.js';
+import { createLogger } from '../lib/log.js';
 
 dotenv.config();
 
@@ -107,10 +109,7 @@ export default async function handler(
   req: VercelRequest,
   res: VercelResponse
 ): Promise<void> {
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  applyCors(req, res, { methods: 'GET, OPTIONS', headers: 'Authorization, Content-Type' });
 
   if (req.method === 'OPTIONS') {
     res.status(200).end();
@@ -157,7 +156,7 @@ export default async function handler(
     res.status(200).json({ success: true, reported, hidden });
   } catch (err) {
     captureApiError(err);
-    console.error('🛡️ [ADMIN] /api/admin/pins failed:', err);
+    createLogger(req).error({ err }, 'ADMIN: /api/admin/pins failed');
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : 'Failed to load admin pins',

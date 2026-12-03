@@ -15,6 +15,9 @@ import { buildPracticalContext } from './lib/practicalContext.js';
 import { buildBudgetContext } from './lib/budgetContext.js';
 import { moderateText, MODERATION_REJECTION_MESSAGE } from './lib/moderation.js';
 import { captureApiError } from './lib/sentryServer.js';
+import { applyCors } from './lib/cors.js';
+import { createLogger, logger } from './lib/log.js';
+import { buildTripKey, getCachedItinerary, setCachedItinerary } from './lib/itineraryCache.js';
 
 // Load environment variables
 dotenv.config();
@@ -33,12 +36,12 @@ async function fetchFirstName(userId: string): Promise<string | undefined> {
       .eq('id', userId)
       .single();
     if (error) {
-      console.warn('⚠️ [ITINERARY] profile lookup failed:', error.message);
+      logger.warn({ err: error.message }, 'ITINERARY: profile lookup failed');
       return undefined;
     }
     return data?.first_name || undefined;
   } catch (e) {
-    console.warn('⚠️ [ITINERARY] profile lookup threw:', e instanceof Error ? e.message : e);
+    logger.warn({ err: e instanceof Error ? e.message : e }, 'ITINERARY: profile lookup threw');
     return undefined;
   }
 }
@@ -47,19 +50,9 @@ export default async function handler(
   req: VercelRequest,
   res: VercelResponse
 ): Promise<void> {
-  // Enable CORS
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader(
-    'Access-Control-Allow-Methods',
-    'GET,OPTIONS,PATCH,DELETE,POST,PUT'
-  );
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Authorization, X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-  );
+  applyCors(req, res);
+  const log = createLogger(req);
 
-  // Handle preflight requests
   if (req.method === 'OPTIONS') {
     res.status(200).end();
     return;
@@ -103,16 +96,7 @@ export default async function handler(
       tripType: body.tripType,
     };
 
-    console.log('📝 [API] Received itinerary request:', {
-      userId: user.id,
-      arrival: `${tripInput.arrival?.location} on ${tripInput.arrival?.date} at ${tripInput.arrival?.time || 'unspecified'}`,
-      departure: `${tripInput.departure?.location} on ${tripInput.departure?.date} at ${tripInput.departure?.time || 'unspecified'}`,
-      stops: tripInput.stops,
-      attractions: tripInput.desiredAttractions,
-      pace: tripInput.travelPace,
-      budget: tripInput.budget,
-      tripType: tripInput.tripType ?? 'unspecified',
-    });
+    log.info({ userId: user.id, arrival: tripInput.arrival?.location, departure: tripInput.departure?.location, stops: tripInput.stops, pace: tripInput.travelPace, budget: tripInput.budget, tripType: tripInput.tripType ?? 'unspecified' }, 'ITINERARY: Request received');
 
     // Validation
     if (!tripInput.arrival?.date || !tripInput.departure?.date) {
@@ -122,6 +106,27 @@ export default async function handler(
         error: 'Arrival and departure dates are required',
       };
       res.status(400).json(response);
+      return;
+    }
+
+    // ⚡ Itinerary cache check — if the same user submitted this exact trip
+    // within the last 24 hours, serve the cached result and skip all I/O.
+    const tripKey = buildTripKey(tripInput);
+    const cachedMarkdown = await getCachedItinerary(user.id, tripKey);
+    if (cachedMarkdown) {
+      log.info({ tripKey: tripKey.slice(0, 8) }, 'ITINERARY: Serving from cache');
+      const wantsCachedStream = (req.headers.accept ?? '').includes('text/plain');
+      if (wantsCachedStream) {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('X-Itinerary-Cache', 'hit');
+        res.status(200);
+        res.write(cachedMarkdown);
+        res.end();
+      } else {
+        res.setHeader('X-Itinerary-Cache', 'hit');
+        res.status(200).json({ success: true, itinerary: cachedMarkdown });
+      }
       return;
     }
 
@@ -140,12 +145,7 @@ export default async function handler(
     if (userText) {
       const moderation = await moderateText(userText);
       if (moderation.flagged) {
-        console.warn(
-          '🛡️ [ITINERARY] Rejected for',
-          user.id,
-          'categories:',
-          moderation.categories?.join(', ') ?? '(none)'
-        );
+        log.warn({ userId: user.id, categories: moderation.categories }, 'ITINERARY: Request rejected by moderation');
         const response: ItineraryResponse = {
           success: false,
           itinerary: '',
@@ -175,14 +175,7 @@ export default async function handler(
       tripInput.departure.date,
       allLocations
     );
-    console.log('🌍 [TRAVEL CONTEXT]', {
-      country: travelContext.countryName,
-      currency: travelContext.currency,
-      units: travelContext.units,
-      holidays: travelContext.holidays.length,
-      religiousPeriods: travelContext.religiousPeriods.length,
-      transportHints: travelContext.transportHints.length,
-    });
+    log.info({ country: travelContext.countryName, currency: travelContext.currency, holidays: travelContext.holidays.length }, 'ITINERARY: Travel context built');
 
     // B1 + B2: Fetch real nearby places; share geocoded coords with community pins
     // to avoid a second round of Mapbox geocoding. Both are best-effort —
@@ -196,8 +189,7 @@ export default async function handler(
       placesContext.geocodedCoords,
       tripInput.interests
     );
-    console.log('📍 [PLACES]', placesContext.byLocation.map((l) => `${l.location.split(',')[0]}: ${l.restaurants.length}r/${l.cafes.length}c/${l.attractions.length}a`));
-    console.log('💎 [COMMUNITY PINS]', communityPinsContext.pins.length, 'pins found');
+    log.info({ locations: placesContext.byLocation.map((l) => l.location.split(',')[0]), communityPins: communityPinsContext.pins.length }, 'ITINERARY: Places + community pins fetched');
 
     // C1: Weather — runs in parallel with community-pins fetch above; reuses
     // geocoded coords from B1 so no extra Mapbox calls are needed. Best-effort.
@@ -222,8 +214,7 @@ export default async function handler(
       tripInput.budget as 'budget' | 'mid-range' | 'luxury' | undefined,
       travelContext.currency
     );
-    console.log('🧳 [PRACTICAL]', practicalContext ? `${practicalContext.countryName} found` : 'no data');
-    console.log('💰 [BUDGET CAL]', budgetContext ? `${budgetContext.countryName} ${budgetContext.costBand}` : 'no data');
+    log.info({ hasPractical: !!practicalContext, hasBudget: !!budgetContext, costBand: budgetContext?.costBand }, 'ITINERARY: Practical + budget context ready');
 
     // If the client asked for streaming (default for our UI), push tokens as
     // they arrive. Otherwise fall back to the old JSON-blob response for any
@@ -248,8 +239,9 @@ export default async function handler(
       }
 
       const firstName = await firstNamePromise;
-      console.log('⏱️ [TIMING] Starting itinerary stream...');
+      log.info('ITINERARY: Starting stream');
 
+      let streamedMarkdown = '';
       await generateItinerary(tripInput, {
         firstName,
         travelContext,
@@ -259,26 +251,28 @@ export default async function handler(
         practicalContext,
         budgetContext,
         onToken: (delta) => {
+          streamedMarkdown += delta;
           res.write(delta);
         },
       });
 
       const generationTime = Date.now() - routeStartTime;
-      console.log(
-        `⏱️ [TIMING] API TOTAL TIME: ${generationTime}ms (${(generationTime / 1000).toFixed(2)}s)`
-      );
+      log.info({ durationMs: generationTime }, 'ITINERARY: Stream complete');
       res.end();
+
+      // Write to cache after the response is sent (non-blocking).
+      void setCachedItinerary(user.id, tripKey, streamedMarkdown);
       return;
     }
 
     // Legacy JSON path — buffer the full result, return one response.
     const firstName = await firstNamePromise;
-    console.log('⏱️ [TIMING] Starting itinerary generation (non-stream)...');
+    log.info('ITINERARY: Starting non-stream generation');
     const itinerary = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext });
     const generationTime = Date.now() - routeStartTime;
-    console.log(
-      `⏱️ [TIMING] API TOTAL TIME: ${generationTime}ms (${(generationTime / 1000).toFixed(2)}s)`
-    );
+    log.info({ durationMs: generationTime }, 'ITINERARY: Non-stream generation complete');
+    // Cache the result (non-blocking).
+    void setCachedItinerary(user.id, tripKey, itinerary);
 
     const response: ItineraryResponse = {
       success: true,
@@ -286,7 +280,7 @@ export default async function handler(
     };
     res.status(200).json(response);
   } catch (error) {
-    console.error('Itinerary generation error:', error);
+    log.error({ err: error instanceof Error ? error.message : error }, 'ITINERARY: Generation error');
     captureApiError(error, { userId: user.id });
 
     let statusCode = 500;

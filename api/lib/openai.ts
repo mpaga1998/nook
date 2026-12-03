@@ -3,8 +3,9 @@
  * Implements the structured itinerary generation pipeline
  */
 
-import OpenAI from 'openai';
+import { logger } from './log.js';
 import { TripInput } from './types.js';
+import { streamCompletion } from './llm.js';
 import { validateTripInput, calculateNights } from './inputValidation.js';
 import { buildSystemPrompt, buildUserPrompt } from './prompts.js';
 import type { TravelContext } from './travelContext.js';
@@ -14,10 +15,6 @@ import type { WeatherContext } from './weatherContext.js';
 import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
 export interface GenerationResult {
   markdown: string;
   suggestions: string[];
@@ -25,18 +22,23 @@ export interface GenerationResult {
 
 /**
  * Pick a max_tokens budget sized to the trip length.
- * Each day needs ~700 tokens to cover: activity blocks, 2-3 restaurant
- * suggestions per meal, a cost table, and smart tips. Add 800 tokens of
- * fixed overhead for the intro, outro, and before-you-go section.
- * Floor at 1500 (covers the fixed overhead for any 1-day trip).
- * Cap at 8000 — well inside gpt-4o-mini's 16k output limit while keeping
- * the worst-case cost reasonable.
+ *
+ * Measured reality (P1 usage logs, 2026-07-14): the nook prompt style writes
+ * ~2,000–3,000 tokens per day — per-meal restaurant options, cost lines,
+ * venue links, and tips add up fast. The old 1,100/day estimate truncated a
+ * multi-day Mumbai itinerary at Day 2 morning. Budget generously: the cost
+ * delta is ~1 cent at gpt-4o-mini output pricing, and undersizing burns the
+ * FULL cost anyway while delivering a broken result.
+ *
+ * Cap at 16000 (gpt-4o-mini's output ceiling is 16,384). Note the Anthropic
+ * fallback clamps to its own 8,192 limit inside llm.ts — fallback runs may
+ * still truncate very long trips, which the finishReason log makes visible.
  */
 function computeMaxTokens(input: TripInput): number {
   const nights = calculateNights(input);
   const days = Math.max(1, nights + 1);
-  const estimated = 1200 + days * 1100;
-  return Math.min(8000, Math.max(3000, estimated));
+  const estimated = 1500 + days * 2500;
+  return Math.min(16000, Math.max(4000, estimated));
 }
 
 /**
@@ -66,64 +68,58 @@ export async function generateItinerary(
     budgetContext?: BudgetContext;
   } = {}
 ): Promise<string> {
-  if (!process.env.OPENAI_API_KEY) {
-    throw new Error('OPENAI_API_KEY is not set in environment variables');
-  }
-
-  console.log('📋 [Itinerary] Generating text-based itinerary for:', input.arrival.location);
+  logger.info({ location: input.arrival.location }, 'OPENAI: Generating itinerary');
 
   // STEP 1: Validate input
   const validationErrors = validateTripInput(input);
   if (validationErrors.length > 0) {
-    console.error('❌ Input validation failed:', validationErrors);
+    logger.error({ validationErrors }, 'OPENAI: Input validation failed');
     throw new Error(
       `Input validation failed: ${validationErrors.map((e) => `${e.field}: ${e.message}`).join('; ')}`
     );
   }
 
   const firstName = options.firstName;
-  console.log('✅ Input validated. Planning for:', firstName || 'traveler');
+  logger.info({ firstName: firstName || 'traveler' }, 'OPENAI: Input validated');
 
-  // STEP 2: Stream text-based itinerary
+  // STEP 2: Stream itinerary via the LLM abstraction layer (llm.ts).
+  // Provider is controlled by LLM_PROVIDER env var (default: openai).
+  // Automatic cross-provider fallback on rate-limit / 5xx.
   try {
-    // Default bumped from gpt-3.5-turbo -> gpt-4o-mini: faster TTFT, cheaper,
-    // better quality at similar latency. OPENAI_FALLBACK_MODEL still overrides.
-    const selectedModel = process.env.OPENAI_FALLBACK_MODEL || 'gpt-5.4-mini';
     const maxTokens = computeMaxTokens(input);
-    console.log(
-      `📄 Streaming itinerary using model: ${selectedModel} (max_tokens=${maxTokens})`
-    );
+    logger.info({ maxTokens }, 'OPENAI: Streaming itinerary');
 
-    const stream = await openai.chat.completions.create({
-      model: selectedModel,
-      stream: true,
-      messages: [
-        { role: 'system', content: buildSystemPrompt() },
-        { role: 'user', content: buildUserPrompt(input, firstName, options.travelContext, options.placesContext, options.communityPinsContext, options.weatherContext, options.practicalContext, options.budgetContext) },
-      ],
-      max_completion_tokens: maxTokens,
-      temperature: 0.7,
-    });
+    const messages = [
+      { role: 'system' as const, content: buildSystemPrompt() },
+      {
+        role: 'user' as const,
+        content: buildUserPrompt(
+          input,
+          firstName,
+          options.travelContext,
+          options.placesContext,
+          options.communityPinsContext,
+          options.weatherContext,
+          options.practicalContext,
+          options.budgetContext,
+        ),
+      },
+    ];
 
     let full = '';
-    for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content;
-      if (!delta) continue;
+    for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7 })) {
       full += delta;
       options.onToken?.(delta);
     }
 
     if (!full) {
-      throw new Error('No content received from OpenAI');
+      throw new Error('No content received from LLM');
     }
 
-    console.log('✅ Itinerary streamed successfully');
+    logger.info('OPENAI: Itinerary streamed successfully');
     return full;
   } catch (error) {
-    console.error(
-      '❌ Itinerary generation failed:',
-      error instanceof Error ? error.message : error
-    );
+    logger.error({ err: error instanceof Error ? error.message : error }, 'OPENAI: Itinerary generation failed');
     throw error;
   }
 }

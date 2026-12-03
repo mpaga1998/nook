@@ -1,23 +1,40 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Toaster } from "sonner";
 import { supabase } from "./lib/supabaseClient";
 import { ensureProfile } from "./lib/ensureProfile";
 
-import { AuthPage } from "./features/auth/AuthPage";
+// ── Eager imports — shown on the critical path (every visit) ────────────────
+import { AuthPage }    from "./features/auth/AuthPage";
 import { LoadingPage } from "./features/auth/LoadingPage";
 import { InitialPage } from "./features/auth/InitialPage";
-import { MapView } from "./features/map/MapView";
-import { AdminPage } from "./features/admin/AdminPage";
-import { isCurrentUserAdmin } from "./features/admin/adminApi";
-import { TermsPage } from "./features/legal/TermsPage";
-import { GuidelinesPage } from "./features/legal/GuidelinesPage";
-import { PublicProfilePage } from "./features/profile/PublicProfilePage";
-import { FeedPage } from "./features/feed/FeedPage";
-import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { FeatureErrorBoundary } from "./components/FeatureErrorBoundary";
 import { ConfirmDialogProvider } from "./components/ConfirmDialog";
 import { PromptDialogProvider } from "./components/PromptDialog";
+
+// adminApi is called in a useEffect (not render), so we import it statically.
+// The heavy AdminPage component itself is lazy.
+import { isCurrentUserAdmin } from "./features/admin/adminApi";
+
+// ── Lazy imports — loaded only when the user navigates to that route ─────────
+// Named-export components need the `.then(m => ({ default: m.X }))` wrapper
+// so React.lazy (which expects a default export) works correctly.
+const MapView           = lazy(() => import("./features/map/MapView")
+  .then(m => ({ default: m.MapView })));
+const AdminPage         = lazy(() => import("./features/admin/AdminPage")
+  .then(m => ({ default: m.AdminPage })));
+const TermsPage         = lazy(() => import("./features/legal/TermsPage")
+  .then(m => ({ default: m.TermsPage })));
+const GuidelinesPage    = lazy(() => import("./features/legal/GuidelinesPage")
+  .then(m => ({ default: m.GuidelinesPage })));
+const PrivacyPage       = lazy(() => import("./features/legal/PrivacyPage")
+  .then(m => ({ default: m.PrivacyPage })));
+const PublicProfilePage = lazy(() => import("./features/profile/PublicProfilePage")
+  .then(m => ({ default: m.PublicProfilePage })));
+const FeedPage          = lazy(() => import("./features/feed/FeedPage")
+  .then(m => ({ default: m.FeedPage })));
+const NotificationsPage = lazy(() => import("./features/notifications/NotificationsPage")
+  .then(m => ({ default: m.NotificationsPage })));
 
 type AppPage =
   | "loading"
@@ -28,6 +45,7 @@ type AppPage =
   | "notfound"
   | "terms"
   | "guidelines"
+  | "privacy"
   | "user"
   | "feed"
   | "notifications";
@@ -134,6 +152,10 @@ export default function App() {
       setCurrentPage('guidelines');
       return;
     }
+    if (pathname === '/privacy') {
+      setCurrentPage('privacy');
+      return;
+    }
     if (parseUserHandle(pathname)) {
       setCurrentPage('user');
       return;
@@ -192,7 +214,11 @@ export default function App() {
     <ConfirmDialogProvider>
       <PromptDialogProvider>
         <Toaster position="top-center" richColors closeButton />
-        {renderPage()}
+        {/* Suspense catches lazy chunks while they load.
+            LoadingPage is eager so it renders instantly as the fallback. */}
+        <Suspense fallback={<LoadingPage onLoadingComplete={() => {}} />}>
+          {renderPage()}
+        </Suspense>
       </PromptDialogProvider>
     </ConfirmDialogProvider>
   );
@@ -263,6 +289,17 @@ export default function App() {
       );
     }
 
+    if (currentPage === "privacy") {
+      return (
+        <PrivacyPage
+          onBack={() => {
+            window.history.pushState({}, '', '/');
+            setPathname('/');
+          }}
+        />
+      );
+    }
+
     if (currentPage === "feed") {
       return (
         <FeatureErrorBoundary featureName="Feed">
@@ -292,7 +329,8 @@ export default function App() {
               window.history.pushState({}, '', '/');
               setPathname('/');
             }}
-            onOpenMap={() => {
+            onOpenMap={(center) => {
+              if (center) setMapCenter(center);
               window.history.pushState({}, '', '/');
               setPathname('/');
               setShowInitialPage(false);
@@ -342,7 +380,7 @@ export default function App() {
               window.history.pushState({}, '', '/');
               setPathname('/');
             }}
-            className="px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-semibold"
+            className="px-4 py-2 rounded-md bg-brand hover:bg-brand-600 text-white text-sm font-semibold"
           >
             Go home
           </button>

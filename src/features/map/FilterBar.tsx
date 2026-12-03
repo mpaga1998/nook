@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PinCategory } from "../pins/pinTypes";
 import { AGE_RANGES, CATEGORIES, categoryEmoji, type MapType } from "./mapConstants";
 import { useIsMobile } from "./hooks/useIsMobile";
@@ -6,6 +6,8 @@ import { useIsMobile } from "./hooks/useIsMobile";
 export type FilterBarProps = {
   onBack?: () => void;
   onLogoClick?: () => void;
+  /** Opens the "Import from link" modal. */
+  onImportLink?: () => void;
 
   mapType: MapType;
   setMapType: (t: MapType) => void;
@@ -21,8 +23,8 @@ export type FilterBarProps = {
 function ageRangeBtnClass(active: boolean, extra = "") {
   return `px-3 py-2 rounded-[10px] cursor-pointer text-[13px] min-h-[44px] whitespace-nowrap outline-none ${
     active
-      ? "border-2 border-blue-600 bg-blue-50 font-semibold text-blue-600"
-      : "border border-black/[0.18] bg-white font-medium text-[#111]"
+      ? "border-2 border-brand bg-brand-50 font-semibold text-brand-700"
+      : "border border-black/[0.18] bg-white font-medium text-ink"
   } ${extra}`;
 }
 
@@ -36,6 +38,7 @@ function ageRangeBtnClass(active: boolean, extra = "") {
 export function FilterBar({
   onBack,
   onLogoClick,
+  onImportLink,
   mapType,
   setMapType,
   activeCategory,
@@ -55,7 +58,7 @@ export function FilterBar({
   };
 
   return (
-    <div className="border-b border-black/[0.08] bg-white text-[#111]">
+    <div className="border-b border-black/[0.08] bg-white text-ink">
       <div
         className={`flex items-center flex-nowrap mx-auto ${
           isMobile
@@ -65,7 +68,7 @@ export function FilterBar({
       >
         <button
           onClick={onBack}
-          className={`border-none bg-transparent px-2.5 py-2 flex items-center gap-1.5 font-semibold text-sm text-[#111] outline-none ${onBack ? "cursor-pointer" : "cursor-default"}`}
+          className={`border-none bg-transparent px-2.5 py-2 flex items-center gap-1.5 font-semibold text-sm text-ink outline-none ${onBack ? "cursor-pointer" : "cursor-default"}`}
           aria-label="Back"
         >
           ↩️ Back
@@ -74,7 +77,7 @@ export function FilterBar({
         <button
           onClick={onLogoClick}
           title="Click to recenter on north"
-          className={`font-bold whitespace-nowrap border-none bg-transparent cursor-pointer px-2 py-1 outline-none text-[#111] ${
+          className={`font-bold whitespace-nowrap border-none bg-transparent cursor-pointer px-2 py-1 outline-none text-ink ${
             isMobile
               ? "absolute left-1/2 -translate-x-1/2 text-sm"
               : "relative text-base"
@@ -89,7 +92,7 @@ export function FilterBar({
           <div className="flex gap-2 items-center">
             <MapTypeToggle mapType={mapType} setMapType={setMapType} />
 
-            {mapType !== "bookmarked" && (
+            {mapType !== "my_map" && (
               <select
                 value={activeCategory}
                 onChange={(e) => setActiveCategory(e.target.value as PinCategory | "all")}
@@ -125,6 +128,17 @@ export function FilterBar({
 
         <div className="flex-1" />
 
+        {/* Import from link — desktop */}
+        {!isMobile && onImportLink && (
+          <button
+            onClick={onImportLink}
+            aria-label="Import place from link"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer hover:bg-gray-50 transition-colors"
+          >
+            🔗 Import
+          </button>
+        )}
+
         {isMobile && (
           <button
             onClick={() => setMobileMenuOpen((o) => !o)}
@@ -132,9 +146,9 @@ export function FilterBar({
             title="Filters"
             className="w-11 h-11 rounded-lg border border-black/[0.18] bg-white cursor-pointer flex flex-col items-center justify-center gap-1 p-1.5 relative"
           >
-            <div className="w-5 h-0.5 bg-[#111] rounded-[1px]" />
-            <div className="w-5 h-0.5 bg-[#111] rounded-[1px]" />
-            <div className="w-5 h-0.5 bg-[#111] rounded-[1px]" />
+            <div className="w-5 h-0.5 bg-ink rounded-[1px]" />
+            <div className="w-5 h-0.5 bg-ink rounded-[1px]" />
+            <div className="w-5 h-0.5 bg-ink rounded-[1px]" />
           </button>
         )}
       </div>
@@ -151,6 +165,7 @@ export function FilterBar({
           selectedAgeRanges={selectedAgeRanges}
           toggleAge={toggleAge}
           onClose={() => setMobileMenuOpen(false)}
+          onImportLink={onImportLink ? () => { setMobileMenuOpen(false); onImportLink(); } : undefined}
         />
       )}
     </div>
@@ -168,8 +183,8 @@ function MapTypeToggle({
   setMapType: (t: MapType) => void;
   full?: boolean;
 }) {
-  // The active background color is per-tab, so we keep it as inline style.
-  const pill = (t: MapType, activeBg: string, label: string, title: string) => {
+  // B3: per-tab active background as token classes — no inline hex.
+  const pill = (t: MapType, activeBgClass: string, label: string, title: string) => {
     const isActive = mapType === t;
     return (
       <button
@@ -177,8 +192,9 @@ function MapTypeToggle({
         title={title}
         className={`border-none cursor-pointer rounded-lg outline-none transition-all ${
           full ? "px-3 py-2 text-[13px]" : "px-3 py-1.5 text-sm"
-        } ${full ? "flex-1" : ""} ${isActive ? "text-white font-semibold" : "bg-transparent text-[#111] font-medium"}`}
-        style={isActive ? { background: activeBg } : undefined}
+        } ${full ? "flex-1" : ""} ${
+          isActive ? `${activeBgClass} text-white font-semibold` : "bg-transparent text-ink font-medium"
+        }`}
       >
         {label}
       </button>
@@ -187,9 +203,9 @@ function MapTypeToggle({
 
   return (
     <div className="flex rounded-[10px] border border-black/[0.18] bg-white p-0.5">
-      {pill("travelers", "#2563eb", "👥 Travelers", "Show pins from travelers")}
-      {pill("hostels", "#111", "🏫 Hostels", "Show pins from hostels")}
-      {pill("bookmarked", "#16a34a", "🔖 Your Map", "Show your bookmarked pins")}
+      {pill("travelers", "bg-dusk", "👥 Travelers", "Show pins from travelers")}
+      {pill("hostels", "bg-slate-900", "🏫 Hostels", "Show pins from hostels")}
+      {pill("my_map", "bg-brand", "⭐ My Map", "Show your personal saved places")}
     </div>
   );
 }
@@ -202,6 +218,7 @@ function MobileFilterDrawer({
   selectedAgeRanges,
   toggleAge,
   onClose,
+  onImportLink,
 }: {
   mapType: MapType;
   setMapType: (t: MapType) => void;
@@ -210,10 +227,19 @@ function MobileFilterDrawer({
   selectedAgeRanges: string[];
   toggleAge: (v: string) => void;
   onClose: () => void;
+  onImportLink?: () => void;
 }) {
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { closeBtnRef.current?.focus(); }, []);
+
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filters"
       onClick={onClose}
+      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
+      tabIndex={-1}
       className="fixed inset-0 bg-black/40 z-[100]"
     >
       <div
@@ -221,10 +247,11 @@ function MobileFilterDrawer({
         className="bg-white rounded-b-xl flex flex-col gap-2.5"
       >
         <div className="flex justify-between items-center px-3 pt-3">
-          <span className="text-sm font-semibold text-[#111]">Filters</span>
+          <span className="text-sm font-semibold text-ink">Filters</span>
           <button
+            ref={closeBtnRef}
             onClick={onClose}
-            aria-label="Close"
+            aria-label="Close filters"
             className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 min-h-[44px] min-w-[44px] outline-none"
           >
             ✕
@@ -266,6 +293,18 @@ function MobileFilterDrawer({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* Import from link — mobile drawer */}
+        {onImportLink && (
+          <div className="px-3 pb-4">
+            <button
+              onClick={onImportLink}
+              className="w-full px-4 py-3 rounded-[10px] border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer text-left min-h-[44px]"
+            >
+              🔗 Import place from link
+            </button>
           </div>
         )}
       </div>

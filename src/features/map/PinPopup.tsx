@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
-import { isBookmarked, reportPin } from "../pins/pinApi";
+import { reportPin } from "../pins/pinApi";
 import { track } from '../../lib/analytics';
 import { PinComments } from "../pins/PinComments";
 import { categoryEmoji, MOBILE_BREAKPOINT } from "./mapConstants";
@@ -11,12 +11,8 @@ import { imgPopup } from "../../lib/imageTransforms";
 export type PinPopupProps = {
   pin: Pin;
   currentUserId: string | null;
-  /** True if the pin is in the user's bookmark set (parent's source of truth). */
-  isBookmarkedByUser: boolean;
   /** Fired on heart/broken-heart. Parent handles the API call + count refresh. */
   onReact?: (kind: "like" | "dislike") => void | Promise<void>;
-  /** Fired on bookmark button. Parent calls useBookmarks.toggle(pin.id). */
-  onToggleBookmark?: () => void | Promise<void>;
   /** Fired when the user wants to see the tips popover. */
   onShowTips: (tips: string[]) => void;
   /** Fired on the main image click — parent opens the lightbox. */
@@ -28,13 +24,29 @@ export type PinPopupProps = {
    * actions. The pin is ephemeral — no server round-trips are needed.
    */
   isItineraryPin?: boolean;
+  /**
+   * When true, the pin is a saved place (My Map mode) — hides community actions
+   * and shows My Map-specific UI instead.
+   */
+  isMyMapPin?: boolean;
+  /** True when this community pin is already saved to My Map. */
+  isSavedOnMyMap?: boolean;
+  /** Fired when user saves a community pin to My Map. */
+  onSaveToMyMap?: () => void | Promise<void>;
+};
+
+// A1: display labels for social attribution platforms.
+const SOCIAL_PLATFORM_LABEL: Record<string, string> = {
+  tiktok: 'TikTok',
+  pinterest: 'Pinterest',
+  instagram: 'Instagram',
 };
 
 // Shared pill-button class. Accepts an extra string to compose variants
 // (e.g. tip button uses a yellow palette). Kept as a helper so the class
 // list doesn't need to be repeated on every button.
 function pillBtnClass(extra = "") {
-  return `flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border border-black/[0.18] bg-white cursor-pointer font-extrabold text-[#111] text-[13px] outline-none ${extra}`;
+  return `flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border border-black/[0.18] bg-white cursor-pointer font-extrabold text-ink text-[13px] outline-none ${extra}`;
 }
 
 /**
@@ -48,45 +60,20 @@ function pillBtnClass(extra = "") {
 export function PinPopup({
   pin,
   currentUserId,
-  isBookmarkedByUser,
   onReact,
-  onToggleBookmark,
   onShowTips,
   onShowImages,
   onRequestDelete,
   isItineraryPin = false,
+  isMyMapPin = false,
+  isSavedOnMyMap = false,
+  onSaveToMyMap,
 }: PinPopupProps) {
   const isMobile = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
 
-  // Confirm bookmark state against server once — the parent's set is an
-  // optimistic cache; if it disagrees with reality (e.g. bookmarked in
-  // another tab), we want the button to reflect truth.
-  const [bookmarkedConfirmed, setBookmarkedConfirmed] = useState<boolean | null>(null);
-  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  const [saveToMyMapBusy, setSaveToMyMapBusy] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
-
-  useEffect(() => {
-    // Itinerary pins are ephemeral — skip the server round-trip.
-    if (isItineraryPin) {
-      setBookmarkedConfirmed(false);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const truth = await isBookmarked(pin.id);
-        if (!cancelled) setBookmarkedConfirmed(truth);
-      } catch {
-        if (!cancelled) setBookmarkedConfirmed(isBookmarkedByUser);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [pin.id, isItineraryPin]);
-
-  const bookmarked = bookmarkedConfirmed ?? isBookmarkedByUser;
 
   // Stop map clicks from bubbling — popup must feel isolated.
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -98,7 +85,14 @@ export function PinPopup({
       onClick={stop}
       onMouseDown={stop}
       onTouchStart={stop}
-      className={`w-full max-w-full text-[#111] font-sans flex flex-col overflow-hidden ${isMobile ? "min-w-0 text-[13px]" : "min-w-[360px] text-sm"}`}
+      // max-h is intentionally tighter than 100dvh so the popup ALWAYS
+      // fits in the space above the pin after easeTo lands. PinLayer's
+      // pan-padding reserves ~78% of viewport height above the pin; capping
+      // the popup at 75dvh leaves headroom so even a tall content stack
+      // (hero image + bio + actions + comments) can never extend above
+      // the visible map. Inner body is `flex-1 overflow-y-auto` so the
+      // cap forces internal scroll, never viewport clipping.
+      className={`w-full max-w-full max-h-[75dvh] text-ink font-sans flex flex-col overflow-hidden ${isMobile ? "min-w-0 text-[13px]" : "min-w-[360px] text-sm"}`}
     >
       {pin.imageUrls && pin.imageUrls.length > 0 && (
         <div
@@ -133,7 +127,11 @@ export function PinPopup({
         </div>
 
         <div className="flex gap-2 flex-wrap mb-2.5">
-          {isItineraryPin ? (
+          {isMyMapPin ? (
+            <span className="px-2 py-1 rounded-full bg-brand/15 text-brand-600 text-xs font-semibold">
+              ⭐ My Map
+            </span>
+          ) : isItineraryPin ? (
             <span className="px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-800 text-xs font-semibold">
               📋 From your itinerary
             </span>
@@ -152,23 +150,38 @@ export function PinPopup({
                 window.history.pushState({}, '', url);
                 window.dispatchEvent(new PopStateEvent('popstate'));
               }}
-              className="px-2 py-1 rounded-full bg-blue-600/[0.12] text-xs cursor-pointer border-none hover:bg-blue-600/[0.2] transition-colors"
+              className="px-2 py-1 rounded-full bg-brand/10 text-xs cursor-pointer border-none hover:bg-brand/20 transition-colors"
             >
               {pin.createdByType === "hostel"
                 ? `Recommended by ${pin.createdByLabel}`
                 : `Pinned by ${pin.createdByLabel}`}
             </button>
           ) : (
-            <span className="px-2 py-1 rounded-full bg-blue-600/[0.12] text-xs">
+            <span className="px-2 py-1 rounded-full bg-brand/10 text-xs">
               {pin.createdByType === "hostel"
                 ? `Recommended by ${pin.createdByLabel}`
                 : `Pinned by ${pin.createdByLabel}`}
             </span>
           )}
+
+          {/* A1: attribution for social-imported pins (B0.1 legal guardrail) */}
+          {pin.sourceUrl && (
+            <a
+              href={pin.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-block max-w-full truncate px-2 py-1 rounded-full bg-black/[0.05] text-xs text-slate-600 no-underline hover:bg-black/[0.1] transition-colors"
+              title="View the original post"
+            >
+              via {SOCIAL_PLATFORM_LABEL[pin.sourcePlatform ?? ''] ?? 'social'}
+              {pin.sourceAuthor ? ` · @${pin.sourceAuthor}` : ''}{' ↗'}
+            </a>
+          )}
         </div>
 
         <div className="flex gap-1.5 flex-wrap mt-2">
-          {!isItineraryPin && (
+          {!isItineraryPin && !isMyMapPin && (
             <button
               onClick={(e) => { e.stopPropagation(); onReact?.("like"); }}
               className={pillBtnClass()}
@@ -177,7 +190,7 @@ export function PinPopup({
             </button>
           )}
 
-          {!isItineraryPin && (
+          {!isItineraryPin && !isMyMapPin && (
             <button
               onClick={(e) => { e.stopPropagation(); onReact?.("dislike"); }}
               className={pillBtnClass()}
@@ -189,35 +202,32 @@ export function PinPopup({
           {pin.tips && pin.tips.length > 0 && (
             <button
               onClick={(e) => { e.stopPropagation(); onShowTips(pin.tips ?? []); }}
-              className={pillBtnClass("!bg-[#fffaeb] !text-[#b8860b] flex-[1_1_140px]")}
+              className={pillBtnClass("!bg-amber-50 !text-amber-700 flex-[1_1_140px]")}
             >
               💡 Tips ({pin.tips.length})
             </button>
           )}
 
-          {!isItineraryPin && (
+          {/* ★ Save to My Map — shown for community pins when not already saved */}
+          {!isItineraryPin && !isMyMapPin && onSaveToMyMap && (
             <button
               onClick={async (e) => {
                 e.stopPropagation();
-                if (bookmarkBusy) return;
-                setBookmarkBusy(true);
+                if (saveToMyMapBusy || isSavedOnMyMap) return;
+                setSaveToMyMapBusy(true);
                 try {
-                  await onToggleBookmark?.();
-                  // Flip the confirmed state optimistically — parent will have
-                  // updated its set by now, but we drive our button off this.
-                  setBookmarkedConfirmed((prev) => !(prev ?? isBookmarkedByUser));
+                  await onSaveToMyMap();
                 } finally {
-                  setBookmarkBusy(false);
+                  setSaveToMyMapBusy(false);
                 }
               }}
-              disabled={bookmarkBusy || bookmarkedConfirmed === null}
-              className={`flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border-2 border-green-600 font-extrabold text-[13px] outline-none transition-all ${bookmarkBusy ? "cursor-wait" : "cursor-pointer"} ${bookmarked ? "bg-green-600 text-white" : "bg-white text-[#111]"}`}
+              disabled={saveToMyMapBusy}
+              aria-label={isSavedOnMyMap ? "Saved to My Map" : "Save to My Map"}
+              className={`flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border-2 font-extrabold text-[13px] outline-none transition-all ${
+                saveToMyMapBusy ? "cursor-wait" : isSavedOnMyMap ? "cursor-default" : "cursor-pointer"
+              } ${isSavedOnMyMap ? "border-brand bg-brand text-white" : "border-brand bg-white text-ink"}`}
             >
-              {bookmarkedConfirmed === null
-                ? "⏳ Loading..."
-                : bookmarked
-                  ? "🔖 Bookmarked"
-                  : "🔖 Bookmark"}
+              {saveToMyMapBusy ? "⏳" : isSavedOnMyMap ? "⭐ Saved" : "⭐ My Map"}
             </button>
           )}
 
@@ -231,7 +241,7 @@ export function PinPopup({
             📍 Maps
           </button>
 
-          {!isItineraryPin && isOwnPin && (
+          {!isItineraryPin && !isMyMapPin && isOwnPin && (
             <button
               onClick={(e) => { e.stopPropagation(); onRequestDelete?.(); }}
               className="px-2.5 py-2 rounded-[10px] border-none bg-red-600 text-white cursor-pointer font-extrabold outline-none"
@@ -240,8 +250,8 @@ export function PinPopup({
             </button>
           )}
 
-          {/* Report — only shown to other users, not to the pin's author */}
-          {!isItineraryPin && !isOwnPin && (
+          {/* Report — only shown to other users, not to the pin's author or My Map pins */}
+          {!isItineraryPin && !isMyMapPin && !isOwnPin && (
             <button
               onClick={(e) => { e.stopPropagation(); setReportDialogOpen(true); }}
               disabled={reportBusy}
@@ -258,7 +268,7 @@ export function PinPopup({
             section manages its own load + state — opening a different pin
             recreates the popup root, which remounts PinComments with the
             new pinId, so we don't need an explicit refresh hook here. */}
-        {!isItineraryPin && (
+        {!isItineraryPin && !isMyMapPin && (
           <PinComments pinId={pin.id} currentUserId={currentUserId} />
         )}
       </div>
@@ -334,7 +344,7 @@ function ReportDialog({
           placeholder="e.g. Spam, inaccurate location, inappropriate content…"
           maxLength={500}
           rows={3}
-          className="px-3 py-2 rounded-lg border border-black/[0.18] text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-none"
+          className="px-3 py-2 rounded-lg border border-black/[0.18] text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 resize-none"
         />
         <div className="flex gap-2 justify-end mt-1">
           <button
@@ -346,7 +356,7 @@ function ReportDialog({
           </button>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm min-h-[40px] cursor-pointer border-none"
+            className="px-4 py-2 rounded-lg bg-peach hover:bg-peach-600 text-white font-semibold text-sm min-h-[40px] cursor-pointer border-none"
           >
             Submit report
           </button>

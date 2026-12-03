@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { openVenueInMapsSync } from '../../lib/venueGeocoding';
+import { toast } from 'sonner';
+import { openVenueInMapsSync, geocodeVenueDetailed } from '../../lib/venueGeocoding';
+import { addSavedPlace } from '../savedPlaces/savedPlacesApi';
 
 export interface ItineraryPreviewProps {
   markdown: string;
@@ -8,15 +11,52 @@ export interface ItineraryPreviewProps {
 }
 
 export function ItineraryPreview({ markdown, isStreaming }: ItineraryPreviewProps) {
+  // C3.5: tracks per-venue "added to My Map" state so the ⭐ button can flip
+  // to a checkmark and repeat clicks on the same venue are a no-op. Keyed by
+  // "venueName|city" since that's the unique identity a mapbox: link carries.
+  const [addedVenues, setAddedVenues] = useState<Set<string>>(new Set());
+  const [busyVenues, setBusyVenues] = useState<Set<string>>(new Set());
+
+  const handleAddToMyMap = async (venueName: string, city: string) => {
+    const key = `${venueName}|${city}`;
+    if (addedVenues.has(key) || busyVenues.has(key)) return;
+    setBusyVenues((prev) => new Set(prev).add(key));
+    try {
+      const geo = await geocodeVenueDetailed(venueName, city);
+      if (!geo) {
+        toast.error(`Couldn't locate "${venueName}" on the map.`);
+        return;
+      }
+      await addSavedPlace({
+        title: venueName,
+        lat: geo.lat,
+        lng: geo.lng,
+        city: city || undefined,
+        source: 'itinerary',
+      });
+      setAddedVenues((prev) => new Set(prev).add(key));
+      toast.success(`⭐ ${venueName} saved to My Map!`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to save place.';
+      toast.error(message);
+    } finally {
+      setBusyVenues((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
+  };
+
   return (
     <div>
       {isStreaming && (
-        <div className="flex items-center gap-2.5 px-3.5 py-2.5 mb-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 text-[13px] font-semibold">
-          <div className="w-3.5 h-3.5 border-2 border-blue-200 border-t-blue-700 rounded-full animate-spin shrink-0" />
+        <div className="flex items-center gap-2.5 px-3.5 py-2.5 mb-3 bg-brand-50 border border-brand-200 rounded-lg text-brand-700 text-[13px] font-semibold">
+          <div className="w-3.5 h-3.5 border-2 border-brand-200 border-t-brand-700 rounded-full animate-spin shrink-0" />
           <span>Writing your itinerary…</span>
         </div>
       )}
-      <div className="itinerary-markdown text-sm leading-relaxed text-[#333] font-['Segoe_UI',system-ui,sans-serif] pb-5">
+      <div className="itinerary-markdown text-sm leading-relaxed text-ink font-['Segoe_UI',system-ui,sans-serif] pb-5">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           // react-markdown 9 sanitizes URLs by default and strips any scheme
@@ -50,7 +90,7 @@ export function ItineraryPreview({ markdown, isStreaming }: ItineraryPreviewProp
             ),
             blockquote: ({ node: _n, ...props }) => (
               <blockquote
-                className="border-l-4 border-blue-200 bg-blue-50 my-2.5 px-3 py-2 text-blue-900 rounded"
+                className="border-l-4 border-brand-200 bg-brand-50 my-2.5 px-3 py-2 text-dusk rounded"
                 {...props}
               />
             ),
@@ -78,21 +118,41 @@ export function ItineraryPreview({ markdown, isStreaming }: ItineraryPreviewProp
                 const city = match ? match[2] : '';
                 const encodedQuery = encodeURIComponent(city ? `${decodedVenue} ${city}` : decodedVenue);
                 const fallbackUrl = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
+                const key = `${decodedVenue}|${city}`;
+                const added = addedVenues.has(key);
+                const busy = busyVenues.has(key);
                 return (
-                  <a
-                    href={fallbackUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      // openVenueInMapsSync calls window.open synchronously within
-                      // the user gesture, satisfying mobile popup blockers.
-                      openVenueInMapsSync(decodedVenue, city);
-                    }}
-                    className="text-sky-700 underline decoration-dotted underline-offset-2 cursor-pointer hover:decoration-solid"
-                  >
-                    📍 {children}
-                  </a>
+                  <span className="inline-flex items-center gap-1">
+                    <a
+                      href={fallbackUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        // openVenueInMapsSync calls window.open synchronously within
+                        // the user gesture, satisfying mobile popup blockers.
+                        openVenueInMapsSync(decodedVenue, city);
+                      }}
+                      className="text-brand-700 underline decoration-dotted underline-offset-2 cursor-pointer hover:decoration-solid"
+                    >
+                      📍 {children}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleAddToMyMap(decodedVenue, city);
+                      }}
+                      disabled={busy || added}
+                      title={added ? 'Saved to My Map' : 'Add to My Map'}
+                      aria-label={added ? `${decodedVenue} saved to My Map` : `Add ${decodedVenue} to My Map`}
+                      className={`inline-flex items-center justify-center text-xs leading-none border-none bg-transparent p-0.5 ${
+                        added ? 'text-brand cursor-default' : busy ? 'text-gray-300 cursor-wait' : 'text-gray-400 hover:text-brand cursor-pointer'
+                      }`}
+                    >
+                      {busy ? '⏳' : added ? '⭐' : '☆'}
+                    </button>
+                  </span>
                 );
               }
               return (
@@ -100,7 +160,7 @@ export function ItineraryPreview({ markdown, isStreaming }: ItineraryPreviewProp
                   href={hrefStr}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 no-underline"
+                  className="text-brand-700 no-underline"
                   {...props}
                 >
                   {children}

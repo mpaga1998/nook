@@ -59,8 +59,20 @@ export function MapCanvas({
       pitch: DEFAULT_PITCH,
     });
 
-    map.on("click", (e) => {
-      // Skip empty-map handler if the click hit any interactive layer.
+    // Disable Mapbox's built-in doubleClickZoom so we own the full flow.
+    // We re-implement zoom in onDblClick (toward cursor, same UX).
+    // This removes ALL timing ambiguity: Mapbox's internal handler used to
+    // race with our onDblClick timer and sometimes win.
+    map.doubleClickZoom.disable();
+
+    let pendingClick: ReturnType<typeof setTimeout> | null = null;
+    let lastDblClickTime = -1000;
+
+    const onClick = (e: mapboxgl.MapMouseEvent) => {
+      // Belt-and-suspenders: if a dblclick fired recently, bail out here too.
+      if (Date.now() - lastDblClickTime < 600) return;
+
+      // Interactive-layer escape hatch — clicks on pins/clusters don't open draft.
       const layers = interactiveLayersRef.current;
       if (layers && layers.length) {
         const present = layers.filter((l) => map.getLayer(l));
@@ -69,8 +81,25 @@ export function MapCanvas({
           if (hits.length) return;
         }
       }
-      clickHandlerRef.current?.(e.lngLat);
-    });
+      if (pendingClick) clearTimeout(pendingClick);
+      pendingClick = setTimeout(() => {
+        pendingClick = null;
+        // Re-check after the 400ms wait — dblclick might have arrived during it.
+        if (Date.now() - lastDblClickTime < 600) return;
+        clickHandlerRef.current?.(e.lngLat);
+      }, 400);
+    };
+
+    const onDblClick = (e: mapboxgl.MapMouseEvent) => {
+      lastDblClickTime = Date.now();
+      // Cancel any pending single-click handler.
+      if (pendingClick) { clearTimeout(pendingClick); pendingClick = null; }
+      // Replicate doubleClickZoom: zoom +1 toward cursor.
+      map.easeTo({ center: e.lngLat, zoom: map.getZoom() + 1, duration: 300 });
+    };
+
+    map.on("click", onClick);
+    map.on("dblclick", onDblClick);
 
     map.on("load", () => {
       if (terrain) {
@@ -99,6 +128,9 @@ export function MapCanvas({
     onMapReady(map);
 
     return () => {
+      if (pendingClick) clearTimeout(pendingClick);
+      map.off("click", onClick);
+      map.off("dblclick", onDblClick);
       map.remove();
       mapRef.current = null;
     };
