@@ -99,15 +99,11 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
   const userId = userData.user?.id;
   if (!userId) return false;
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('is_admin')
-    .eq('id', userId)
-    .single();
+  const { data, error } = await supabase.rpc('is_admin');
 
   if (error) {
     console.warn('[admin] is_admin check failed:', error.message);
     return false;
   }
-  return Boolean(data?.is_admin);
+  return data === true;
 }

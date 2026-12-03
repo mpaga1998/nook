@@ -1,5 +1,4 @@
 import { supabase } from '../../lib/supabaseClient';
-import { calculateAge } from './profileApi';
 
 /**
  * 5.1: Reads for public profile pages at /u/:handle.
@@ -44,7 +43,7 @@ interface DbProfileRow {
   role: 'traveler' | 'hostel' | null;
   hostel_name: string | null;
   country_code: string | null;
-  dob: string | null;
+  age: number | null;
   followers_count: number | null;
   following_count: number | null;
 }
@@ -59,7 +58,7 @@ function mapProfileRow(row: DbProfileRow): PublicProfile {
     role: row.role ?? 'traveler',
     hostelName: row.hostel_name,
     countryCode: row.country_code,
-    age: row.dob ? calculateAge(row.dob) : null,
+    age: row.age ?? null,
     followersCount: row.followers_count ?? 0,
     followingCount: row.following_count ?? 0,
     createdAt: null,
@@ -82,7 +81,7 @@ export async function fetchPublicProfileByHandle(
   const { data, error } = await supabase
     .from('profiles')
     .select(
-      'id, handle, username, bio, avatar_url, role, hostel_name, country_code, dob, followers_count, following_count'
+      'id, handle, username, bio, avatar_url, role, hostel_name, country_code, age, followers_count, following_count'
     )
     .eq('handle', normalized)
     .maybeSingle();

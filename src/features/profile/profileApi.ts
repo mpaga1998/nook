@@ -45,11 +45,9 @@ export async function getMyProfile(): Promise<Profile> {
   if (!user) throw new Error("Not authenticated");
 
   // ✅ Use maybeSingle to avoid the “Cannot coerce…” error
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
+  // Private columns (dob, names, is_admin) are not readable on the profiles
+  // table; get_my_profile() returns the caller's own full row.
+  const { data, error } = await supabase.rpc("get_my_profile").maybeSingle();
 
   if (error) throw error;
 
@@ -71,11 +69,7 @@ export async function getMyProfile(): Promise<Profile> {
     if (insErr) throw insErr;
 
     // re-fetch
-    const { data: data2, error: err2 } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
+    const { data: data2, error: err2 } = await supabase.rpc("get_my_profile").single();
 
     if (err2) throw err2;
     return data2 as Profile;
