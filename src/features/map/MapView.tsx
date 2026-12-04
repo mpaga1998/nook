@@ -10,7 +10,7 @@ import {
   uploadPinImage,
 } from "../pins/pinApi";
 import { compressImage } from "../../lib/imageCompress";
-import { checkContentAllowed, MODERATION_REJECTION_MESSAGE } from "../../lib/moderation";
+import { checkContent } from "../../lib/moderation";
 import { toast } from "sonner";
 
 import { ItineraryModal } from "../itinerary/ItineraryModal";
@@ -260,11 +260,11 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
       // Same moderation pre-flight as the draft-pin flow. The caption was
       // already moderated server-side during extraction, but the pin title +
       // context become standalone public content — check them as such.
-      const allowed = await checkContentAllowed(
+      const rejection = await checkContent(
         [candidate.name, candidate.context].filter(Boolean).join('\n')
       );
-      if (!allowed) {
-        toast.error(MODERATION_REJECTION_MESSAGE);
+      if (rejection) {
+        toast.error(rejection);
         throw new Error('moderation rejected');
       }
 
@@ -340,7 +340,7 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
 
     // 🛡️ 4.4: Pre-flight title + description + tips through OpenAI moderation
     // BEFORE we burn cycles on image compression / Supabase Storage uploads.
-    // Fails open inside checkContentAllowed — see src/lib/moderation.ts.
+    // Fails open inside checkContent (except on 429) — see src/lib/moderation.ts.
     const moderationInput = [
       title,
       draft.description.trim(),
@@ -348,9 +348,9 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
     ]
       .filter(Boolean)
       .join('\n');
-    const allowed = await checkContentAllowed(moderationInput);
-    if (!allowed) {
-      toast.error(MODERATION_REJECTION_MESSAGE);
+    const rejection = await checkContent(moderationInput);
+    if (rejection) {
+      toast.error(rejection);
       return;
     }
 

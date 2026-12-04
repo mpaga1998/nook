@@ -41,6 +41,10 @@ if (_sentryDsn) {
       /ResizeObserver loop completed with undelivered notifications/,
       // Generic unhandled-promise wrapper from third-party scripts.
       /Non-Error promise rejection captured/,
+      // supabase-js navigator.locks: a concurrent auth call (token refresh,
+      // getSession in another tab) steals the lock and the loser rejects.
+      // Harmless; first seen after account deletion (JAVASCRIPT-REACT-5).
+      /Lock broken by another request with the 'steal' option/,
     ],
   });
 } else {
