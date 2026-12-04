@@ -7,6 +7,10 @@ mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
 const DEFAULT_PITCH = 30;
 const TERRAIN_EXAGGERATION = 1.3;
+/** Below this zoom the map is a globe and the camera is levelled (pitch 0). */
+const GLOBE_LEVEL_ZOOM = 4;
+/** At or above this zoom an auto-levelled camera gets its pitch back. */
+const GLOBE_RESTORE_ZOOM = 6;
 
 export type MapCanvasProps = {
   initialCenter?: { lng: number; lat: number } | null;
@@ -104,6 +108,29 @@ export function MapCanvas({
     map.on("click", onClick);
     map.on("dblclick", onDblClick);
 
+    // Keep the zoomed-out globe centred. With the default 30° pitch the
+    // camera looks at the centre point at an angle, so at world zoom the
+    // globe sits well below the middle of the screen. When a zoom settles
+    // at globe scale we level the camera; when it settles back at street
+    // scale we restore the pitch the user had (30° unless they changed it).
+    let preferredPitch = DEFAULT_PITCH;
+    let autoLevelled = false;
+    const onPitchEnd = () => {
+      if (map.getZoom() >= GLOBE_LEVEL_ZOOM && !autoLevelled) preferredPitch = map.getPitch();
+    };
+    const onZoomEnd = () => {
+      const z = map.getZoom();
+      if (z < GLOBE_LEVEL_ZOOM && map.getPitch() > 0.5) {
+        autoLevelled = true;
+        map.easeTo({ pitch: 0, duration: 350 });
+      } else if (z >= GLOBE_RESTORE_ZOOM && autoLevelled) {
+        autoLevelled = false;
+        map.easeTo({ pitch: preferredPitch, duration: 350 });
+      }
+    };
+    map.on("pitchend", onPitchEnd);
+    map.on("zoomend", onZoomEnd);
+
     map.on("load", () => {
       if (terrain) {
         if (!map.getSource("mapbox-dem")) {
@@ -134,6 +161,8 @@ export function MapCanvas({
     return () => {
       resizeObserver.disconnect();
       if (pendingClick) clearTimeout(pendingClick);
+      map.off("pitchend", onPitchEnd);
+      map.off("zoomend", onZoomEnd);
       map.off("click", onClick);
       map.off("dblclick", onDblClick);
       map.remove();
