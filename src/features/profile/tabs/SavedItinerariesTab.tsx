@@ -413,7 +413,7 @@ function renderInlineMarkdown(text: string): ReactNode[] {
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-brand-600 no-underline hover:underline cursor-pointer"
+          className="text-brand-700 no-underline hover:underline cursor-pointer"
         >
           {linkText}
         </a>

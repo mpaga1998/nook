@@ -43,7 +43,7 @@ export const BASEMAP_CONFIG: Record<string, string | number | boolean> = {
   colorMotorways: m.motorways,
 
   colorPlaceLabels: palette.ink,
-  colorRoadLabels: palette.muted,
+  colorRoadLabels: palette.map.roadLabels,
   colorAdminBoundaries: palette.dusk["300"],
 
   // Keep places discoverable but quiet: fewer POI labels, one brand colour
@@ -71,7 +71,7 @@ export const PIN_COLORS = {
   traveler: palette.brand.DEFAULT,
   hostel: palette.dusk.DEFAULT,
   myMap: palette.peach.DEFAULT,
-  myMapVisited: palette.muted,
+  myMapVisited: palette.map.visitedPin,
   outline: palette.surface,
 } as const;
 

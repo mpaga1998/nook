@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { DialogPanel } from "../../components/ui/DialogPanel";
 import { supabase } from "../../lib/supabaseClient";
 import { getMyProfile } from "../profile/profileApi";
 import { countUnread } from "../notifications/notificationsApi";
@@ -219,7 +220,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
         <Bell size={22} weight="light" className="text-dusk" />
         {unread > 0 && (
           <span
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center border-2 border-lace"
+            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center border-2 border-lace"
             aria-hidden="true"
           >
             {unread > 99 ? '99+' : unread}
@@ -231,6 +232,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
         onClick={() => setShowSignOutConfirm(true)}
         className={`${topRoundBtnClass} right-5`}
         title="Sign out"
+        aria-label="Sign out"
       >
         <SignOut size={22} weight="light" className="text-dusk" />
       </button>
@@ -291,13 +293,13 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
               ✕
             </button>
           </div>
-          <p className="text-xs text-dusk/60 m-0 leading-snug">
+          <p className="text-xs text-dusk/80 m-0 leading-snug">
             The fastest way in: plan a trip. The AI knows the corners.
           </p>
           <button
             type="button"
             onClick={() => { dismissWelcome(); setItineraryModalOpen(true); }}
-            className="self-start px-4 py-1.5 rounded-xl bg-brand text-white text-sm font-semibold active:scale-[0.98] transition-transform"
+            className="self-start px-4 py-1.5 rounded-xl bg-brand-700 text-white text-sm font-semibold active:scale-[0.98] transition-transform"
             style={{ fontFamily: "'DM Sans', sans-serif" }}
           >
             Find your nook
@@ -317,7 +319,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             <GlobeHemisphereWest size={20} weight="light" color="rgba(69,180,185,0.4)" />
             <span
               style={{ fontFamily: "'DM Sans', sans-serif" }}
-              className="text-base font-semibold text-dusk/40"
+              className="text-base font-semibold text-dusk/80"
             >
               Where next?
             </span>
@@ -336,13 +338,15 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
                   if (e.key === "Escape") { setSearchActive(false); setSearchInput(""); setSuggestions([]); setShowSuggestions(false); }
                 }}
                 placeholder="Search location..."
+                aria-label="Search for a place"
                 className="flex-1 border-none text-base outline-none text-dusk bg-transparent p-0 leading-none appearance-none"
                 style={{ fontFamily: "'DM Sans', sans-serif" }}
               />
               <button
                 onClick={() => { setSearchActive(false); setSearchInput(""); setSuggestions([]); setShowSuggestions(false); }}
-                className="border-none bg-transparent cursor-pointer flex items-center justify-center text-dusk/40 shrink-0"
+                className="border-none bg-transparent cursor-pointer flex items-center justify-center text-dusk/70 shrink-0"
                 title="Cancel"
+                aria-label="Cancel search"
               >
                 ✕
               </button>
@@ -350,14 +354,15 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             {showSuggestions && suggestions.length > 0 && (
               <div className="absolute top-[calc(100%+8px)] left-0 right-0 bg-white rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.12)] max-h-[220px] overflow-hidden z-[1000]">
                 {suggestions.map((suggestion, idx) => (
-                  <div
+                  <button
+                    type="button"
                     key={suggestion.id}
                     onClick={() => handleSearchSubmit(suggestion)}
-                    className={`px-4 py-3.5 cursor-pointer text-dusk text-[15px] whitespace-nowrap overflow-hidden text-ellipsis hover:bg-brand/[0.06] ${idx < suggestions.length - 1 ? "border-b border-dusk/[0.06]" : ""}`}
+                    className={`block w-full text-left rounded-none bg-white px-4 py-3.5 cursor-pointer text-dusk text-[15px] whitespace-nowrap overflow-hidden text-ellipsis hover:bg-brand/[0.06] ${idx < suggestions.length - 1 ? "border-b border-dusk/[0.06]" : ""}`}
                     style={{ fontFamily: "'DM Sans', sans-serif" }}
                   >
                     📍 {suggestion.place_name}
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -370,7 +375,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             if (searchActive) { setSearchActive(false); setSearchInput(""); setSuggestions([]); setShowSuggestions(false); }
             setItineraryModalOpen(true);
           }}
-          className="w-full px-5 py-[17px] rounded-full bg-peach text-white cursor-pointer flex items-center justify-center gap-3 transition-transform active:scale-[0.98]"
+          className="w-full px-5 py-[17px] rounded-full bg-peach-700 text-white cursor-pointer flex items-center justify-center gap-3 transition-transform active:scale-[0.98]"
         >
           <Sparkle size={20} weight="light" color="white" />
           <span style={{ fontFamily: "'DM Sans', sans-serif" }} className="text-base font-semibold">
@@ -384,10 +389,10 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             window.history.pushState({}, '', '/feed');
             window.dispatchEvent(new PopStateEvent('popstate'));
           }}
-          className="w-full px-5 py-[17px] rounded-full bg-dusk cursor-pointer flex items-center justify-center gap-2 opacity-50 transition-opacity hover:opacity-60"
+          className="w-full px-5 py-[17px] rounded-full bg-dusk/10 cursor-pointer flex items-center justify-center gap-2 transition-colors hover:bg-dusk/15"
         >
-          <Newspaper size={18} weight="light" color="white" />
-          <span style={{ fontFamily: "'DM Sans', sans-serif" }} className="text-base font-semibold text-white">
+          <Newspaper size={18} weight="light" className="text-dusk" />
+          <span style={{ fontFamily: "'DM Sans', sans-serif" }} className="text-base font-semibold text-dusk">
             Feed
           </span>
         </button>
@@ -399,12 +404,13 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
           className="fixed inset-0 bg-black/30 flex items-center justify-center z-[10000]"
           onClick={() => setShowSignOutConfirm(false)}
         >
-          <div
+          <DialogPanel
+            onClose={() => setShowSignOutConfirm(false)}
+            labelledBy="home-signout-title"
             className="bg-white rounded-2xl p-6 max-w-[300px] shadow-[0_12px_48px_rgba(0,0,0,0.15)]"
-            onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="m-0 mb-2 text-base font-semibold text-dusk" style={{ fontFamily: "'DM Sans', sans-serif" }}>Sign out?</h3>
-            <p className="m-0 mb-6 text-sm text-dusk/60 leading-normal" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+            <h3 id="home-signout-title" className="m-0 mb-2 text-base font-semibold text-dusk" style={{ fontFamily: "'DM Sans', sans-serif" }}>Sign out?</h3>
+            <p className="m-0 mb-6 text-sm text-dusk/80 leading-normal" style={{ fontFamily: "'DM Sans', sans-serif" }}>
               You'll need to sign in again to access your profile.
             </p>
             <div className="flex gap-2.5 justify-end">
@@ -417,13 +423,13 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
               </button>
               <button
                 onClick={handleSignOut}
-                className="px-5 py-2.5 rounded-xl border-none bg-peach cursor-pointer text-sm font-semibold text-white"
+                className="px-5 py-2.5 rounded-xl border-none bg-peach-700 cursor-pointer text-sm font-semibold text-white"
                 style={{ fontFamily: "'DM Sans', sans-serif" }}
               >
                 Sign out
               </button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
@@ -490,7 +496,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
               window.dispatchEvent(new PopStateEvent('popstate'));
             }}
             className="pointer-events-auto flex-1 text-[12px] text-center hover:opacity-80 transition-opacity"
-            style={{ color: 'rgba(48,77,109,0.6)', lineHeight: '24px' }}
+            style={{ color: 'rgba(48,77,109,0.85)', lineHeight: '24px' }}
           >
             {label}
           </a>
@@ -503,12 +509,13 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
           className="fixed inset-0 w-full h-full bg-black/50 flex items-center justify-center z-[1000] p-5 box-border"
           onClick={() => setShowComingSoon(false)}
         >
-          <div
+          <DialogPanel
+            onClose={() => setShowComingSoon(false)}
+            labelledBy="home-coming-soon-title"
             className="bg-white rounded-[20px] px-6 py-8 max-w-[320px] text-center shadow-[0_12px_40px_rgba(0,0,0,0.3)]"
-            onClick={(e) => e.stopPropagation()}
           >
-            <div className="text-[48px] mb-4">😉</div>
-            <h2 className="text-2xl font-bold m-0 mb-3 text-dusk-900">
+            <div className="text-[48px] mb-4" aria-hidden="true">😉</div>
+            <h2 id="home-coming-soon-title" className="text-2xl font-bold m-0 mb-3 text-dusk-900">
               Coming Soon!
             </h2>
             <p className="text-base text-muted m-0 mb-6 leading-normal">
@@ -516,11 +523,11 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             </p>
             <button
               onClick={() => setShowComingSoon(false)}
-              className="w-full px-5 py-3 text-base font-semibold border-none rounded-xl bg-peach hover:bg-peach-600 text-white cursor-pointer transition-colors"
+              className="w-full px-5 py-3 text-base font-semibold border-none rounded-xl bg-peach-700 hover:bg-peach-800 text-white cursor-pointer transition-colors"
             >
               Got it! 🚀
             </button>
-          </div>
+          </DialogPanel>
         </div>
       )}
     </div>

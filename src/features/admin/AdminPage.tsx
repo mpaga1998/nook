@@ -189,7 +189,7 @@ function Section({ title, empty, pins, loading, renderActions }: SectionProps) {
   return (
     <section>
       <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-3">
-        {title} {pins.length > 0 && <span className="text-gray-400">({pins.length})</span>}
+        {title} {pins.length > 0 && <span className="text-gray-500">({pins.length})</span>}
       </h2>
       {loading ? (
         <div className="space-y-3">
@@ -251,7 +251,7 @@ function PinCard({ pin, actions }: PinCardProps) {
             {pin.recentReports.map((r, i) => (
               <li
                 key={i}
-                className="text-xs text-gray-600 italic before:content-['—_'] before:text-gray-400"
+                className="text-xs text-gray-600 italic before:content-['—_'] before:text-gray-500"
               >
                 {r.reason || '(no reason given)'}
               </li>

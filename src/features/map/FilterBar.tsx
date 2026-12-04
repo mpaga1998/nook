@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PinCategory } from "../pins/pinTypes";
 import { AGE_RANGES, CATEGORIES, categoryEmoji, type MapType } from "./mapConstants";
 import { useIsMobile } from "./hooks/useIsMobile";
+import { useFocusTrap } from "../../components/ui/useFocusTrap";
 
 export type FilterBarProps = {
   onBack?: () => void;
@@ -205,7 +206,7 @@ function MapTypeToggle({
     <div className="flex rounded-[10px] border border-black/[0.18] bg-white p-0.5">
       {pill("travelers", "bg-dusk", "👥 Travelers", "Show pins from travelers")}
       {pill("hostels", "bg-slate-900", "🏫 Hostels", "Show pins from hostels")}
-      {pill("my_map", "bg-brand", "⭐ My Map", "Show your personal saved places")}
+      {pill("my_map", "bg-brand-700", "⭐ My Map", "Show your personal saved places")}
     </div>
   );
 }
@@ -230,6 +231,8 @@ function MobileFilterDrawer({
   onImportLink?: () => void;
 }) {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef);
   useEffect(() => { closeBtnRef.current?.focus(); }, []);
 
   return (
@@ -243,6 +246,7 @@ function MobileFilterDrawer({
       className="fixed inset-0 bg-black/40 z-[100]"
     >
       <div
+        ref={panelRef}
         onClick={(e) => e.stopPropagation()}
         className="bg-white rounded-b-xl flex flex-col gap-2.5"
       >

@@ -5,6 +5,7 @@ import { track } from '../../lib/analytics';
 import { supabase } from '../../lib/supabaseClient';
 import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
+import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { ItineraryPreview } from './ItineraryPreview';
 import { usePrompt } from '../../components/PromptDialog';
 import type { ItineraryInput } from './types';
@@ -55,6 +56,10 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
       }
     })();
   }, [open]);
+
+  // F21: keep Tab inside the dialog (Escape is handled on the overlay).
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, undefined, open);
 
   if (!open) return null;
 
@@ -135,6 +140,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
       className={`fixed inset-0 bg-black/40 flex justify-center z-[1001] ${isMobile ? 'items-end p-0' : 'items-center p-4'}`}
     >
       <div
+        ref={panelRef}
         onClick={(e) => e.stopPropagation()}
         className={`bg-white shadow-[0_18px_48px_rgba(0,0,0,0.22)] flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh] overflow-auto' : 'w-[min(600px,100%)] rounded-2xl overflow-auto'}`}
       >
@@ -153,7 +159,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
           <button
             ref={closeBtnRef}
             onClick={handleClose}
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-400 flex-shrink-0"
+            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500 flex-shrink-0"
             aria-label="Close itinerary planner"
           >
             ✕
@@ -202,7 +208,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
               </button>
               <button
                 onClick={handleReset}
-                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand hover:bg-brand-600 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
+                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
               >
                 Create Another
               </button>

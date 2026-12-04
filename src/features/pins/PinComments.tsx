@@ -99,7 +99,7 @@ export function PinComments({ pinId, currentUserId }: PinCommentsProps) {
   return (
     <div className="border-t border-black/[0.08] mt-2 pt-3">
       <div className="text-[12px] font-bold uppercase tracking-wide text-gray-500 mb-2 px-3">
-        Comments {comments.length > 0 && <span className="text-gray-400">({comments.length})</span>}
+        Comments {comments.length > 0 && <span className="text-gray-500">({comments.length})</span>}
       </div>
 
       {/* Composer (only when signed in). */}
@@ -115,17 +115,17 @@ export function PinComments({ pinId, currentUserId }: PinCommentsProps) {
             // composer to stay readable on Android/iOS Chrome's dark mode,
             // which otherwise auto-darkens unstyled <textarea>s. Same trick
             // we already use on the date inputs in ItineraryForm.
-            className="w-full px-2.5 py-2 rounded-lg border border-black/[0.18] text-[13px] resize-y min-h-[48px] bg-white text-ink placeholder:text-gray-400 [color-scheme:light] focus:outline-none focus:border-brand"
+            className="w-full px-2.5 py-2 rounded-lg border border-black/[0.18] text-[13px] resize-y min-h-[48px] bg-white text-ink placeholder:text-gray-500 [color-scheme:light] focus:outline-none focus:border-brand"
           />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-gray-400">
+            <span className="text-[11px] text-gray-500">
               {draft.length}/{COMMENT_MAX_LENGTH}
             </span>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); handleSubmit(); }}
               disabled={submitting || !draft.trim()}
-              className="px-3 py-1.5 rounded-md bg-brand text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border-none"
+              className="px-3 py-1.5 rounded-md bg-brand-700 text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border-none"
             >
               {submitting ? 'Posting…' : 'Post'}
             </button>
@@ -141,9 +141,9 @@ export function PinComments({ pinId, currentUserId }: PinCommentsProps) {
 
       {/* List */}
       {loading ? (
-        <div className="px-3 pb-3 text-[12px] text-gray-400 italic">Loading comments…</div>
+        <div className="px-3 pb-3 text-[12px] text-gray-500 italic">Loading comments…</div>
       ) : comments.length === 0 ? (
-        <div className="px-3 pb-3 text-[12px] text-gray-400 italic">
+        <div className="px-3 pb-3 text-[12px] text-gray-500 italic">
           {currentUserId ? 'Be the first to comment.' : 'No comments yet.'}
         </div>
       ) : (
@@ -210,12 +210,12 @@ function CommentRow({
           >
             {displayName}
           </button>
-          <span className="text-[11px] text-gray-400">{formatRelativeTime(comment.createdAt)}</span>
+          <span className="text-[11px] text-gray-500">{formatRelativeTime(comment.createdAt)}</span>
           {isMine && (
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onDelete(comment.id); }}
-              className="ml-auto text-[11px] text-gray-400 hover:text-red-600 bg-transparent border-none p-0 outline-none cursor-pointer"
+              className="ml-auto text-[11px] text-gray-500 hover:text-red-600 bg-transparent border-none p-0 outline-none cursor-pointer"
               aria-label="Delete comment"
             >
               Delete

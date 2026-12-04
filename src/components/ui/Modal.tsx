@@ -1,9 +1,10 @@
-import { useEffect, useRef, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useFocusTrap } from './useFocusTrap';
 
 /**
  * B2: the ONE modal shell. Owns the behavior every dialog used to hand-roll:
  *   - role="dialog" + aria-modal + accessible name (label or labelledBy)
- *   - Escape key → onClose
+ *   - Escape key → onClose, Tab trapped inside, focus restored on close
  *   - backdrop click → onClose (clicks inside the panel don't bubble out)
  *   - focus safety net: if nothing inside claimed focus on mount (autoFocus /
  *     refs in children win), the panel itself receives focus so keyboard
@@ -52,14 +53,9 @@ export function Modal({
   onSubmit,
 }: ModalProps) {
   const panelRef = useRef<HTMLElement | null>(null);
-
-  // Focus safety net — children with autoFocus/refs win (they run first).
-  useEffect(() => {
-    const panel = panelRef.current;
-    if (panel && !panel.contains(document.activeElement)) {
-      panel.focus();
-    }
-  }, []);
+  // F21: Escape, Tab trapped inside the panel, focus restored on close.
+  // Children with autoFocus/refs still win (they run first).
+  useFocusTrap(panelRef, onClose);
 
   const base = panelBase
     ? `bg-surface shadow-modal ${sheet ? 'w-full rounded-t-2xl max-h-[90vh] overflow-auto' : 'rounded-2xl'}`
@@ -79,10 +75,7 @@ export function Modal({
       {...(label ? { 'aria-label': label } : {})}
       {...(labelledBy ? { 'aria-labelledby': labelledBy } : {})}
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-        onKeyDown?.(e);
-      }}
+      onKeyDown={onKeyDown}
       tabIndex={-1}
       className={`fixed inset-0 ${backdropClassName} ${zClassName} flex justify-center ${
         sheet ? 'items-end p-0' : 'items-center p-4'

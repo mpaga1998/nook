@@ -25,14 +25,15 @@
   "peach": {
     "DEFAULT": "#DB7F67",
     "600": "#C9654B",
-    "700": "#B05339"
+    "700": "#B05339",
+    "800": "#8F4330"
   },
   "lace": {
     "DEFAULT": "#F5F1E3"
   },
   "surface": "#FFFFFF",
   "ink": "#304D6D",
-  "muted": "#8496A9",
+  "muted": "#5A6C80",
   "map": {
     "land": "#F6F2E6",
     "water": "#BFE6E8",
@@ -47,6 +48,8 @@
     "motorways": "#F4D3C8",
     "skyHigh": "#D6F1F2",
     "skySpace": "#F0FAFA",
-    "fog": "#F5F1E3"
+    "fog": "#F5F1E3",
+    "roadLabels": "#8496A9",
+    "visitedPin": "#8496A9"
   }
 }

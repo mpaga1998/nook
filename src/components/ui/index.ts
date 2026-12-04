@@ -6,3 +6,5 @@ export { Card } from './Card';
 export { FilterPill, BadgePill, CountPill } from './Pill';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Avatar, type AvatarProps } from './Avatar';
+export { DialogPanel } from './DialogPanel';
+export { useFocusTrap } from './useFocusTrap';

@@ -126,7 +126,7 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
             )}
 
             {!cursor && pins.length > 0 && (
-              <p className="text-center text-xs text-gray-400 mt-6">You're all caught up.</p>
+              <p className="text-center text-xs text-gray-500 mt-6">You're all caught up.</p>
             )}
           </>
         )}
@@ -272,7 +272,7 @@ function NoFollowsEmpty({ onOpenMap }: { onOpenMap: () => void }) {
       <button
         type="button"
         onClick={onOpenMap}
-        className="px-5 py-2 rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-600"
+        className="px-5 py-2 rounded-full bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800"
       >
         Explore the map
       </button>

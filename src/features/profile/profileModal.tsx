@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { supabase } from '../../lib/supabaseClient';
 import { Skeleton } from '../../components/Skeleton';
 import { getMyProfile, type Profile } from './profileApi';
@@ -85,6 +86,9 @@ export function ProfileModal({ open, onClose, onSignedOut, onPlanTrip }: Props) 
     })();
   }, [open]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, onClose, open);
+
   if (!open) return null;
 
   async function onSignOut() {
@@ -100,6 +104,11 @@ export function ProfileModal({ open, onClose, onSignedOut, onPlanTrip }: Props) 
       className={`fixed inset-0 bg-black/35 flex justify-center z-50 ${isMobile ? 'items-end p-0' : 'items-center p-4'}`}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your profile"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={`bg-white p-0 shadow-[0_18px_48px_rgba(0,0,0,0.22)] text-slate-900 flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh]' : 'w-[min(720px,100%)] rounded-2xl'}`}
       >
@@ -156,7 +165,7 @@ function ModalHeader({
       ) : (
         <button
           onClick={onBackToMenu}
-          className="border-none bg-transparent cursor-pointer text-base font-semibold text-brand-600 px-2 py-1 flex items-center gap-1"
+          className="border-none bg-transparent cursor-pointer text-base font-semibold text-brand-700 px-2 py-1 flex items-center gap-1"
         >
           ← Back
         </button>
@@ -220,7 +229,7 @@ function MenuScreen({
             {item.label}
             {item.section === 'saved' && !!savedPlacesCount && (
               <span
-                className="absolute -top-2 -right-2 min-w-[24px] h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center"
+                className="absolute -top-2 -right-2 min-w-[24px] h-6 px-1.5 rounded-full bg-brand-700 text-white text-xs font-bold flex items-center justify-center"
                 aria-label={`${savedPlacesCount} places saved`}
               >
                 {savedPlacesCount > 99 ? '99+' : savedPlacesCount}

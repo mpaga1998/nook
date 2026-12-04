@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFocusTrap } from "../../components/ui/useFocusTrap";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
 import { reportPin } from "../pins/pinApi";
@@ -128,7 +129,7 @@ export function PinPopup({
 
         <div className="flex gap-2 flex-wrap mb-2.5">
           {isMyMapPin ? (
-            <span className="px-2 py-1 rounded-full bg-brand/15 text-brand-600 text-xs font-semibold">
+            <span className="px-2 py-1 rounded-full bg-brand/15 text-brand-700 text-xs font-semibold">
               ⭐ My Map
             </span>
           ) : isItineraryPin ? (
@@ -225,7 +226,7 @@ export function PinPopup({
               aria-label={isSavedOnMyMap ? "Saved to My Map" : "Save to My Map"}
               className={`flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border-2 font-extrabold text-[13px] outline-none transition-all ${
                 saveToMyMapBusy ? "cursor-wait" : isSavedOnMyMap ? "cursor-default" : "cursor-pointer"
-              } ${isSavedOnMyMap ? "border-brand bg-brand text-white" : "border-brand bg-white text-ink"}`}
+              } ${isSavedOnMyMap ? "border-brand bg-brand-700 text-white" : "border-brand bg-white text-ink"}`}
             >
               {saveToMyMapBusy ? "⏳" : isSavedOnMyMap ? "⭐ Saved" : "⭐ My Map"}
             </button>
@@ -314,6 +315,9 @@ function ReportDialog({
   onCancel: () => void;
 }) {
   const [reason, setReason] = useState("");
+  // F21: keep Tab inside the report form (Escape is handled on the overlay).
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusTrap(formRef);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -330,6 +334,7 @@ function ReportDialog({
       className="fixed inset-0 flex items-center justify-center z-[9999] p-4"
     >
       <form
+        ref={formRef}
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl shadow-[0_18px_48px_rgba(0,0,0,0.22)] max-w-md w-full p-5 flex flex-col gap-3"
@@ -356,7 +361,7 @@ function ReportDialog({
           </button>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-peach hover:bg-peach-600 text-white font-semibold text-sm min-h-[40px] cursor-pointer border-none"
+            className="px-4 py-2 rounded-lg bg-peach-700 hover:bg-peach-800 text-white font-semibold text-sm min-h-[40px] cursor-pointer border-none"
           >
             Submit report
           </button>

@@ -54,7 +54,7 @@ const subLabelClass = 'text-[11px] font-semibold block mb-1.5 text-ink';
 // Time-of-day pill button (morning/afternoon/night).
 function timePillClass(active: boolean) {
   return `flex-1 px-1 py-2 rounded-md border-2 border-black/20 text-xs font-semibold cursor-pointer transition-colors ${
-    active ? 'bg-brand text-white' : 'bg-gray-100 text-ink'
+    active ? 'bg-brand-700 text-white' : 'bg-gray-100 text-ink'
   }`;
 }
 // Selectable-option pill (travel pace, budget).
@@ -313,13 +313,14 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
           the planner regularly (planning recommendations for guests, etc.). */}
       {showTripType && (
         <div>
-          <label className={sectionLabelClass}>🎒 What's the vibe?</label>
+          <p className={sectionLabelClass}>🎒 What's the vibe?</p>
           <div className={threeColGrid}>
             {TRIP_TYPE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
                 onClick={() => setTripType((prev) => (prev === opt.value ? '' : opt.value))}
+                aria-pressed={tripType === opt.value}
                 className={optionPillClass(tripType === opt.value)}
               >
                 {opt.label}
@@ -331,12 +332,13 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* When are you traveling? */}
       <div>
-        <label className={sectionLabelClass}>📅 When are you traveling?</label>
+        <p className={sectionLabelClass}>📅 When are you traveling?</p>
         <div className={twoColGrid}>
           {/* Arrival date + time */}
           <div>
-            <label className={subLabelClass}>Arrival Date</label>
+            <label className={subLabelClass} htmlFor="itin-arrival-date">Arrival Date</label>
             <input
+              id="itin-arrival-date"
               type="date"
               value={arrivalDate}
               onChange={(e) => setArrivalDate(e.target.value)}
@@ -358,8 +360,9 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
           </div>
           {/* Departure date + time */}
           <div>
-            <label className={subLabelClass}>Departure Date</label>
+            <label className={subLabelClass} htmlFor="itin-departure-date">Departure Date</label>
             <input
+              id="itin-departure-date"
               type="date"
               value={departureDate}
               onChange={(e) => setDepartureDate(e.target.value)}
@@ -384,12 +387,13 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Where are you going? */}
       <div>
-        <label className={sectionLabelClass}>📍 Where are you going?</label>
+        <p className={sectionLabelClass}>📍 Where are you going?</p>
         <div className={twoColGrid}>
           {/* Arrival location */}
           <div className="relative" ref={arrivalRef}>
-            <label className={subLabelClass}>Arrival Location</label>
+            <label className={subLabelClass} htmlFor="itin-arrival-location">Arrival Location</label>
             <input
+              id="itin-arrival-location"
               type="text"
               value={arrivalLocation}
               onChange={(e) => setArrivalLocation(e.target.value)}
@@ -408,8 +412,9 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
           </div>
           {/* Departure location */}
           <div className="relative" ref={departureRef}>
-            <label className={subLabelClass}>Departure Location</label>
+            <label className={subLabelClass} htmlFor="itin-departure-location">Departure Location</label>
             <input
+              id="itin-departure-location"
               type="text"
               value={departureLocation}
               onChange={(e) => setDepartureLocation(e.target.value)}
@@ -431,12 +436,13 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Stops */}
       <div>
-        <label className={sectionLabelClass}>🛑 Stops Along the Way (optional)</label>
+        <p className={sectionLabelClass}>🛑 Stops Along the Way (optional)</p>
         <div className="flex flex-col gap-2">
           <div className="relative" ref={stopRef}>
             <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Add a stop"
                 value={currentStop}
                 onChange={(e) => setCurrentStop(e.target.value)}
                 onFocus={() => { setIsStopFocused(true); currentStop.trim() && setShowStopSuggestions(true); }}
@@ -453,7 +459,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                     setShowStopSuggestions(false);
                   }
                 }}
-                className="px-3 py-2.5 rounded-[10px] border-none bg-brand text-white cursor-pointer text-[13px] font-semibold min-h-[44px] min-w-[44px] shrink-0"
+                className="px-3 py-2.5 rounded-[10px] border-none bg-brand-700 text-white cursor-pointer text-[13px] font-semibold min-h-[44px] min-w-[44px] shrink-0"
               >
                 +
               </button>
@@ -492,8 +498,9 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Attractions */}
       <div>
-        <label className={sectionLabelClass}>🎯 Places to visit (optional)</label>
+        <label className={sectionLabelClass} htmlFor="itin-attractions">🎯 Places to visit (optional)</label>
         <textarea
+          id="itin-attractions"
           value={attractions}
           onChange={(e) => setAttractions(e.target.value)}
           placeholder="e.g., Sagrada Familia, Park Güell, Gothic Quarter (separate by comma)"
@@ -504,14 +511,15 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Travel Pace */}
       <div>
-        <label className={sectionLabelClass}>⚡ Travel Pace</label>
+        <p className={sectionLabelClass}>⚡ Travel Pace</p>
         <div className={threeColGrid}>
           {TRAVEL_PACE_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               onClick={() => setTravelPace(option.value)}
-              className={optionPillClass(travelPace === option.value)}
+              aria-pressed={travelPace === option.value}
+                className={optionPillClass(travelPace === option.value)}
             >
               {option.label}
             </button>
@@ -521,14 +529,15 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Budget */}
       <div>
-        <label className={sectionLabelClass}>💰 Budget Level</label>
+        <p className={sectionLabelClass}>💰 Budget Level</p>
         <div className={threeColGrid}>
           {BUDGET_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               onClick={() => setBudget(option.value)}
-              className={optionPillClass(budget === option.value)}
+              aria-pressed={budget === option.value}
+                className={optionPillClass(budget === option.value)}
             >
               {option.label}
             </button>
@@ -538,7 +547,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Interests */}
       <div>
-        <label className={sectionLabelClass}>❤️ Interests (optional)</label>
+        <p className={sectionLabelClass}>❤️ Interests (optional)</p>
         <div className="flex gap-2 flex-wrap mb-3">
           {INTEREST_OPTIONS.map((interest) => (
             <button
@@ -549,6 +558,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                   prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest]
                 )
               }
+              aria-pressed={selectedInterests.includes(interest)}
               className={chipClass(selectedInterests.includes(interest))}
             >
               {interest}
@@ -559,6 +569,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
               key={interest}
               type="button"
               onClick={() => handleRemoveInterest(interest)}
+              aria-label={`Remove ${interest}`}
               className={chipClass(true, 'flex items-center gap-1.5')}
             >
               {interest}
@@ -569,6 +580,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
         <div className="flex gap-2">
           <input
             type="text"
+            aria-label="Add another interest"
             value={customInterestInput}
             onChange={(e) => setCustomInterestInput(e.target.value)}
             onKeyDown={(e) => {
@@ -589,8 +601,9 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
 
       {/* Notes */}
       <div>
-        <label className={sectionLabelClass}>📝 Additional Notes (optional)</label>
+        <label className={sectionLabelClass} htmlFor="itin-notes">📝 Additional Notes (optional)</label>
         <textarea
+          id="itin-notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="e.g., traveling with family, prefer walkable areas, budget constraints..."
@@ -602,7 +615,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
       {/* Submit */}
       <button
         type="submit"
-        className="px-4 py-3 rounded-xl border-none bg-brand hover:bg-brand-600 text-white cursor-pointer font-bold text-base mt-2 min-h-[48px]"
+        className="px-4 py-3 rounded-xl border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-bold text-base mt-2 min-h-[48px]"
       >
         Generate Itinerary ✨
       </button>

@@ -34,7 +34,7 @@ export function MapEmptyState({
           <button
             type="button"
             onClick={onPlanTrip}
-            className="px-3 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-600 active:scale-[0.98] transition-transform"
+            className="px-3 py-2 rounded-xl bg-brand-700 text-white text-sm font-medium hover:bg-brand-800 active:scale-[0.98] transition-transform"
           >
             🗺️ Plan a trip here
           </button>

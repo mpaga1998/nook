@@ -125,7 +125,7 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
         <h1 className="text-base font-semibold text-gray-700">
           Notifications
           {unreadCount > 0 && (
-            <span className="ml-2 inline-block px-2 py-0.5 rounded-full bg-red-500 text-white text-[11px] font-bold">
+            <span className="ml-2 inline-block px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-bold">
               {unreadCount}
             </span>
           )}
@@ -228,7 +228,7 @@ function NotificationRow({
         {isUnread && (
           <span
             aria-label="Unread"
-            className="w-2 h-2 rounded-full bg-brand flex-shrink-0 mt-2"
+            className="w-2 h-2 rounded-full bg-brand-700 flex-shrink-0 mt-2"
           />
         )}
       </button>
