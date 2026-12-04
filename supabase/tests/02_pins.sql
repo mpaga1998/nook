@@ -1,14 +1,19 @@
--- F27: pins. Signed-in users read pins; authors write only their own.
+-- F27: pins. Everyone reads visible pins; hidden (moderated) pins are visible
+-- only to their author and admins; authors write only their own pins and
+-- cannot touch the moderation columns or counters.
 begin;
-select plan(10);
+select plan(21);
 
 select tests.create_user('alice') as alice \gset
 select tests.create_user('bob') as bob \gset
+select tests.create_user('carol') as carol \gset
 insert into public.pins (id, created_by, title, category, lat, lng)
 values ('00000000-0000-4000-8000-00000000a001', :'alice', 'Alice cafe', 'food', 41.39, 2.17),
        ('00000000-0000-4000-8000-00000000b001', :'bob', 'Bob bar', 'nightlife', 41.4, 2.18);
 insert into public.pins (id, created_by, title, category, lat, lng, is_hidden)
 values ('00000000-0000-4000-8000-00000000b002', :'bob', 'Bob hidden', 'other', 41.4, 2.18, true);
+insert into public.pin_comments (pin_id, user_id, body)
+values ('00000000-0000-4000-8000-00000000b002', :'bob', 'On a hidden pin');
 
 select tests.as_user(:'alice');
 select is((select count(*)::int from public.pins where id in
@@ -28,29 +33,65 @@ select throws_ok(
   $$ update public.pins set created_by = '00000000-0000-4000-8000-0000000000ff' where id = '00000000-0000-4000-8000-00000000a001' $$,
   null, null, 'you cannot hand your pin to another user id');
 
--- Known gaps (risk register, F29). Marked TODO so they show in the output
--- without failing CI; drop the todo() once the policies are tightened.
-select todo('hidden pins are still readable through the API', 2);
+-- Hidden pins
 select is((select count(*)::int from public.pins where id = '00000000-0000-4000-8000-00000000b002'), 0,
   'other users'' hidden pins are not readable');
 select is((select count(*)::int from public.pins where is_hidden and created_by <> auth.uid()), 0,
   'no hidden pins of others are readable');
+select is((select count(*)::int from public.pin_comments where pin_id = '00000000-0000-4000-8000-00000000b002'), 0,
+  'comments on hidden pins are not readable');
+
+-- New pins start clean, whatever the client sends
+insert into public.pins (id, created_by, title, category, lat, lng, is_hidden, report_count, bookmark_count, comment_count)
+values ('00000000-0000-4000-8000-00000000a002', :'alice', 'Sneaky', 'sight', 1, 1, true, 99, 99, 99);
+select is((select row(is_hidden, report_count, bookmark_count, comment_count)::text from public.pins
+  where id = '00000000-0000-4000-8000-00000000a002'), '(f,0,0,0)',
+  'a new pin starts visible with zero counters');
+select throws_ok($$ update public.pins set bookmark_count = 500 where id = '00000000-0000-4000-8000-00000000a001' $$,
+  '42501', null, 'authors cannot set their own counters');
+select throws_ok($$ update public.pins set is_hidden = true where id = '00000000-0000-4000-8000-00000000a001' $$,
+  '42501', null, 'authors cannot change is_hidden themselves');
 reset role;
 
+select tests.as_user(:'bob');
+select is((select count(*)::int from public.pins where id = '00000000-0000-4000-8000-00000000b002'), 1,
+  'authors still read their own hidden pin');
+select is((select count(*)::int from public.pin_comments where pin_id = '00000000-0000-4000-8000-00000000b002'), 1,
+  'authors still read comments on their own hidden pin');
+reset role;
+
+update public.profiles set is_admin = true where id = :'carol';
+select tests.as_user(:'carol');
+select is((select count(*)::int from public.pins where id = '00000000-0000-4000-8000-00000000b002'), 1,
+  'admins read hidden pins');
+reset role;
+
+-- Moderation sticks: authors cannot unhide or reset reports
 update public.pins set is_hidden = true, report_count = 3 where id = '00000000-0000-4000-8000-00000000a001';
 select tests.as_user(:'alice');
-select todo('authors can still unhide a moderated pin', 1);
 select throws_ok($$ update public.pins set is_hidden = false, report_count = 0 where id = '00000000-0000-4000-8000-00000000a001' $$,
   '42501', null, 'authors cannot unhide a pin that moderation hid');
+select throws_ok($$ update public.pins set report_count = 0 where id = '00000000-0000-4000-8000-00000000a001' $$,
+  '42501', null, 'authors cannot reset the report count');
+select lives_ok($$ update public.pins set title = 'Still mine' where id = '00000000-0000-4000-8000-00000000a001' $$,
+  'authors can still edit the content of a hidden pin');
 reset role;
 
 select is((select title from public.pins where id = '00000000-0000-4000-8000-00000000b001'), 'Bob bar',
   'editing or deleting someone else''s pin changes nothing');
 
+-- Server-side moderation (service role, used by /api/admin/action) still works
+set local role service_role;
+select lives_ok($$ update public.pins set is_hidden = false where id = '00000000-0000-4000-8000-00000000a001' $$,
+  'the admin API can restore a hidden pin');
+reset role;
+
+-- Signed out (public profile pages)
 select tests.as_anon();
-select todo('signed-out visitors cannot read any pins (public profile pages show none)', 1);
 select is((select count(*)::int from public.pins where id = '00000000-0000-4000-8000-00000000b001'), 1,
   'signed-out visitors read visible pins');
+select is((select count(*)::int from public.pins where is_hidden), 0,
+  'signed-out visitors cannot read hidden pins');
 reset role;
 
 select * from finish();

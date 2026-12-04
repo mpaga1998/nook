@@ -151,13 +151,13 @@ means the `authenticated` role; anon can read only what says "anyone".
 | Table | Purpose | Read | Write |
 |---|---|---|---|
 | `profiles` | Identity: role, handle, bio, avatar, counters, private fields | Anyone, public columns only (column GRANT); own private fields via `get_my_profile()` | Own row; `trg_profiles_guard` blocks is_admin/counter changes and derives `age` |
-| `pins` | Community pins, counters, `is_hidden` | **Signed-in only, including hidden pins** | Author insert/update/delete (author can update any column) |
+| `pins` | Community pins, counters, `is_hidden` | Anyone reads visible pins; hidden pins only their author and admins | Author insert/update/delete; `trg_pins_guard` keeps `is_hidden`, counters, author and `created_at` server-only |
 | `pin_reactions` | Like/dislike, one per user per pin | Signed-in | Own rows |
 | `pin_reaction_counts` | View of reaction totals | Follows `pin_reactions` | — |
 | `pin_likes` | Legacy likes | Anyone | Own rows |
-| `pin_comments` | Comments, 1–1000 chars | Anyone (including on hidden pins) | Own rows |
+| `pin_comments` | Comments, 1–1000 chars | Anyone who can read the pin | Own rows |
 | `pin_reports` | Moderation reports; auto-hide at threshold | Reporter or admin | Reporter insert |
-| `pin_bookmarks` | Dormant (UI removed 2026-06) | **All signed-in users** | Own rows |
+| `pin_bookmarks` | Dormant (UI removed 2026-06) | Own rows | Own rows |
 | `saved_places` | Personal My Map | Owner only | Owner only |
 | `itineraries` | Saved AI itineraries, `is_public` opt-in | Owner, or anyone if public | Owner insert/update/delete (update policy added 2026-12-04, migration `20261204200000`) |
 | `itinerary_places` | Extracted venues per itinerary | Follows parent itinerary | Server only |

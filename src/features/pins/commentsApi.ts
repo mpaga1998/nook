@@ -4,8 +4,9 @@ import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../
 /**
  * 5.5: pin comments — read + write helpers.
  *
- * Comments are world-readable on any visible pin (RLS policy
- * pin_comments_select_all USING (true)). INSERT and DELETE are gated to
+ * Comments are readable by anyone who can read the pin (RLS policy
+ * pin_comments_select_all checks the pin through the pins policies, so
+ * comments on a hidden pin are only visible to its author and admins). INSERT and DELETE are gated to
  * the comment's own user. Notifications to the pin author are emitted by
  * the SECURITY DEFINER trigger on pin_comments INSERT — clients don't
  * need to do anything extra.
