@@ -185,3 +185,10 @@ export const MODERATE_RATE_LIMIT: RateLimitOptions = {
   limit: 60,
   windowMs: 60 * 60 * 1000, // 1 hour
 };
+
+/** F11: data export reads every table the user touches; a few per hour is plenty. */
+export const ACCOUNT_EXPORT_RATE_LIMIT: RateLimitOptions = {
+  bucket: 'account_export',
+  limit: 5,
+  windowMs: 60 * 60 * 1000, // 1 hour
+};

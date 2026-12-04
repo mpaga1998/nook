@@ -11,6 +11,7 @@ import {
 import { isHandleAvailable } from '../publicProfileApi';
 import { validateHandle, HANDLE_MAX_LENGTH } from '../handleValidation';
 import { Field } from './Field';
+import { downloadMyData, deleteMyAccount } from '../accountApi';
 import { inputClass, smallBtn, primaryBtn, dangerBtn } from './profileStyles';
 import { useConfirm } from '../../../components/ConfirmDialog';
 import { compressImage, validateImageFile } from '../../../lib/imageCompress';
@@ -67,6 +68,12 @@ export function ProfileInfoTab({
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  // F11: data export + account deletion
+  const [exporting, setExporting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteErr, setDeleteErr] = useState<string | null>(null);
 
   const initials =
     `${(firstName?.[0] ?? '').toUpperCase()}${(lastName?.[0] ?? '').toUpperCase()}` || '🙂';
@@ -201,6 +208,41 @@ export function ProfileInfoTab({
       setMsg('Password reset email sent. Check your inbox/spam.');
     } catch (e: any) {
       setErr(e?.message ?? 'Failed to send reset email');
+    }
+  }
+
+  async function onDownloadData() {
+    setErr(null);
+    setMsg(null);
+    setExporting(true);
+    try {
+      await downloadMyData();
+      setMsg('Your data has been downloaded.');
+    } catch (e: any) {
+      setErr(e?.message ?? 'Could not export your data.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function closeDeleteConfirm() {
+    if (deleting) return;
+    setShowDeleteConfirm(false);
+    setDeleteText('');
+    setDeleteErr(null);
+  }
+
+  async function onConfirmDelete() {
+    setDeleting(true);
+    setDeleteErr(null);
+    try {
+      await deleteMyAccount();
+      setShowDeleteConfirm(false);
+      await onSignOut();
+    } catch (e: any) {
+      setDeleteErr(e?.message ?? 'Could not delete your account.');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -371,6 +413,15 @@ export function ProfileInfoTab({
         <button onClick={() => setShowSignOutConfirm(true)} className={dangerBtn}>
           Sign out
         </button>
+
+        <div className="flex gap-2.5">
+          <button onClick={onDownloadData} disabled={exporting} className={`${smallBtn} flex-1`}>
+            {exporting ? 'Preparing…' : 'Download my data'}
+          </button>
+          <button onClick={() => setShowDeleteConfirm(true)} className={`${smallBtn} flex-1 !text-red-700`}>
+            Delete account
+          </button>
+        </div>
       </div>
 
       {showSignOutConfirm && (
@@ -399,6 +450,56 @@ export function ProfileInfoTab({
                 className="px-5 py-2.5 rounded-lg border-none bg-red-500 hover:bg-red-600 cursor-pointer text-sm font-semibold text-white"
               >
                 Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showDeleteConfirm && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-[10000] p-4"
+          onClick={closeDeleteConfirm}
+        >
+          <div
+            className="bg-white rounded-[20px] p-6 max-w-[360px] w-full shadow-[0_12px_48px_rgba(0,0,0,0.3)]"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+          >
+            <h3 id="delete-account-title" className="m-0 mb-3 text-lg text-slate-900">
+              Delete your account?
+            </h3>
+            <p className="m-0 mb-3 text-sm text-slate-500 leading-relaxed">
+              This permanently deletes your profile, pins, photos, comments, itineraries and saved
+              places. It can't be undone. You can download your data first.
+            </p>
+            <label className="block text-[13px] text-slate-700 mb-1.5" htmlFor="delete-account-confirm">
+              Type <strong>DELETE</strong> to confirm
+            </label>
+            <input
+              id="delete-account-confirm"
+              value={deleteText}
+              onChange={(e) => setDeleteText(e.target.value)}
+              autoComplete="off"
+              className={inputClass}
+              disabled={deleting}
+            />
+            {deleteErr && <div className="mt-3 text-[crimson] text-[13px]">{deleteErr}</div>}
+            <div className="flex gap-2.5 justify-end mt-5">
+              <button
+                onClick={closeDeleteConfirm}
+                disabled={deleting}
+                className="px-5 py-2.5 rounded-lg border border-black/[0.18] bg-white cursor-pointer text-sm font-semibold text-slate-900"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={onConfirmDelete}
+                disabled={deleteText !== 'DELETE' || deleting}
+                className="px-5 py-2.5 rounded-lg border-none bg-red-500 hover:bg-red-600 disabled:bg-red-300 disabled:cursor-not-allowed cursor-pointer text-sm font-semibold text-white"
+              >
+                {deleting ? 'Deleting…' : 'Delete forever'}
               </button>
             </div>
           </div>

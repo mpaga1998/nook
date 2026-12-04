@@ -140,11 +140,11 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         <h2 className="text-lg font-semibold mt-8 mb-3">8. Your Rights (GDPR)</h2>
         <p className="mb-3 leading-relaxed">Under the GDPR you have the right to:</p>
         <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
-          <li><strong>Access</strong> a copy of the personal data we hold about you.</li>
+          <li><strong>Access</strong> a copy of the personal data we hold about you — use "Download my data" in your profile settings.</li>
           <li><strong>Rectification</strong> of inaccurate or incomplete data.</li>
           <li><strong>Erasure</strong> ("right to be forgotten") — delete your account from your profile settings.</li>
           <li><strong>Restriction</strong> of processing in certain circumstances.</li>
-          <li><strong>Data portability</strong> — receive your data in a machine-readable format.</li>
+          <li><strong>Data portability</strong> — receive your data in a machine-readable format (the same JSON download).</li>
           <li><strong>Object</strong> to processing based on legitimate interests.</li>
           <li><strong>Withdraw consent</strong> at any time where processing is consent-based.</li>
         </ul>
