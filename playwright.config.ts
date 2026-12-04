@@ -16,9 +16,12 @@ import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 const useExternalServer = !!process.env.PLAYWRIGHT_BASE_URL;
+// Set by tests/e2e/global-setup.ts when a Vercel bypass secret is present.
+const useBypassState = useExternalServer && !!process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 
 export default defineConfig({
   testDir: './tests/e2e',
+  globalSetup: './tests/e2e/global-setup.ts',
   // Per-test default. Auth flows that hit Supabase networks need headroom.
   timeout: 30_000,
   expect: { timeout: 5_000 },
@@ -31,6 +34,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL,
+    storageState: useBypassState ? 'playwright/.cache/vercel-bypass.json' : undefined,
     // Capture a trace on the FIRST retry — gives us a debugging artifact
     // for flakes without paying the trace cost on every run.
     trace: 'on-first-retry',
