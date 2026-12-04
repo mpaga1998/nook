@@ -16,6 +16,8 @@ vi.mock('../../src/lib/moderation', () => ({ checkContent: vi.fn().mockResolvedV
 vi.mock('../../src/lib/analytics', () => ({ track: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
+const promptSignIn = vi.hoisted(() => vi.fn());
+vi.mock('../../src/lib/guest', () => ({ promptSignIn }));
 
 import { PinPopup, type PinPopupProps } from '../../src/features/map/PinPopup';
 
@@ -36,6 +38,30 @@ describe('PinPopup', () => {
     reportPin.mockReset();
     toast.success.mockReset();
     toast.error.mockReset();
+  });
+
+  it('shows the photo credit under the photo', async () => {
+    renderPopup({
+      pin: makePin({ imageUrls: ['https://example.com/a.jpg'], photoCredit: 'Jane Doe, CC BY-SA 4.0, via Wikimedia Commons' }),
+    });
+    expect(screen.getByText('Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Café Central' })).toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
+  });
+
+  it('hides the credit line when the pin has no photo', async () => {
+    renderPopup({ pin: makePin({ photoCredit: 'Jane Doe' }) });
+    expect(screen.queryByText(/Photo:/)).not.toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
+  });
+
+  it('asks signed-out visitors to sign in instead of opening the report form', async () => {
+    promptSignIn.mockReset();
+    renderPopup({ currentUserId: null });
+    await userEvent.click(screen.getByRole('button', { name: /Report/ }));
+    expect(promptSignIn).toHaveBeenCalledWith('report a pin');
+    expect(screen.queryByRole('dialog', { name: 'Report pin' })).not.toBeInTheDocument();
+    await screen.findByText('No comments yet.');
   });
 
   it('shows the title, description and author', async () => {

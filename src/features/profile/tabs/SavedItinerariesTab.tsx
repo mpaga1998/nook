@@ -5,6 +5,8 @@ import { setItineraryPublic } from '../publicProfileApi';
 import { useConfirm } from '../../../components/dialogContext';
 import { Skeleton } from '../../../components/Skeleton';
 import { errorMessage } from '../../../lib/errors';
+import { useNavigate } from 'react-router';
+import { tripPath } from '../../../lib/navigation';
 
 /** start_date/end_date are nullable in the schema. */
 function formatDay(iso: string | null): string {
@@ -63,6 +65,9 @@ export function SavedItinerariesTab() {
   }, []);
 
   const confirm = useConfirm();
+  const navigate = useNavigate();
+  const mapBtnClass =
+    'flex-1 px-3 py-2 rounded-lg border-none bg-brand-700 hover:bg-brand-800 cursor-pointer text-[13px] font-semibold text-white transition-colors';
 
   /**
    * 5.1: flip an itinerary's is_public flag. Optimistic — we update the
@@ -182,6 +187,9 @@ export function SavedItinerariesTab() {
           </label>
 
           <div className="flex gap-2">
+            <button onClick={() => navigate(tripPath(selectedItinerary.id))} className={mapBtnClass}>
+              🗺️ Map
+            </button>
             <button
               onClick={() => {
                 navigator.clipboard.writeText(selectedItinerary.markdown_content);
@@ -293,6 +301,9 @@ export function SavedItinerariesTab() {
                 className="flex gap-2 mt-2"
                 onClick={(e) => e.stopPropagation()}
               >
+                <button onClick={() => navigate(tripPath(itinerary.id))} className={mapBtnClass}>
+                  🗺️ Map
+                </button>
                 <button
                   onClick={() => {
                     navigator.clipboard.writeText(itinerary.markdown_content);

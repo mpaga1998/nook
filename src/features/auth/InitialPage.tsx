@@ -12,6 +12,7 @@ import {
   GlobeHemisphereWest,
   Sparkle,
   Newspaper,
+  MapTrifold,
 } from "@phosphor-icons/react";
 
 // F19: the planner and profile modals pull in markdown rendering and the
@@ -30,6 +31,8 @@ function prefetchMap() {
 
 interface InitialPageProps {
   onGoToMap: (location: { lng: number; lat: number } | null) => void;
+  /** Open the map without a target place: it centres on the user when allowed. */
+  onOpenMap: () => void;
 }
 
 interface Suggestion {
@@ -47,7 +50,7 @@ type MapboxGeocodeFeature = {
   geometry: { coordinates: [number, number] };
 };
 
-export function InitialPage({ onGoToMap }: InitialPageProps) {
+export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
   const navigate = useNavigate();
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [itineraryModalOpen, setItineraryModalOpen] = useState(false);
@@ -375,6 +378,20 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             )}
           </div>
         )}
+
+        {/* Open map — the map is the core product, so it gets its own button */}
+        <button
+          onClick={() => {
+            if (searchActive) { setSearchActive(false); setSearchInput(""); setSuggestions([]); setShowSuggestions(false); }
+            onOpenMap();
+          }}
+          className="w-full px-5 py-[17px] rounded-full bg-brand-700 text-white cursor-pointer flex items-center justify-center gap-3 transition-transform active:scale-[0.98]"
+        >
+          <MapTrifold size={20} weight="light" color="white" />
+          <span style={{ fontFamily: "'DM Sans', sans-serif" }} className="text-base font-semibold">
+            Open map
+          </span>
+        </button>
 
         {/* Find your nook — itinerary CTA */}
         <button

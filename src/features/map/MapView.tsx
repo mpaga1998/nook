@@ -16,7 +16,8 @@ import { toast } from "sonner";
 import { ItineraryModal } from "../itinerary/ItineraryModal";
 import { ImportFromLinkModal } from "../import/ImportFromLinkModal";
 import type { SocialCandidate, SocialAttribution } from "../import/socialImportApi";
-import { supabase } from "../../lib/supabaseClient";
+import { useSession } from "../../lib/session";
+import { promptSignIn, signInPath } from "../../lib/guest";
 import { getLocationNameFromCoordinates } from "../../lib/mapbox";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
 
@@ -67,7 +68,12 @@ function savedPlaceToPin(sp: SavedPlace): Pin {
 type MapViewProps = {
   onBack?: () => void;
   initialCenter?: { lng: number; lat: number } | null;
+  /** Fly to the user's position once the map is ready (home's "Open map"). */
+  locateUser?: boolean;
 };
+
+/** How long "Open map" waits for a position before staying on the default city. */
+const LOCATE_TIMEOUT_MS = 8000;
 
 /**
  * Composition root for the map feature.
@@ -81,7 +87,7 @@ type MapViewProps = {
  *   - Composes hooks (useMapPins, useSavedPlaces) and passes their slices to
  *     FilterBar and PinLayer.
  */
-export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
+export function MapView({ onBack, initialCenter, locateUser = false }: MapViewProps = {}) {
   const navigate = useNavigate();
   const mapRef = useRef<MapboxMap | null>(null);
   // Separate state so useMapPins can react when the map becomes available.
@@ -89,17 +95,17 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
   const isMobile = useIsMobile();
 
   // --- Auth (just the id — we don't need profile here) --------------------
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await supabase.auth.getUser();
-        if (data.user?.id) setCurrentUserId(data.user.id);
-      } catch {
-        /* ignore */
-      }
-    })();
-  }, []);
+  // The map is public: signed-out visitors browse, and every write asks them
+  // to sign in first (promptSignIn).
+  const { session, loading: sessionLoading } = useSession();
+  const currentUserId = session?.user.id ?? null;
+  const isGuest = !sessionLoading && !currentUserId;
+  const isGuestRef = useRef(isGuest);
+  useEffect(() => { isGuestRef.current = isGuest; }, [isGuest]);
+  const requireSignIn = useCallback(
+    (action: string) => promptSignIn(action, (path) => navigate(path)),
+    [navigate]
+  );
 
   // --- Data hooks ---------------------------------------------------------
   const {
@@ -108,7 +114,7 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
     limitReached,
     reload,
     mapType,
-    setMapType,
+    setMapType: setMapTypeRaw,
     activeCategory,
     setActiveCategory,
     selectedAgeRanges,
@@ -116,6 +122,18 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
   } = useMapPins(mapInstance);
 
   const savedPlacesHook = useSavedPlaces(currentUserId);
+
+  // My Map is personal, so guests are asked to sign in instead.
+  const setMapType = useCallback(
+    (t: typeof mapType) => {
+      if (t === 'my_map' && isGuestRef.current) {
+        requireSignIn('see your saved places on My Map');
+        return;
+      }
+      setMapTypeRaw(t);
+    },
+    [setMapTypeRaw, requireSignIn]
+  );
 
   // Pins to render — community pins when in a public mode, saved places in My Map mode.
   const displayPins = useMemo(
@@ -170,6 +188,28 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
     setMapInstance(map);
   }, []);
 
+  // "Open map" from home: centre on the user when the browser shares a
+  // position. A refusal or timeout leaves the map on its default city.
+  useEffect(() => {
+    if (!locateUser || initialCenter || !mapInstance) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let cancelled = false;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (cancelled) return;
+        mapInstance.flyTo({
+          center: [pos.coords.longitude, pos.coords.latitude],
+          zoom: 13,
+          duration: 1200,
+          essential: true,
+        });
+      },
+      () => { /* denied or unavailable: stay on the default city */ },
+      { enableHighAccuracy: false, timeout: LOCATE_TIMEOUT_MS, maximumAge: 10 * 60 * 1000 }
+    );
+    return () => { cancelled = true; };
+  }, [locateUser, initialCenter, mapInstance]);
+
   const handleMapClick = useCallback(async (lngLat: mapboxgl.LngLat) => {
     // Clicking empty map: close popup first, then on a second empty click,
     // open the add-pin modal.
@@ -178,6 +218,11 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
       return;
     }
     if (draftRef.current || myMapDraftRef.current) return;
+
+    if (isGuestRef.current) {
+      requireSignIn('add a pin');
+      return;
+    }
 
     if (mapTypeRef.current === 'my_map') {
       const locationName = await getLocationNameFromCoordinates(lngLat.lng, lngLat.lat);
@@ -195,17 +240,21 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
       tips: [],
       images: [],
     });
-  }, []);
+  }, [requireSignIn]);
 
   // --- Reactions + delete -------------------------------------------------
   const handleReact = useCallback(async (pin: Pin, kind: "like" | "dislike") => {
+    if (isGuestRef.current) {
+      requireSignIn(kind === 'like' ? 'like pins' : 'rate pins');
+      return;
+    }
     try {
       await toggleReaction(pin.id, kind);
       await reload();
     } catch (e) {
       console.error("Reaction failed:", e);
     }
-  }, [reload]);
+  }, [reload, requireSignIn]);
 
   const handleRequestDelete = useCallback((pin: Pin) => {
     setDeleteConfirmPinId(pin.id);
@@ -303,6 +352,10 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
   // --- Save community pin to My Map (C3.3) ---------------------------------
   const handleSaveToMyMap = useCallback(
     async (pin: Pin) => {
+      if (isGuestRef.current) {
+        requireSignIn('save places to My Map');
+        return;
+      }
       try {
         await savedPlacesHook.savePin(pin);
         toast.success(`⭐ Saved to My Map!`);
@@ -311,7 +364,7 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
         console.error(e);
       }
     },
-    [savedPlacesHook]
+    [savedPlacesHook, requireSignIn]
   );
 
   // --- My Map draft submit (C3.2) -----------------------------------------
@@ -403,7 +456,10 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
           onLogoClick={() => {
             mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 600 });
           }}
-          onImportLink={() => setImportModalOpen(true)}
+          onImportLink={() => {
+            if (isGuest) requireSignIn('import places from a link');
+            else setImportModalOpen(true);
+          }}
           mapType={mapType}
           setMapType={setMapType}
           activeCategory={activeCategory}
@@ -445,12 +501,32 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
 
           {!loading && !savedPlacesHook.loading && mapRef.current && displayPins.length === 0 && !emptyStateDismissed && (
             <MapEmptyState
-              onPlanTrip={() => setItineraryModalOpen(true)}
+              onPlanTrip={() => {
+                if (isGuest) requireSignIn('plan a trip');
+                else setItineraryModalOpen(true);
+              }}
               onDropPin={() => {
                 setEmptyStateDismissed(true);
+                if (isGuest) {
+                  requireSignIn('add a pin');
+                  return;
+                }
                 toast("Tap the spot on the map where you want your pin.", { icon: "📍" });
               }}
             />
+          )}
+
+          {isGuest && !selectedPinId && (
+            <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full bg-white/95 shadow-[0_6px_18px_rgba(0,0,0,0.12)] border border-black/[0.06] whitespace-nowrap">
+              <span className="text-[13px] text-dusk">Save places, add pins, plan trips</span>
+              <button
+                type="button"
+                onClick={() => navigate(signInPath())}
+                className="px-3 py-1.5 rounded-full bg-brand-700 text-white text-[13px] font-semibold border-none cursor-pointer"
+              >
+                Sign in
+              </button>
+            </div>
           )}
 
           {!loading && limitReached && (

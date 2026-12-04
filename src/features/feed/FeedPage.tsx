@@ -194,6 +194,11 @@ function FeedCard({ pin, onOpenMap }: { pin: FeedPin; onOpenMap: () => void }) {
           className="w-full max-h-[420px] object-cover bg-gray-100"
         />
       )}
+      {heroImage && pin.photoCredit && (
+        <p className="m-0 px-4 pt-1 text-[11px] leading-tight text-gray-600 truncate" title={`Photo: ${pin.photoCredit}`}>
+          Photo: {pin.photoCredit}
+        </p>
+      )}
 
       {/* Body */}
       <div className="px-4 py-3">

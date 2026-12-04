@@ -1,8 +1,20 @@
 import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-/** Router state for /map: where to centre the map when it opens. */
-export type MapRouteState = { center: { lng: number; lat: number } | null };
+/**
+ * Router state for /map: where to centre the map when it opens. `locate`
+ * (home's "Open map" button) flies to the user's position when the browser
+ * shares it; otherwise the map stays on its default city.
+ */
+export type MapRouteState = {
+  center: { lng: number; lat: number } | null;
+  locate?: boolean;
+};
+
+/** Map page for one saved itinerary. */
+export function tripPath(itineraryId: string): string {
+  return `/trip/${encodeURIComponent(itineraryId)}`;
+}
 
 /**
  * The one "back" action for page headers: go back in history when the user

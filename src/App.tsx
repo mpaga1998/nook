@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Toaster } from "sonner";
 
 // ── Eager imports — shown on the critical path (every visit) ────────────────
@@ -13,6 +13,7 @@ import { NotFoundPage } from "./components/NotFoundPage";
 import { SessionProvider } from "./lib/SessionProvider";
 import { useSession } from "./lib/session";
 import { useGoBack, type MapRouteState } from "./lib/navigation";
+import { safeNextPath } from "./lib/guest";
 
 // adminApi is called in a useEffect (not render), so we import it statically.
 // The heavy AdminPage component itself is lazy.
@@ -37,6 +38,8 @@ const FeedPage          = lazy(() => import("./features/feed/FeedPage")
   .then(m => ({ default: m.FeedPage })));
 const NotificationsPage = lazy(() => import("./features/notifications/NotificationsPage")
   .then(m => ({ default: m.NotificationsPage })));
+const ItineraryMapPage  = lazy(() => import("./features/itinerary/ItineraryMapPage")
+  .then(m => ({ default: m.ItineraryMapPage })));
 const MapLab            = lazy(() => import("./features/dev/MapLab")
   .then(m => ({ default: m.MapLab })));
 
@@ -48,8 +51,9 @@ const noop = () => {};
 
 /**
  * Routes (F24, React Router):
- *   public      /terms  /guidelines  /privacy  /u/:handle
- *   signed in   /  (home)  /map  /feed  /notifications  /admin
+ *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id
+ *               /signin?next=<path>  (sign-in page, then back to <path>)
+ *   signed in   /  (home)  /feed  /notifications  /admin
  *   anything else → 404
  * Signed-out visitors on a signed-in route see the sign-in page at that URL,
  * so a deep link still lands where it pointed once they sign in.
@@ -83,11 +87,13 @@ function AppRoutes() {
       <Route path="/guidelines" element={<LegalRoute page="guidelines" />} />
       <Route path="/privacy" element={<LegalRoute page="privacy" />} />
       <Route path="/u/:handle" element={<ProfileRoute />} />
+      <Route path="/map" element={<MapRoute />} />
+      <Route path="/trip/:id" element={<TripRoute />} />
+      <Route path="/signin" element={<SignInRoute />} />
       {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
       <Route element={<RequireAuth />}>
         <Route path="/" element={<HomeRoute />} />
-        <Route path="/map" element={<MapRoute />} />
         <Route path="/feed" element={<FeedRoute />} />
         <Route path="/notifications" element={<NotificationsRoute />} />
         <Route path="/admin" element={<AdminRoute />} />
@@ -104,6 +110,15 @@ function RequireAuth() {
   if (loading) return <LoadingPage onLoadingComplete={noop} />;
   if (!session) return <AuthPage />;
   return <Outlet />;
+}
+
+/** /signin?next=/map — the sign-in page, then back to where the guest was. */
+function SignInRoute() {
+  const { session, loading } = useSession();
+  const [params] = useSearchParams();
+  if (loading) return <LoadingPage onLoadingComplete={noop} />;
+  if (session) return <Navigate to={safeNextPath(params.get("next"))} replace />;
+  return <AuthPage />;
 }
 
 function LegalRoute({ page }: { page: "terms" | "guidelines" | "privacy" }) {
@@ -133,6 +148,10 @@ function HomeRoute() {
           const state: MapRouteState = { center };
           navigate("/map", { state });
         }}
+        onOpenMap={() => {
+          const state: MapRouteState = { center: null, locate: true };
+          navigate("/map", { state });
+        }}
       />
     </FeatureErrorBoundary>
   );
@@ -141,10 +160,21 @@ function HomeRoute() {
 function MapRoute() {
   const location = useLocation();
   const goBack = useGoBack();
-  const center = (location.state as MapRouteState | null)?.center ?? null;
+  const state = location.state as MapRouteState | null;
+  const center = state?.center ?? null;
   return (
     <FeatureErrorBoundary featureName="Map">
-      <MapView onBack={goBack} initialCenter={center} />
+      <MapView onBack={goBack} initialCenter={center} locateUser={!!state?.locate} />
+    </FeatureErrorBoundary>
+  );
+}
+
+function TripRoute() {
+  const { id = "" } = useParams();
+  const goBack = useGoBack();
+  return (
+    <FeatureErrorBoundary featureName="Trip map">
+      <ItineraryMapPage itineraryId={id} onBack={goBack} />
     </FeatureErrorBoundary>
   );
 }

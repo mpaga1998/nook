@@ -29,6 +29,9 @@ export type Pin = {
   commentCount: number;
   tips?: string[];
   imageUrls?: string[];
+  // Attribution for the photo (e.g. Wikimedia Commons author + licence),
+  // shown as a small line under the photo in the popup.
+  photoCredit?: string | null;
   createdAt: string;
   // A1: attribution for pins created from social imports (B0.1 legal guardrail).
   // Null/absent for organic pins.
