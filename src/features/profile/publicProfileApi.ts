@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabaseClient';
+import { toUserRole, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
  * 5.1: Reads for public profile pages at /u/:handle.
@@ -22,7 +23,7 @@ export interface PublicProfile {
   username: string;
   bio: string | null;
   avatarUrl: string | null;
-  role: 'traveler' | 'hostel';
+  role: UserRole;
   hostelName: string | null;
   countryCode: string | null;
   age: number | null;
@@ -34,19 +35,11 @@ export interface PublicProfile {
   createdAt: string | null;
 }
 
-interface DbProfileRow {
-  id: string;
-  handle: string | null;
-  username: string | null;
-  bio: string | null;
-  avatar_url: string | null;
-  role: 'traveler' | 'hostel' | null;
-  hostel_name: string | null;
-  country_code: string | null;
-  age: number | null;
-  followers_count: number | null;
-  following_count: number | null;
-}
+type DbProfileRow = Pick<
+  Tables<'profiles'>,
+  | 'id' | 'handle' | 'username' | 'bio' | 'avatar_url' | 'role' | 'hostel_name'
+  | 'country_code' | 'age' | 'followers_count' | 'following_count'
+>;
 
 function mapProfileRow(row: DbProfileRow): PublicProfile {
   return {
@@ -55,7 +48,7 @@ function mapProfileRow(row: DbProfileRow): PublicProfile {
     username: row.username ?? 'Traveler',
     bio: row.bio,
     avatarUrl: row.avatar_url,
-    role: row.role ?? 'traveler',
+    role: toUserRole(row.role),
     hostelName: row.hostel_name,
     countryCode: row.country_code,
     age: row.age ?? null,
@@ -92,7 +85,7 @@ export async function fetchPublicProfileByHandle(
   }
   if (!data) return null;
 
-  return mapProfileRow(data as DbProfileRow);
+  return mapProfileRow(data);
 }
 
 // ─── Public pins (already-public — pins are world-readable when not hidden) ─
@@ -109,17 +102,10 @@ export interface PublicPin {
   createdAt: string;
 }
 
-interface DbPublicPinRow {
-  id: string;
-  title: string;
-  description: string | null;
-  category: string;
-  lat: number;
-  lng: number;
-  image_urls: string[] | null;
-  bookmark_count: number | null;
-  created_at: string;
-}
+type DbPublicPinRow = Pick<
+  Tables<'pins'>,
+  'id' | 'title' | 'description' | 'category' | 'lat' | 'lng' | 'image_urls' | 'bookmark_count' | 'created_at'
+>;
 
 export async function fetchPublicPinsByUserId(
   userId: string,
@@ -138,7 +124,8 @@ export async function fetchPublicPinsByUserId(
     return [];
   }
 
-  return ((data ?? []) as DbPublicPinRow[]).map((row) => ({
+  const rows: DbPublicPinRow[] = data ?? [];
+  return rows.map((row) => ({
     id: row.id,
     title: row.title,
     description: row.description ?? '',
@@ -168,19 +155,11 @@ export interface PublicItinerary {
   createdAt: string;
 }
 
-interface DbPublicItineraryRow {
-  id: string;
-  title: string;
-  arrival_location: string | null;
-  departure_location: string | null;
-  start_date: string | null;
-  end_date: string | null;
-  travel_pace: string | null;
-  budget: string | null;
-  interests: string[] | null;
-  markdown_content: string | null;
-  created_at: string;
-}
+type DbPublicItineraryRow = Pick<
+  Tables<'itineraries'>,
+  | 'id' | 'title' | 'arrival_location' | 'departure_location' | 'start_date' | 'end_date'
+  | 'travel_pace' | 'budget' | 'interests' | 'markdown_content' | 'created_at'
+>;
 
 /**
  * Fetch the user's public itineraries. RLS is the actual gate — when the
@@ -208,7 +187,8 @@ export async function fetchPublicItinerariesByUserId(
     return [];
   }
 
-  return ((data ?? []) as DbPublicItineraryRow[]).map((row) => ({
+  const rows: DbPublicItineraryRow[] = data ?? [];
+  return rows.map((row) => ({
     id: row.id,
     title: row.title,
     arrivalLocation: row.arrival_location,
@@ -219,7 +199,8 @@ export async function fetchPublicItinerariesByUserId(
     budget: row.budget,
     interests: row.interests ?? [],
     markdownContent: row.markdown_content ?? undefined,
-    createdAt: row.created_at,
+    // created_at has a default but is nullable in the schema.
+    createdAt: row.created_at ?? '',
   }));
 }
 

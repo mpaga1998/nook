@@ -30,7 +30,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Typecheck
-        run: npx tsc --noEmit
+        # -b follows the project references: src (app), vite config (node)
+        # and the serverless functions in api/. Plain `tsc --noEmit` on the
+        # root config checked nothing, because its own `files` list is empty.
+        run: npx tsc -b
       - name: Design-token hex ratchet
         # B1: fails when new raw hex literals appear in src/ — use the tokens
         # in tailwind.config.cjs instead. See scripts/check-hex.mjs.

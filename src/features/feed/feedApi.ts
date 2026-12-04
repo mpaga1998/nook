@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabaseClient';
+import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
  * 5.3: Activity feed reads.
@@ -34,7 +35,7 @@ export interface FeedPin {
   authorUsername: string;
   authorHandle: string | null;
   authorAvatarUrl: string | null;
-  authorRole: 'traveler' | 'hostel';
+  authorRole: UserRole;
   authorHostelName: string | null;
 }
 
@@ -46,25 +47,11 @@ export interface FeedPage {
   noFollows: boolean;
 }
 
-interface DbFeedPinRow {
-  id: string;
-  title: string;
-  description: string | null;
-  category: string;
-  lat: number;
-  lng: number;
-  image_urls: string[] | null;
-  bookmark_count: number | null;
-  created_at: string;
-  created_by: string;
-  profiles?: {
-    username: string | null;
-    handle: string | null;
-    avatar_url: string | null;
-    role: 'traveler' | 'hostel' | null;
-    hostel_name: string | null;
-  } | null;
-}
+type DbFeedPinRow = Pick<
+  Tables<'pins'>,
+  | 'id' | 'title' | 'description' | 'category' | 'lat' | 'lng'
+  | 'image_urls' | 'bookmark_count' | 'created_at' | 'created_by'
+> & { profiles: ProfileChip | null };
 
 const PAGE_SIZE = 20;
 
@@ -96,7 +83,7 @@ export async function fetchFeed(before?: string): Promise<FeedPage> {
     return { pins: [], nextCursor: null, noFollows: false };
   }
 
-  const followeeIds = (followsData ?? []).map((f) => f.followee_id as string);
+  const followeeIds = (followsData ?? []).map((f) => f.followee_id);
   if (followeeIds.length === 0) {
     return { pins: [], nextCursor: null, noFollows: true };
   }
@@ -121,7 +108,7 @@ export async function fetchFeed(before?: string): Promise<FeedPage> {
     return { pins: [], nextCursor: null, noFollows: false };
   }
 
-  const rows = (data ?? []) as unknown as DbFeedPinRow[];
+  const rows: DbFeedPinRow[] = data ?? [];
   const pins: FeedPin[] = rows.map((row) => ({
     id: row.id,
     title: row.title,
@@ -136,7 +123,7 @@ export async function fetchFeed(before?: string): Promise<FeedPage> {
     authorUsername: row.profiles?.username ?? 'Traveler',
     authorHandle: row.profiles?.handle ?? null,
     authorAvatarUrl: row.profiles?.avatar_url ?? null,
-    authorRole: row.profiles?.role ?? 'traveler',
+    authorRole: toUserRole(row.profiles?.role),
     authorHostelName: row.profiles?.hostel_name ?? null,
   }));
 

@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabaseClient';
+import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
  * 5.4: Notifications reads + mark-as-read mutation.
@@ -9,10 +10,8 @@ import { supabase } from '../../lib/supabaseClient';
  *
  * The actor profile is joined inline via the FK (notifications.actor_id →
  * profiles.id). Pin title is joined when pin_id is set. Both joins return
- * arrays in PostgREST's generated types even though the FKs are
- * single-valued — we cast through `unknown` like elsewhere in the codebase
- * (see api/lib/communityPins.ts and src/features/pins/pinApi.ts for the
- * same pattern).
+ * single objects in the generated DB types (src/lib/database.types.ts),
+ * so the rows are typed without casts.
  */
 
 export type NotificationKind = 'like' | 'bookmark' | 'follow' | 'comment';
@@ -28,7 +27,7 @@ export interface AppNotification {
   actorUsername: string;
   actorHandle: string | null;
   actorAvatarUrl: string | null;
-  actorRole: 'traveler' | 'hostel';
+  actorRole: UserRole;
   actorHostelName: string | null;
   // Pin context — only present for like/bookmark/comment.
   pinId: string | null;
@@ -37,25 +36,19 @@ export interface AppNotification {
   pinLng: number | null;
 }
 
-interface DbNotificationRow {
-  id: string;
-  kind: NotificationKind;
-  created_at: string;
-  read_at: string | null;
-  actor_id: string;
-  pin_id: string | null;
-  actor: {
-    username: string | null;
-    handle: string | null;
-    avatar_url: string | null;
-    role: 'traveler' | 'hostel' | null;
-    hostel_name: string | null;
-  } | null;
-  pin: {
-    title: string | null;
-    lat: number | null;
-    lng: number | null;
-  } | null;
+type DbNotificationRow = Pick<
+  Tables<'notifications'>,
+  'id' | 'kind' | 'created_at' | 'read_at' | 'actor_id' | 'pin_id'
+> & {
+  actor: ProfileChip | null;
+  pin: Pick<Tables<'pins'>, 'title' | 'lat' | 'lng'> | null;
+};
+
+const KINDS: readonly NotificationKind[] = ['like', 'bookmark', 'follow', 'comment'];
+
+/** notifications.kind is text in the DB; unknown kinds read as 'like'. */
+function toKind(kind: string): NotificationKind {
+  return (KINDS as readonly string[]).includes(kind) ? (kind as NotificationKind) : 'like';
 }
 
 const SELECT = `
@@ -67,14 +60,14 @@ const SELECT = `
 function mapRow(row: DbNotificationRow): AppNotification {
   return {
     id: row.id,
-    kind: row.kind,
+    kind: toKind(row.kind),
     createdAt: row.created_at,
     readAt: row.read_at,
     actorId: row.actor_id,
     actorUsername: row.actor?.username ?? 'Traveler',
     actorHandle: row.actor?.handle ?? null,
     actorAvatarUrl: row.actor?.avatar_url ?? null,
-    actorRole: row.actor?.role ?? 'traveler',
+    actorRole: toUserRole(row.actor?.role),
     actorHostelName: row.actor?.hostel_name ?? null,
     pinId: row.pin_id,
     pinTitle: row.pin?.title ?? null,
@@ -102,7 +95,7 @@ export async function fetchNotifications(limit = 50): Promise<AppNotification[]>
     return [];
   }
 
-  return ((data ?? []) as unknown as DbNotificationRow[]).map(mapRow);
+  return (data ?? []).map(mapRow);
 }
 
 /**

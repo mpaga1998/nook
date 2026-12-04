@@ -52,10 +52,10 @@ export default defineConfig([
         },
       ],
 
-      // ─── `any` is debt, not a bug ───────────────────────────────────────
-      // Lots of legacy `any` from early prototyping. Warn so it's visible
-      // and discouraged in new code without blocking CI.
-      '@typescript-eslint/no-explicit-any': 'warn',
+      // ─── No `any` (F25) ─────────────────────────────────────────────────
+      // DB rows are typed from src/lib/database.types.ts; catch blocks use
+      // `unknown` with errorMessage() from src/lib/errors.ts.
+      '@typescript-eslint/no-explicit-any': 'error',
 
       // ─── React refresh / HMR boundary ───────────────────────────────────
       // Component files export only components. Hooks and contexts live in

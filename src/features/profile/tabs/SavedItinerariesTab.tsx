@@ -6,6 +6,11 @@ import { useConfirm } from '../../../components/dialogContext';
 import { Skeleton } from '../../../components/Skeleton';
 import { errorMessage } from '../../../lib/errors';
 
+/** start_date/end_date are nullable in the schema. */
+function formatDay(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleDateString() : '?';
+}
+
 // No props — the modal shell's header owns "back to menu" navigation. We used
 // to take an `onBackToMenu` prop and render our own back button above the list,
 // which stacked two "← Back" controls on screen.
@@ -131,8 +136,8 @@ export function SavedItinerariesTab() {
               📍 {selectedItinerary.arrival_location} → {selectedItinerary.departure_location}
             </div>
             <div>
-              📅 {new Date(selectedItinerary.start_date).toLocaleDateString()} to{' '}
-              {new Date(selectedItinerary.end_date).toLocaleDateString()}
+              📅 {formatDay(selectedItinerary.start_date)} to{' '}
+              {formatDay(selectedItinerary.end_date)}
             </div>
             {selectedItinerary.travel_pace && (
               <div>
@@ -268,8 +273,8 @@ export function SavedItinerariesTab() {
                   📍 {itinerary.arrival_location} → {itinerary.departure_location}
                 </div>
                 <div>
-                  📅 {new Date(itinerary.start_date).toLocaleDateString()} to{' '}
-                  {new Date(itinerary.end_date).toLocaleDateString()}
+                  📅 {formatDay(itinerary.start_date)} to{' '}
+                  {formatDay(itinerary.end_date)}
                 </div>
                 {itinerary.travel_pace && (
                   <div>

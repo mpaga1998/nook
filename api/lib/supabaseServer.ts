@@ -1,7 +1,10 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '../../src/lib/database.types.js';
+
+export type ServerSupabase = SupabaseClient<Database>;
 import { logger } from './log.js';
 
-let supabaseServerInstance: SupabaseClient | null = null;
+let supabaseServerInstance: ServerSupabase | null = null;
 
 /**
  * Lazy-init a single Supabase client for server-side use in Vercel serverless functions.
@@ -23,7 +26,7 @@ let supabaseServerInstance: SupabaseClient | null = null;
  * .auth.getUser(token) (see requireAuth) rather than relying on the client default
  * session (sessions are disabled here by design).
  */
-export function initSupabase(): SupabaseClient {
+export function initSupabase(): ServerSupabase {
   if (supabaseServerInstance) return supabaseServerInstance;
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
@@ -62,7 +65,7 @@ export function initSupabase(): SupabaseClient {
 
   const apiKey = serviceRoleKey || anonKey!;
 
-  supabaseServerInstance = createClient(supabaseUrl, apiKey, {
+  supabaseServerInstance = createClient<Database>(supabaseUrl, apiKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
