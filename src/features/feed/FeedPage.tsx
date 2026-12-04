@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoadError } from '../../components/LoadError';
 import { fetchFeed, type FeedPin } from './feedApi';
 import { imgAvatar, imgPopup } from '../../lib/imageTransforms';
 import { categoryEmoji } from '../map/mapConstants';
@@ -89,7 +90,7 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
-        {error && (
+        {error && pins.length > 0 && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
             ❌ {error}
           </div>
@@ -97,6 +98,8 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
 
         {loading && pins.length === 0 ? (
           <FeedSkeleton />
+        ) : error && pins.length === 0 ? (
+          <LoadError message={error} onRetry={loadInitial} />
         ) : noFollows ? (
           <NoFollowsEmpty onOpenMap={onOpenMap} />
         ) : pins.length === 0 ? (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LoadError } from '../../components/LoadError';
 import { toast } from 'sonner';
 import {
   fetchNotifications,
@@ -152,7 +153,7 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
-        {error && (
+        {error && items.length > 0 && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
             ❌ {error}
           </div>
@@ -160,8 +161,10 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
 
         {loading && items.length === 0 ? (
           <Skeleton />
+        ) : error ? (
+          <LoadError message={error} onRetry={load} />
         ) : items.length === 0 ? (
-          <Empty />
+          <Empty onOpenMap={() => onOpenMap()} />
         ) : (
           <ul className="bg-white rounded-2xl border border-black/[0.08] shadow-sm overflow-hidden divide-y divide-black/[0.05]">
             {items.map((n) => (
@@ -249,14 +252,22 @@ function Skeleton() {
   );
 }
 
-function Empty() {
+function Empty({ onOpenMap }: { onOpenMap: () => void }) {
   return (
     <div className="bg-white rounded-2xl border border-black/[0.08] p-8 text-center">
-      <div className="text-4xl mb-3">🔔</div>
+      <div className="text-4xl mb-3" aria-hidden="true">🔔</div>
       <h2 className="text-lg font-bold mb-2">No notifications yet</h2>
-      <p className="text-sm text-gray-600 max-w-sm mx-auto">
-        When someone likes or bookmarks one of your pins, or follows you, it'll show up here.
+      <p className="text-sm text-gray-600 mb-5 max-w-sm mx-auto">
+        When someone likes, bookmarks or comments on one of your pins, or follows you, it&apos;ll
+        show up here. Share a spot on the map to get things going.
       </p>
+      <button
+        type="button"
+        onClick={onOpenMap}
+        className="px-5 py-2 rounded-full bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800"
+      >
+        Share a spot
+      </button>
     </div>
   );
 }

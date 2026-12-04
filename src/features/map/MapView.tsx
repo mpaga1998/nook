@@ -441,7 +441,10 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
           {!loading && !savedPlacesHook.loading && mapRef.current && displayPins.length === 0 && !emptyStateDismissed && (
             <MapEmptyState
               onPlanTrip={() => setItineraryModalOpen(true)}
-              onDropPin={() => setEmptyStateDismissed(true)}
+              onDropPin={() => {
+                setEmptyStateDismissed(true);
+                toast("Tap the spot on the map where you want your pin.", { icon: "📍" });
+              }}
             />
           )}
 

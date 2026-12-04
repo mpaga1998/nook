@@ -234,8 +234,9 @@ export function SavedItinerariesTab() {
           <div className="text-muted">
             <div className="text-[32px] mb-2">📌</div>
             <div className="text-sm">No saved itineraries yet</div>
-            <div className="text-xs text-gray-400 mt-1">
-              Generate and save your first itinerary!
+            <div className="text-xs text-gray-600 mt-1 max-w-[260px]">
+              Tap &ldquo;Plan a trip&rdquo; on the home screen, pick a city and dates, then save the
+              plan to find it here.
             </div>
           </div>
         </div>

@@ -18,7 +18,7 @@ export function MapEmptyState({
         <div>
           <p className="text-sm font-semibold text-ink">It&apos;s quiet here.</p>
           <p className="text-xs text-gray-600 mt-0.5">
-            Be the first to share a corner, or let nook plan a trip for you.
+            Tap anywhere on the map to pin a corner you loved, or let nook plan a trip for you.
           </p>
         </div>
 

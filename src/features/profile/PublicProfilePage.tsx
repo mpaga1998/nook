@@ -158,7 +158,15 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
               onToggleFollow={handleToggleFollow}
             />
 
-            <Section title="Pins" count={pins.length} empty="No pins yet.">
+            <Section
+              title="Pins"
+              count={pins.length}
+              empty={
+                viewerId === profile.id
+                  ? "You haven't shared any pins yet. Open the map and tap a spot you loved to pin it for other travelers."
+                  : 'No pins yet. Check back after their next trip.'
+              }
+            >
               {pins.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {pins.map((pin) => (
@@ -168,7 +176,12 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
               )}
             </Section>
 
-            <Section title="Public itineraries" count={itineraries.length} empty="No public itineraries.">
+            <Section title="Public itineraries" count={itineraries.length} empty={
+                viewerId === profile.id
+                  ? 'No public itineraries yet. Plan a trip from the home screen, save it, then make it public to show it here.'
+                  : 'No public itineraries yet.'
+              }
+            >
               {itineraries.length > 0 && (
                 <div className="flex flex-col gap-3">
                   {itineraries.map((it) => (
