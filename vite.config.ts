@@ -1,9 +1,71 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+import palette from './src/theme/palette.json'
+
+// F18: installable PWA. The service worker precaches the app shell (JS, CSS,
+// HTML, icons) so repeat visits start instantly and the shell opens offline.
+// API calls, Supabase and Mapbox requests are never cached by it: Mapbox GL
+// keeps its own tile cache, and stale API data would be worse than none.
+const pwa = VitePWA({
+  registerType: 'autoUpdate',
+  injectRegister: 'script-defer',
+  includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'og-image.png'],
+  manifest: {
+    id: '/',
+    name: 'nook',
+    short_name: 'nook',
+    description: 'Hidden corners, shared by travelers who actually went.',
+    lang: 'en',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait',
+    theme_color: palette.lace.DEFAULT,
+    background_color: palette.lace.DEFAULT,
+    categories: ['travel', 'navigation', 'social'],
+    icons: [
+      { src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+    // The map chunk (mapbox-gl) is ~1.7 MB; precaching it means the second
+    // visit opens the map without downloading it again.
+    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+    navigateFallback: '/index.html',
+    navigateFallbackDenylist: [/^\/api\//, /^\/dev\//],
+    cleanupOutdatedCaches: true,
+    runtimeCaching: [
+      {
+        urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
+        handler: 'StaleWhileRevalidate',
+        options: { cacheName: 'google-fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+      },
+    ],
+  },
+})
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pwa],
+  build: {
+    rollupOptions: {
+      output: {
+        // F19: keep the entry chunk small. Vendor code that changes rarely gets
+        // its own long-cached chunks, so an app deploy doesn't re-download it.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
+          if (id.includes('node_modules/@supabase/')) return 'supabase'
+          if (id.includes('node_modules/@sentry')) return 'sentry'
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

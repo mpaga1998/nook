@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import mapboxgl, { Map as MapboxMap, LngLat } from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "./mapConstants";
 import { BASEMAP_CONFIG, BASEMAP_IMPORT_ID, MAP_FOG, MAP_STYLE_URL } from "./mapTheme";
 

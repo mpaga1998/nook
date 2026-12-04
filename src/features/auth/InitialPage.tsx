@@ -1,7 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { supabase } from "../../lib/supabaseClient";
-import { ItineraryModal } from "../itinerary/ItineraryModal";
-import { ProfileModal } from "../profile/profileModal";
 import { getMyProfile } from "../profile/profileApi";
 import { countUnread } from "../notifications/notificationsApi";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
@@ -13,6 +11,20 @@ import {
   Sparkle,
   Newspaper,
 } from "@phosphor-icons/react";
+
+// F19: the planner and profile modals pull in markdown rendering and the
+// profile tabs, so they load on first open instead of with the home page.
+const ItineraryModal = lazy(() =>
+  import("../itinerary/ItineraryModal").then((m) => ({ default: m.ItineraryModal })),
+);
+const ProfileModal = lazy(() =>
+  import("../profile/profileModal").then((m) => ({ default: m.ProfileModal })),
+);
+
+/** Warm the map chunk (MapView + mapbox-gl) while the user is on the home page. */
+function prefetchMap() {
+  void import("../map/MapView");
+}
 
 interface InitialPageProps {
   onGoToMap: (location: { lng: number; lat: number } | null) => void;
@@ -53,6 +65,21 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN as string;
+
+  // F19: most sessions go home → map, so fetch the map code once the home
+  // page is idle. The browser caches it; MapView's lazy() then resolves fast.
+  useEffect(() => {
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(prefetchMap, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(prefetchMap, 1500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // Refresh the bell badge on mount + focus. Effects fire in declaration
   // order, so this runs alongside the avatar fetch — no ordering hazard.
@@ -404,6 +431,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
           itinerary generation doesn't take down the home page. */}
       {itineraryModalOpen && (
         <FeatureErrorBoundary featureName="Itinerary">
+          <Suspense fallback={null}>
           <ItineraryModal
             open={itineraryModalOpen}
             onClose={() => {
@@ -412,12 +440,14 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             }}
             initialAttractions={itineraryPrefillAttractions}
           />
+          </Suspense>
         </FeatureErrorBoundary>
       )}
 
       {/* Profile Modal — same pattern. */}
       {profileOpen && (
         <FeatureErrorBoundary featureName="Profile">
+          <Suspense fallback={null}>
           <ProfileModal
             open={profileOpen}
             onClose={async () => {
@@ -438,6 +468,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
               setItineraryModalOpen(true);
             }}
           />
+          </Suspense>
         </FeatureErrorBoundary>
       )}
 
