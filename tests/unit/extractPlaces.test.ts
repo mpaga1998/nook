@@ -114,7 +114,6 @@ describe('geocodePlace — no MAPBOX_TOKEN', () => {
 
   it('returns null immediately when MAPBOX_TOKEN is empty', async () => {
     vi.resetModules();
-    vi.stubEnv('VITE_MAPBOX_TOKEN', '');
     vi.stubEnv('MAPBOX_TOKEN', '');
 
     const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
@@ -134,7 +133,7 @@ describe('geocodePlace — fetch failures', () => {
 
   it('returns null when fetch throws (network error)', async () => {
     vi.resetModules();
-    vi.stubEnv('VITE_MAPBOX_TOKEN', 'fake-token');
+    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')));
 
     const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
@@ -143,7 +142,7 @@ describe('geocodePlace — fetch failures', () => {
 
   it('returns null when Mapbox returns a non-OK response', async () => {
     vi.resetModules();
-    vi.stubEnv('VITE_MAPBOX_TOKEN', 'fake-token');
+    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
 
     const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
@@ -152,7 +151,7 @@ describe('geocodePlace — fetch failures', () => {
 
   it('returns null when Mapbox returns no features', async () => {
     vi.resetModules();
-    vi.stubEnv('VITE_MAPBOX_TOKEN', 'fake-token');
+    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ features: [] }),
@@ -164,7 +163,7 @@ describe('geocodePlace — fetch failures', () => {
 
   it('returns coordinates when Mapbox returns a valid feature', async () => {
     vi.resetModules();
-    vi.stubEnv('VITE_MAPBOX_TOKEN', 'fake-token');
+    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({

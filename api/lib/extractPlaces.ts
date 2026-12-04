@@ -21,7 +21,7 @@ import { logger } from './log.js';
 import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const MAPBOX_TOKEN = process.env.VITE_MAPBOX_TOKEN ?? process.env.MAPBOX_TOKEN ?? '';
+const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
 const GEOCODE_TIMEOUT_MS = 2000;
 
 export type PlaceType = 'food' | 'sight' | 'nightlife' | 'shop' | 'transport' | 'accommodation';
