@@ -1,0 +1,56 @@
+name: Preview smoke
+
+# F14: when Vercel reports a successful deployment (preview or production),
+# run the PUBLIC tier of the Playwright smoke suite against that URL.
+#
+# Previews share the production Supabase database, so this job only runs the
+# read-only "public app shell" tests. The auth tier stays off: NOOK_E2E_*
+# are deliberately not passed in.
+#
+# deployment_status workflows run from the default branch's copy of this
+# file, so this starts working once it is merged to main.
+on:
+  deployment_status:
+  # Manual re-run against any URL (Actions tab → Preview smoke → Run workflow).
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Deployment URL to smoke-test
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Preview smoke (public)
+    if: github.event_name == 'workflow_dispatch' || github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
+      PLAYWRIGHT_BASE_URL: ${{ inputs.url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      # Vercel Deployment Protection → Protection Bypass for Automation.
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test ${{ env.PLAYWRIGHT_BASE_URL }}
+        run: npx playwright test --grep "public app shell"
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

@@ -1,43 +1,65 @@
 name: CI
 
+# F13: every push to any branch gets a check, and so does every PR into main.
+# A branch with an open PR runs twice (push + pull_request); concurrency below
+# cancels superseded runs of the same kind on the same ref.
 on:
-  pull_request:
   push:
-    branches:
-      - dev-itinerary-refactor
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   check:
+    # Name is referenced by the main branch ruleset. Don't rename without
+    # updating the ruleset's required checks.
     name: Typecheck & Lint
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22.x"
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
+      - run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
-
       - name: Design-token hex ratchet
         # B1: fails when new raw hex literals appear in src/ — use the tokens
         # in tailwind.config.cjs instead. See scripts/check-hex.mjs.
         run: node scripts/check-hex.mjs
-
       - name: Lint
-        # Shell guard so the step is skipped rather than failing when the
-        # 'lint' script isn't present (e.g. in a fresh fork).
-        run: |
-          if node -e "process.exit(require('./package.json').scripts?.lint ? 0 : 1)"; then
-            npm run lint
-          else
-            echo "No 'lint' script in package.json — skipping."
-          fi
+        run: npm run lint
+
+  build:
+    # Required by the main ruleset (F15).
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  unit:
+    # Required by the main ruleset (F15).
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
