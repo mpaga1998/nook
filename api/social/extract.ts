@@ -15,7 +15,6 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { applyCors } from '../lib/cors.js';
 import { requireAuth } from '../lib/requireAuth.js';
 import { validateBodySize } from '../lib/validateBodySize.js';
@@ -38,8 +37,6 @@ import {
   extractAndGeocodeSocialPlaces,
   type SocialCandidate,
 } from '../lib/extractPlaces.js';
-
-dotenv.config();
 
 interface SocialExtractResponse {
   success: boolean;

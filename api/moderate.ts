@@ -1,5 +1,4 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { requireAuth } from './lib/requireAuth.js';
 import { validateBodySize } from './lib/validateBodySize.js';
 import { moderateText } from './lib/moderation.js';
@@ -7,8 +6,6 @@ import { captureApiError } from './lib/sentryServer.js';
 import { applyCors } from './lib/cors.js';
 import { createLogger } from './lib/log.js';
 import { enforceRateLimit, MODERATE_RATE_LIMIT } from './lib/rateLimit.js';
-
-dotenv.config();
 
 /**
  * POST /api/moderate
