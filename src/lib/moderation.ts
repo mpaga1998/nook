@@ -20,15 +20,21 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 export const MODERATION_REJECTION_MESSAGE =
   'Your input contains content that violates our community guidelines. Please revise and try again.';
 
+/** User-facing message when the moderation pre-flight is rate limited (F8). */
+export const MODERATION_RATE_LIMIT_MESSAGE =
+  "You're posting very quickly. Please wait a few minutes and try again.";
+
 /**
- * Returns true if the text is allowed (not flagged), false if rejected.
- * Empty / whitespace input is always allowed (no network call).
+ * Returns null if the text is allowed, or the message to show the user if
+ * it is not. Empty / whitespace input is always allowed (no network call).
  *
- * Callers should toast the user with `MODERATION_REJECTION_MESSAGE` when
- * this returns false and abort the create flow.
+ * Callers should show the returned message and abort the create flow.
+ *
+ * A 429 from the server is the one non-OK status that does NOT fail open:
+ * otherwise hitting the rate limit would simply switch moderation off.
  */
-export async function checkContentAllowed(text: string): Promise<boolean> {
-  if (!text?.trim()) return true;
+export async function checkContent(text: string): Promise<string | null> {
+  if (!text?.trim()) return null;
 
   try {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -37,7 +43,7 @@ export async function checkContentAllowed(text: string): Promise<boolean> {
       // No session → server would 401. Treat as allowed; the actual
       // create call will surface a clearer "not signed in" error.
       console.warn('[moderation] No session; skipping check (fail open)');
-      return true;
+      return null;
     }
 
     const res = await fetch(`${API_BASE}/moderate`, {
@@ -49,15 +55,19 @@ export async function checkContentAllowed(text: string): Promise<boolean> {
       body: JSON.stringify({ text }),
     });
 
+    if (res.status === 429) {
+      return MODERATION_RATE_LIMIT_MESSAGE;
+    }
+
     if (!res.ok) {
       console.warn('[moderation] Server returned', res.status, '— failing open');
-      return true;
+      return null;
     }
 
     const data = (await res.json()) as { flagged?: boolean };
-    return !data.flagged;
+    return data.flagged ? MODERATION_REJECTION_MESSAGE : null;
   } catch (err) {
     console.warn('[moderation] Client error (failing open):', err);
-    return true;
+    return null;
   }
 }

@@ -4,6 +4,8 @@ import { requireAuth } from '../lib/requireAuth.js';
 import { validateBodySize } from '../lib/validateBodySize.js';
 import { extractPlacesOnly, extractAndPersistPlaces } from '../lib/extractPlaces.js';
 import { applyCors } from '../lib/cors.js';
+import { enforceRateLimit, EXTRACT_RATE_LIMIT } from '../lib/rateLimit.js';
+import { initSupabase } from '../lib/supabaseServer.js';
 import { createLogger } from '../lib/log.js';
 
 dotenv.config();
@@ -44,6 +46,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   if (!validateBodySize(req, res)) return;
 
+  if (!(await enforceRateLimit(user.id, res, EXTRACT_RATE_LIMIT))) return;
+
   try {
     const { markdown, arrivalLocation, itineraryId } = req.body as {
       markdown?: string;
@@ -65,6 +69,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     // Fall back to a central world bias when geocoding fails.
     const biasLat = coords?.lat ?? 20;
     const biasLng = coords?.lng ?? 0;
+
+    // Persisting writes with the service role, so check the caller owns the
+    // itinerary first. Without this any signed-in user could add places to
+    // anyone else's trip by passing its id.
+    if (itineraryId !== undefined && itineraryId !== null) {
+      if (typeof itineraryId !== 'string') {
+        res.status(400).json({ success: false, error: 'itineraryId must be a string' });
+        return;
+      }
+      const { data: owned, error: ownErr } = await initSupabase()
+        .from('itineraries')
+        .select('id')
+        .eq('id', itineraryId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (ownErr || !owned) {
+        res.status(404).json({ success: false, error: 'Itinerary not found' });
+        return;
+      }
+    }
 
     let places;
     if (itineraryId && typeof itineraryId === 'string') {

@@ -161,3 +161,27 @@ export const SOCIAL_EXTRACT_RATE_LIMIT: RateLimitOptions = {
   limit: 20,
   windowMs: 60 * 60 * 1000, // 1 hour
 };
+
+/**
+ * F8: itinerary place extraction. Each call runs an LLM extraction pass plus
+ * up to dozens of Mapbox geocodes, so it gets the same order of cap as
+ * generation itself (a little higher, since a re-extract after editing is a
+ * normal thing to do).
+ */
+export const EXTRACT_RATE_LIMIT: RateLimitOptions = {
+  bucket: 'itinerary_extract',
+  limit: 20,
+  windowMs: 60 * 60 * 1000, // 1 hour
+};
+
+/**
+ * F8: moderation pre-flight. The OpenAI moderation endpoint is free, but it
+ * is still our key and our quota, and an open loop against it could get the
+ * key throttled for everyone. 60/hour leaves plenty of room for a user
+ * creating pins and comments.
+ */
+export const MODERATE_RATE_LIMIT: RateLimitOptions = {
+  bucket: 'moderate',
+  limit: 60,
+  windowMs: 60 * 60 * 1000, // 1 hour
+};

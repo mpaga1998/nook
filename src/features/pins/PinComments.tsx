@@ -6,7 +6,7 @@ import {
   fetchComments,
   type PinComment,
 } from './commentsApi';
-import { checkContentAllowed, MODERATION_REJECTION_MESSAGE } from '../../lib/moderation';
+import { checkContent } from '../../lib/moderation';
 import { imgAvatar } from '../../lib/imageTransforms';
 
 /**
@@ -22,7 +22,7 @@ import { imgAvatar } from '../../lib/imageTransforms';
  * popstate dispatch trick PinPopup itself uses for the "Pinned by" pill.
  *
  * Moderation: comment bodies are pre-flighted through OpenAI moderation
- * the same way pin creation is — uses the existing checkContentAllowed
+ * the same way pin creation is — uses the existing checkContent
  * helper (fails open on transient errors).
  */
 
@@ -68,9 +68,9 @@ export function PinComments({ pinId, currentUserId }: PinCommentsProps) {
     setSubmitting(true);
     try {
       // Pre-flight via OpenAI moderation — same gate as pin creation in 4.4.
-      const allowed = await checkContentAllowed(trimmed);
-      if (!allowed) {
-        setError(MODERATION_REJECTION_MESSAGE);
+      const rejection = await checkContent(trimmed);
+      if (rejection) {
+        setError(rejection);
         return;
       }
 

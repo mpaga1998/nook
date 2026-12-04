@@ -6,6 +6,7 @@ import { moderateText } from './lib/moderation.js';
 import { captureApiError } from './lib/sentryServer.js';
 import { applyCors } from './lib/cors.js';
 import { createLogger } from './lib/log.js';
+import { enforceRateLimit, MODERATE_RATE_LIMIT } from './lib/rateLimit.js';
 
 dotenv.config();
 
@@ -21,9 +22,9 @@ dotenv.config();
  * Itinerary generation runs moderation inline in api/itinerary.ts — no
  * separate round-trip needed for that path.
  *
- * Auth + body-size guards mirror the other handlers. No rate limiter:
- * moderation is the FREE endpoint, abuse risk is low, and the itinerary
- * route already protects the expensive generation path.
+ * Auth + body-size guards mirror the other handlers. The rate limit (F8) is
+ * deliberately loose: moderation is free, but an open loop against it could
+ * still get our OpenAI key throttled for every user.
  */
 export default async function handler(
   req: VercelRequest,
@@ -48,6 +49,8 @@ export default async function handler(
 
   // 📦 Body-size cap. Same 100KB ceiling as the itinerary route.
   if (!validateBodySize(req, res)) return;
+
+  if (!(await enforceRateLimit(user.id, res, MODERATE_RATE_LIMIT))) return;
 
   const body = (req.body ?? {}) as { text?: unknown };
   const text = typeof body.text === 'string' ? body.text : '';
