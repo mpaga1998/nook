@@ -83,3 +83,20 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:a11y
+
+  rls:
+    # F27: pgTAP tests of the Row Level Security policies (supabase/tests)
+    # against a throwaway local database built from supabase/migrations.
+    # Never touches the hosted project. Not a required check yet: add
+    # "RLS tests" to the main ruleset once it has been green for a while.
+    name: RLS tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start local Postgres with the migrations applied
+        run: supabase db start
+      - name: Run pgTAP tests
+        run: supabase test db
