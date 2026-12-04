@@ -10,7 +10,7 @@ import { createLogger } from '../lib/log.js';
 
 dotenv.config();
 
-const MAPBOX_TOKEN = process.env.VITE_MAPBOX_TOKEN ?? process.env.MAPBOX_TOKEN ?? '';
+const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
 const GEOCODE_TIMEOUT_MS = 3000;
 
 async function geocodeLocation(location: string): Promise<{ lat: number; lng: number } | null> {

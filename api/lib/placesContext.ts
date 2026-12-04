@@ -6,8 +6,9 @@
  * APIs. These verified results are injected into the prompt so the model
  * cites real venues instead of hallucinating plausible-sounding ones.
  *
- * The Mapbox public token is already used client-side; on the server we read
- * it from VITE_MAPBOX_TOKEN (same env var, different runtime context).
+ * Server calls use MAPBOX_TOKEN, a token with no URL restriction. The browser
+ * token (VITE_MAPBOX_TOKEN) is locked to the app's domains, and Mapbox checks
+ * that against the Referer header, which server-side fetches don't send.
  *
  * All network calls are best-effort: any fetch failure silently omits that
  * location from the context so generation still proceeds.
@@ -16,7 +17,7 @@
 import { logger } from './log.js';
 import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
 
-const MAPBOX_TOKEN = process.env.VITE_MAPBOX_TOKEN ?? process.env.MAPBOX_TOKEN ?? '';
+const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
 
 /** How long to wait for a single Mapbox request before giving up. */
 const FETCH_TIMEOUT_MS = 2000;
