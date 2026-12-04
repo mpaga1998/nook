@@ -14,6 +14,7 @@ import type { CommunityPinsContext } from './communityPins.js';
 import type { WeatherContext } from './weatherContext.js';
 import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
+import { createItineraryStyleFilter } from './itineraryStyle.js';
 
 export interface GenerationResult {
   markdown: string;
@@ -106,10 +107,21 @@ export async function generateItinerary(
       },
     ];
 
+    // Post-check: rewrite banned postcard words and abbreviated months on the
+    // way out, so the client, the cache and the logs all get the fixed text.
+    const styleFilter = createItineraryStyleFilter();
     let full = '';
+    const emit = (text: string) => {
+      if (!text) return;
+      full += text;
+      options.onToken?.(text);
+    };
     for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7 })) {
-      full += delta;
-      options.onToken?.(delta);
+      emit(styleFilter.push(delta));
+    }
+    emit(styleFilter.flush());
+    if (styleFilter.fixes.length > 0) {
+      logger.warn({ fixes: styleFilter.fixes }, 'OPENAI: Style post-check rewrote model output');
     }
 
     if (!full) {

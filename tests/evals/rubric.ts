@@ -6,6 +6,7 @@
  */
 
 import type { EvalCase } from './cases.js';
+import { BANNED_VOCAB } from '../../api/lib/itineraryStyle.js';
 
 export interface CheckResult {
   name: string;
@@ -30,16 +31,6 @@ export function checkMapboxLinks(output: string): CheckResult {
 }
 
 /** None of the banned "postcard" words appear in the output */
-const BANNED_VOCAB = [
-  'iconic',
-  'must-see',
-  'must see',
-  'world-famous',
-  'world famous',
-  'amazing',
-  'unforgettable',
-  'breathtaking',
-];
 export function checkNoBannedVocab(output: string): CheckResult {
   const lower = output.toLowerCase();
   const found = BANNED_VOCAB.filter((w) => lower.includes(w));
