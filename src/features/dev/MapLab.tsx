@@ -27,8 +27,8 @@ function samplePins(): Pin[] {
   // Bairro Alto so a cluster shows at city zoom.
   for (let i = 0; i < 60; i++) {
     const grouped = i < 18;
-    const lng = grouped ? -9.1445 + (r() - 0.5) * 0.004 : -9.2 + r() * 0.08;
-    const lat = grouped ? 38.7125 + (r() - 0.5) * 0.003 : 38.715 + r() * 0.05;
+    const lng = grouped ? -9.1445 + (r() - 0.5) * 0.004 : -9.18 + r() * 0.09;
+    const lat = grouped ? 38.7125 + (r() - 0.5) * 0.003 : 38.695 + r() * 0.06;
     pins.push({
       id: `lab-${i}`,
       title: `Sample pin ${i + 1}`,
