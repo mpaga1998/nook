@@ -2,9 +2,7 @@
   "src/features/auth/InitialPage.tsx": 35,
   "src/features/auth/LoadingPage.tsx": 2,
   "src/features/map/CompassButton.tsx": 3,
-  "src/features/map/MapCanvas.tsx": 2,
   "src/features/map/modals/TipsViewer.tsx": 5,
-  "src/features/map/PinLayer.tsx": 10,
   "src/features/profile/profileModal.tsx": 3,
   "src/index.css": 8
 }

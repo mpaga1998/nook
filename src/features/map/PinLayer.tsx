@@ -5,6 +5,8 @@ import Supercluster from "supercluster";
 import type { Pin } from "../pins/pinTypes";
 import { MOBILE_BREAKPOINT } from "./mapConstants";
 import { PinPopup } from "./PinPopup";
+import { CLUSTER_COLORS } from "./mapTheme";
+import { addPinImages, pinCategoryKey, pinImageId, type PinTone } from "./pinMark";
 
 // Two plain (non-clustering) GeoJSON sources — populated by Supercluster running in JS.
 const SRC_CLUSTERS = "pins-clusters-src";
@@ -12,27 +14,25 @@ const SRC_POINTS = "pins-points-src";
 
 export const L_CLUSTERS = "pins-clusters";
 export const L_CLUSTER_COUNT = "pins-cluster-count";
-// Native GL layers for unclustered individual pins.
-// NOTE: if you add a PinCategory, update the 'match' expression in
-// L_UNCLUSTERED_LABEL below AND the categoryEmoji helper in mapConstants.ts.
+export const L_CLUSTER_HALO = "pins-clusters-halo";
+// Native GL symbol layer for unclustered individual pins (the nook pin mark).
+// NOTE: if you add a PinCategory, add its emoji to PIN_CATEGORY_EMOJI in
+// pinMark.ts AND the categoryEmoji helper in mapConstants.ts.
 export const L_UNCLUSTERED = "pins-points";
-export const L_UNCLUSTERED_LABEL = "pins-points-label";
 
 /** All layer ids that should swallow a map click (not trigger the draft flow). */
 export const PIN_INTERACTIVE_LAYERS = [
+  L_CLUSTER_HALO,
   L_CLUSTERS,
   L_CLUSTER_COUNT,
   L_UNCLUSTERED,
-  L_UNCLUSTERED_LABEL,
 ];
 
 /** Properties stored on each input point feature for the Supercluster index. */
 type PinProps = {
   pinId: string;
-  category: string;
-  createdByType: string;
-  isMyMap: boolean;
-  isMyMapVisited: boolean;
+  /** Image id of the pin mark (tone × category), see pinMark.ts. */
+  markId: string;
 };
 
 export type PinLayerProps = {
@@ -102,6 +102,12 @@ export function PinLayer({
   );
   // Tracks last integer zoom so we only re-cluster on zoom-level changes.
   const lastZoomRef = useRef<number>(-1);
+  // Signature of the pins loaded into the index, and of what each GL source
+  // currently holds. Used to skip no-op reloads: every setData() makes Mapbox
+  // re-tile the source and re-place its symbols, which shows as a flicker,
+  // and the pin fetch hands us a new (often identical) array after every pan.
+  const inputSigRef = useRef<string>("");
+  const sourceSigRef = useRef<{ clusters: string; points: string }>({ clusters: "", points: "" });
   // Callable ref so the data-sync effect can trigger an update after rebuilding
   // the index, without depending on the install effect's closure.
   const updateClustersRef = useRef<(() => void) | null>(null);
@@ -133,14 +139,23 @@ export function PinLayer({
       const clusterFeats = all.filter(isCluster);
       const pointFeats = all.filter((f) => !isCluster(f));
 
-      (map.getSource(SRC_CLUSTERS) as GeoJSONSource).setData({
-        type: "FeatureCollection",
-        features: clusterFeats as GeoJSON.Feature[],
-      });
-      (map.getSource(SRC_POINTS) as GeoJSONSource).setData({
-        type: "FeatureCollection",
-        features: pointFeats as GeoJSON.Feature[],
-      });
+      // Only push data that actually changed (see sourceSigRef).
+      const clusterSig = featuresSignature(clusterFeats);
+      const pointSig = featuresSignature(pointFeats);
+      if (clusterSig !== sourceSigRef.current.clusters) {
+        (map.getSource(SRC_CLUSTERS) as GeoJSONSource).setData({
+          type: "FeatureCollection",
+          features: clusterFeats as GeoJSON.Feature[],
+        });
+        sourceSigRef.current.clusters = clusterSig;
+      }
+      if (pointSig !== sourceSigRef.current.points) {
+        (map.getSource(SRC_POINTS) as GeoJSONSource).setData({
+          type: "FeatureCollection",
+          features: pointFeats as GeoJSON.Feature[],
+        });
+        sourceSigRef.current.points = pointSig;
+      }
     };
 
     updateClustersRef.current = updateClusters;
@@ -149,7 +164,10 @@ export function PinLayer({
       if (destroyed || map.getSource(SRC_CLUSTERS)) return;
 
       // Load all current pins into the index before adding sources.
-      scRef.current.load(pinsToInput(pinsRef.current, isMyMapModeRef.current, visitedSavedIdsRef.current));
+      const input = pinsToInput(pinsRef.current, isMyMapModeRef.current, visitedSavedIdsRef.current);
+      scRef.current.load(input);
+      inputSigRef.current = featuresSignature(input);
+      sourceSigRef.current = { clusters: "", points: "" };
 
       map.addSource(SRC_CLUSTERS, {
         type: "geojson",
@@ -161,23 +179,43 @@ export function PinLayer({
       });
 
       // ── Cluster layers ──────────────────────────────────────────────
+      // Soft halo behind each bubble, then the bubble, then the count.
+      const clusterRadius: mapboxgl.ExpressionSpecification = [
+        "step", ["get", "point_count"],
+        17, 10, 21, 50, 26,
+      ];
+      map.addLayer({
+        id: L_CLUSTER_HALO,
+        type: "circle",
+        source: SRC_CLUSTERS,
+        slot: "top",
+        paint: {
+          "circle-color": [
+            "step", ["get", "point_count"],
+            CLUSTER_COLORS.small, 10,
+            CLUSTER_COLORS.medium, 50,
+            CLUSTER_COLORS.large,
+          ],
+          "circle-opacity": 0.22,
+          "circle-radius": ["+", clusterRadius, 7],
+        },
+      });
+
       map.addLayer({
         id: L_CLUSTERS,
         type: "circle",
         source: SRC_CLUSTERS,
+        slot: "top",
         paint: {
           "circle-color": [
             "step", ["get", "point_count"],
-            "#93c5fd", 10,
-            "#3b82f6", 50,
-            "#1d4ed8",
+            CLUSTER_COLORS.small, 10,
+            CLUSTER_COLORS.medium, 50,
+            CLUSTER_COLORS.large,
           ],
-          "circle-radius": [
-            "step", ["get", "point_count"],
-            18, 10, 24, 50, 30,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
+          "circle-radius": clusterRadius,
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": CLUSTER_COLORS.outline,
         },
       });
 
@@ -185,97 +223,39 @@ export function PinLayer({
         id: L_CLUSTER_COUNT,
         type: "symbol",
         source: SRC_CLUSTERS,
+        slot: "top",
         layout: {
           "text-field": ["to-string", ["get", "point_count_abbreviated"]],
           "text-size": 13,
-          "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
+          "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"],
           "text-allow-overlap": true,
+          "text-ignore-placement": true,
         },
-        paint: { "text-color": "#ffffff" },
+        paint: { "text-color": CLUSTER_COLORS.text },
       });
 
-      // ── Individual pin layers ───────────────────────────────────────
-      // Pre-render emoji to canvas images. Mapbox GL uses SDF (signed-distance
-      // field) font rendering which cannot display color emoji via text-field.
-      // Canvas 2D fillText renders OS color emoji natively; the result is then
-      // uploaded as a sprite image and referenced via icon-image.
-      const EMOJI_SIZE = 32;
-      const EMOJI_MAP: [string, string][] = [
-        ["pin-food",      "🍽️"],
-        ["pin-nightlife", "🍻"],
-        ["pin-sight",     "📸"],
-        ["pin-shop",      "🛍️"],
-        ["pin-beach",     "🏖️"],
-        ["pin-default",   "📍"],
-        ["pin-saved",     "⭐"],
-      ];
-      for (const [id, emoji] of EMOJI_MAP) {
-        if (map.hasImage(id)) continue;
-        const canvas = document.createElement("canvas");
-        canvas.width = EMOJI_SIZE;
-        canvas.height = EMOJI_SIZE;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.font = `${Math.round(EMOJI_SIZE * 0.8)}px serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(emoji, EMOJI_SIZE / 2, EMOJI_SIZE / 2);
-          map.addImage(id, ctx.getImageData(0, 0, EMOJI_SIZE, EMOJI_SIZE));
-        }
-      }
-
-      // Circle background — teal for My Map pins, gray for visited My Map pins,
-      // black for hostels, blue for travelers (default).
+      // ── Individual pins: the nook pin mark ──────────────────────────
+      // Mapbox GL renders text with SDF glyphs, which can't show colour
+      // emoji, so each tone × category mark is pre-drawn to a canvas and
+      // registered as an image (pinMark.ts); the layer picks one by id.
+      addPinImages(map);
       map.addLayer({
         id: L_UNCLUSTERED,
-        type: "circle",
-        source: SRC_POINTS,
-        paint: {
-          "circle-color": [
-            "case",
-            ["all", ["==", ["get", "isMyMap"], true], ["==", ["get", "isMyMapVisited"], true]],
-            "#9ca3af",
-            ["==", ["get", "isMyMap"], true],
-            "#45B4B9",
-            ["==", ["get", "createdByType"], "hostel"],
-            "#111111",
-            "#2563eb",
-          ],
-          "circle-radius": 17,
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-        },
-      });
-
-      // Emoji icon (uses canvas-rendered images added above).
-      // Keep in sync with PinCategory union in pinTypes.ts + EMOJI_MAP above.
-      map.addLayer({
-        id: L_UNCLUSTERED_LABEL,
         type: "symbol",
         source: SRC_POINTS,
+        slot: "top",
         layout: {
-          "icon-image": [
-            "case",
-            ["==", ["get", "isMyMap"], true],
-            "pin-saved",
-            [
-              "match", ["get", "category"],
-              "food",      "pin-food",
-              "nightlife", "pin-nightlife",
-              "sight",     "pin-sight",
-              "shop",      "pin-shop",
-              "beach",     "pin-beach",
-              "pin-default",
-            ],
-          ],
-          "icon-size": 0.5,
+          "icon-image": ["get", "markId"],
+          "icon-anchor": "bottom",
           "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
+          // Basemap labels give way to pins rather than drawing over them.
+          "icon-ignore-placement": false,
+          "icon-pitch-alignment": "viewport",
         },
       });
 
       // ── Cluster click → zoom in (synchronous expansion zoom) ────────────
-      map.on("click", L_CLUSTERS, (e) => {
+      const onClusterClick = (e: mapboxgl.MapLayerMouseEvent) => {
         const feat = e.features?.[0];
         if (!feat?.properties) return;
         const clusterId = feat.properties.cluster_id as number | undefined;
@@ -285,7 +265,8 @@ export function PinLayer({
           const expansionZoom = scRef.current.getClusterExpansionZoom(clusterId);
           map.easeTo({ center: coords, zoom: expansionZoom, duration: 400 });
         } catch { /* stale cluster_id — safe to ignore */ }
-      });
+      };
+      map.on("click", L_CLUSTERS, onClusterClick);
 
       map.on("mouseenter", L_CLUSTERS, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", L_CLUSTERS, () => { map.getCanvas().style.cursor = ""; });
@@ -300,24 +281,25 @@ export function PinLayer({
         if (pin) onSelectRef.current(pin);
       };
       map.on("click", L_UNCLUSTERED, onUnclusteredClick);
-      map.on("click", L_UNCLUSTERED_LABEL, onUnclusteredClick);
       map.on("mouseenter", L_UNCLUSTERED, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", L_UNCLUSTERED, () => { map.getCanvas().style.cursor = ""; });
       unclusteredClickRef.current = onUnclusteredClick;
 
-      // ── Re-cluster on any rendered-frame zoom change + pan ──────────────
+      // ── Re-cluster on any rendered-frame zoom change ────────────────────
       // Using the "render" event (fires every frame) instead of "zoom" /
       // "zoomend" is more reliable: Mapbox doesn't guarantee that "zoom"
       // fires during programmatic animations on all platforms, and "zoomend"
       // can be missed when a new animation starts before the previous one
       // settles. With the integer-zoom guard, setData is only called at zoom
       // crossings (≈14 times per full zoom-level sweep) — cheap enough.
+      // No moveend re-cluster: clusters cover the whole world, so a pan
+      // alone never changes them (it used to re-push identical data on every
+      // pan, which re-tiled the sources and made the pins flicker).
       const onRender = () => {
         const iz = Math.floor(map.getZoom());
         if (iz !== lastZoomRef.current) updateClusters();
       };
       map.on("render", onRender);
-      map.on("moveend", updateClusters);
       renderListenerRef.current = onRender;
 
       // Initial population.
@@ -333,15 +315,13 @@ export function PinLayer({
         const onClick = unclusteredClickRef.current;
         if (onClick) {
           map.off("click", L_UNCLUSTERED, onClick);
-          map.off("click", L_UNCLUSTERED_LABEL, onClick);
         }
         const onRender = renderListenerRef.current;
         if (onRender) map.off("render", onRender);
-        map.off("moveend", updateClusters);
-        if (map.getLayer(L_UNCLUSTERED_LABEL)) map.removeLayer(L_UNCLUSTERED_LABEL);
         if (map.getLayer(L_UNCLUSTERED)) map.removeLayer(L_UNCLUSTERED);
         if (map.getLayer(L_CLUSTER_COUNT)) map.removeLayer(L_CLUSTER_COUNT);
         if (map.getLayer(L_CLUSTERS)) map.removeLayer(L_CLUSTERS);
+        if (map.getLayer(L_CLUSTER_HALO)) map.removeLayer(L_CLUSTER_HALO);
         if (map.getSource(SRC_POINTS)) map.removeSource(SRC_POINTS);
         if (map.getSource(SRC_CLUSTERS)) map.removeSource(SRC_CLUSTERS);
       } catch { /* style/map already gone */ }
@@ -355,7 +335,15 @@ export function PinLayer({
   // new data into the Supercluster index but never push it to the GL sources.
   useEffect(() => {
     if (!map) return;
-    scRef.current.load(pinsToInput(pins, isMyMapModeRef.current, visitedSavedIdsRef.current));
+    // Read the props directly: this effect can run before the ref-sync
+    // effects above in the same commit, so the refs may still be stale.
+    const input = pinsToInput(pins, isMyMapMode, visitedSavedIds ?? new Set());
+    const sig = featuresSignature(input);
+    // The pin fetch re-runs after every pan and usually returns the same
+    // pins in a new array; rebuilding then would only cause a flicker.
+    if (sig === inputSigRef.current) return;
+    inputSigRef.current = sig;
+    scRef.current.load(input);
     lastZoomRef.current = -1; // force render-loop to call updateClusters()
     updateClustersRef.current?.();
   }, [map, pins, isMyMapMode, visitedSavedIds]);
@@ -399,14 +387,22 @@ export function PinLayer({
     // user clicks. Earlier 0.55 was too tight when the popup grew with the
     // comments section in 5.5; bumping to 0.78 + tightening the popup's
     // own max-h is the coordinated fix.
+    //
+    // Done with `offset`, not `padding`: padding passed to easeTo stays on
+    // the map's camera afterwards, so every later move (and the zoomed-out
+    // globe) stayed shifted towards the bottom of the screen. Offset is
+    // one-off. The value puts the pin where the old padding did: the centre
+    // of the band between panTopPadding and 80px above the bottom.
     const isMobileForPan = window.innerWidth < MOBILE_BREAKPOINT;
+    const canvasH = map.getCanvas().clientHeight || window.innerHeight;
     const panTopPadding = isMobileForPan
       ? Math.round(window.innerHeight * 0.78)
       : 240;
+    const pinY = (panTopPadding + (canvasH - 80)) / 2;
     map.easeTo({
       center: [pin.lng, pin.lat],
       duration: 400,
-      padding: { top: panTopPadding, bottom: 80, left: 40, right: 40 },
+      offset: [0, Math.round(pinY - canvasH / 2)],
     });
 
     const timer = window.setTimeout(() => {
@@ -482,21 +478,39 @@ export function PinLayer({
   return null;
 }
 
+/**
+ * Cheap identity of a feature list: pin/cluster ids, mark, count and position.
+ * Two lists with the same signature render identically.
+ */
+function featuresSignature(features: GeoJSON.Feature[]): string {
+  const parts = features.map((f) => {
+    const p = (f.properties ?? {}) as Record<string, unknown>;
+    const [x, y] = (f.geometry as GeoJSON.Point).coordinates;
+    return p.cluster
+      ? `c${p.cluster_id}:${p.point_count}:${x.toFixed(6)},${y.toFixed(6)}`
+      : `${p.pinId}:${p.markId}:${x.toFixed(6)},${y.toFixed(6)}`;
+  });
+  parts.sort();
+  return parts.join("|");
+}
+
 /** Build the input feature array for Supercluster.load(). */
 function pinsToInput(
   pins: Pin[],
   isMyMapMode: boolean,
   visitedSavedIds: Set<string>
 ): GeoJSON.Feature<GeoJSON.Point, PinProps>[] {
-  return pins.map((p) => ({
-    type: "Feature",
-    geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-    properties: {
-      pinId: p.id,
-      category: p.category,
-      createdByType: p.createdByType,
-      isMyMap: isMyMapMode,
-      isMyMapVisited: isMyMapMode && visitedSavedIds.has(p.id),
-    },
-  }));
+  return pins.map((p) => {
+    const tone: PinTone = isMyMapMode
+      ? visitedSavedIds.has(p.id) ? "myMapVisited" : "myMap"
+      : p.createdByType === "hostel" ? "hostel" : "traveler";
+    return {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+      properties: {
+        pinId: p.id,
+        markId: pinImageId(tone, pinCategoryKey(p.category)),
+      },
+    };
+  });
 }

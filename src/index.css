@@ -3,9 +3,8 @@
 @tailwind utilities;
 
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  /* B4: brand typeface (DM Sans, loaded in index.html) from the Tailwind theme. */
+  font-family: theme('fontFamily.sans');
   line-height: 1.5;
   font-weight: 400;
 

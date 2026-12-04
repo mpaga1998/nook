@@ -82,6 +82,20 @@ button:active {
   width: auto;
 }
 
+/* B4 motion: the pin popup rises out of its pin instead of popping in.
+   Animates the content box only; Mapbox owns the wrapper's transform. */
+@keyframes nook-popup-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+.pin-popup .mapboxgl-popup-content {
+  transform-origin: 50% 100%;
+  animation: nook-popup-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-popup .mapboxgl-popup-content { animation: none; }
+}
+
 /* Ensure the container inside popup doesn't overflow */
 .pin-popup .mapboxgl-popup-content > div {
   display: flex;

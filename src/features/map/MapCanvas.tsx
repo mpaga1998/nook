@@ -1,14 +1,16 @@
 import { useEffect, useRef } from "react";
 import mapboxgl, { Map as MapboxMap, LngLat } from "mapbox-gl";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "./mapConstants";
+import { BASEMAP_CONFIG, BASEMAP_IMPORT_ID, MAP_FOG, MAP_STYLE_URL } from "./mapTheme";
 
 mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
-const DEFAULT_STYLE = "mapbox://styles/mapbox/outdoors-v12";
 const DEFAULT_PITCH = 30;
 const TERRAIN_EXAGGERATION = 1.3;
-const FOG_COLOR = "rgb(220, 232, 238)";
-const FOG_HORIZON_BLEND = 0.03;
+/** Below this zoom the map is a globe and the camera is levelled (pitch 0). */
+const GLOBE_LEVEL_ZOOM = 4;
+/** At or above this zoom an auto-levelled camera gets its pitch back. */
+const GLOBE_RESTORE_ZOOM = 6;
 
 export type MapCanvasProps = {
   initialCenter?: { lng: number; lat: number } | null;
@@ -28,7 +30,7 @@ export function MapCanvas({
   initialCenter,
   onMapReady,
   onMapClick,
-  styleUrl = DEFAULT_STYLE,
+  styleUrl = MAP_STYLE_URL,
   terrain = true,
   fog = true,
   interactiveLayers,
@@ -54,6 +56,11 @@ export function MapCanvas({
     const map = new mapboxgl.Map({
       container: containerRef.current,
       style: styleUrl,
+      // B4: nook colours for the Standard basemap, applied before the first
+      // frame. Ignored by non-Standard styles passed via styleUrl.
+      ...(styleUrl === MAP_STYLE_URL
+        ? { config: { [BASEMAP_IMPORT_ID]: BASEMAP_CONFIG } }
+        : {}),
       center: [center.lng, center.lat],
       zoom: DEFAULT_ZOOM,
       pitch: DEFAULT_PITCH,
@@ -101,6 +108,29 @@ export function MapCanvas({
     map.on("click", onClick);
     map.on("dblclick", onDblClick);
 
+    // Keep the zoomed-out globe centred. With the default 30° pitch the
+    // camera looks at the centre point at an angle, so at world zoom the
+    // globe sits well below the middle of the screen. When a zoom settles
+    // at globe scale we level the camera; when it settles back at street
+    // scale we restore the pitch the user had (30° unless they changed it).
+    let preferredPitch = DEFAULT_PITCH;
+    let autoLevelled = false;
+    const onPitchEnd = () => {
+      if (map.getZoom() >= GLOBE_LEVEL_ZOOM && !autoLevelled) preferredPitch = map.getPitch();
+    };
+    const onZoomEnd = () => {
+      const z = map.getZoom();
+      if (z < GLOBE_LEVEL_ZOOM && map.getPitch() > 0.5) {
+        autoLevelled = true;
+        map.easeTo({ pitch: 0, duration: 350 });
+      } else if (z >= GLOBE_RESTORE_ZOOM && autoLevelled) {
+        autoLevelled = false;
+        map.easeTo({ pitch: preferredPitch, duration: 350 });
+      }
+    };
+    map.on("pitchend", onPitchEnd);
+    map.on("zoomend", onZoomEnd);
+
     map.on("load", () => {
       if (terrain) {
         if (!map.getSource("mapbox-dem")) {
@@ -114,21 +144,25 @@ export function MapCanvas({
         map.setTerrain({ source: "mapbox-dem", exaggeration: TERRAIN_EXAGGERATION });
       }
       if (fog) {
-        map.setFog({
-          color: FOG_COLOR,
-          "horizon-blend": FOG_HORIZON_BLEND,
-          "high-color": "#add8e6",
-          "space-color": "#d8e8f5",
-          "star-intensity": 0.0,
-        });
+        map.setFog(MAP_FOG);
       }
     });
+
+    // Mapbox only listens for window resizes. When the container changes
+    // size on its own (filter bar wrapping, mobile URL bar, fonts loading)
+    // the canvas keeps its old size and the picture is drawn off-centre.
+    const container = containerRef.current;
+    const resizeObserver = new ResizeObserver(() => map.resize());
+    resizeObserver.observe(container);
 
     mapRef.current = map;
     onMapReady(map);
 
     return () => {
+      resizeObserver.disconnect();
       if (pendingClick) clearTimeout(pendingClick);
+      map.off("pitchend", onPitchEnd);
+      map.off("zoomend", onZoomEnd);
       map.off("click", onClick);
       map.off("dblclick", onDblClick);
       map.remove();

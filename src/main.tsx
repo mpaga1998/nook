@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/react'
 import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './App.tsx'
+import { lazy, Suspense } from 'react'
 import "mapbox-gl/dist/mapbox-gl.css";
 
 const _sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
@@ -51,9 +52,15 @@ if (_sentryDsn) {
   console.info('[Sentry] VITE_SENTRY_DSN not set — error tracking disabled.');
 }
 
+// Dev/preview-only map lab (see features/dev/MapLab.tsx). Never in production.
+const MAP_LAB_ENABLED =
+  import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview';
+const MapLab = lazy(() => import('./features/dev/MapLab').then(m => ({ default: m.MapLab })));
+const isMapLab = MAP_LAB_ENABLED && window.location.pathname === '/dev/map-lab';
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {isMapLab ? <Suspense fallback={null}><MapLab /></Suspense> : <App />}
     <Analytics />
   </StrictMode>,
 )
