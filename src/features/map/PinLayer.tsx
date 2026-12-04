@@ -198,7 +198,6 @@ export function PinLayer({
           ],
           "circle-opacity": 0.22,
           "circle-radius": ["+", clusterRadius, 7],
-          "circle-pitch-alignment": "map",
         },
       });
 
@@ -217,7 +216,6 @@ export function PinLayer({
           "circle-radius": clusterRadius,
           "circle-stroke-width": 2.5,
           "circle-stroke-color": CLUSTER_COLORS.outline,
-          "circle-pitch-alignment": "map",
         },
       });
 

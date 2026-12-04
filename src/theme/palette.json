@@ -19,20 +19,24 @@
     "700": "#263E57",
     "900": "#1B2C3E"
   },
-  "pacific": { "DEFAULT": "#1B9AAA" },
+  "pacific": {
+    "DEFAULT": "#1B9AAA"
+  },
   "peach": {
     "DEFAULT": "#DB7F67",
     "600": "#C9654B",
     "700": "#B05339"
   },
-  "lace": { "DEFAULT": "#F5F1E3" },
+  "lace": {
+    "DEFAULT": "#F5F1E3"
+  },
   "surface": "#FFFFFF",
   "ink": "#304D6D",
   "muted": "#8496A9",
   "map": {
-    "land": "#F8F5EC",
+    "land": "#F6F2E6",
     "water": "#BFE6E8",
-    "greenspace": "#DCEBD9",
+    "greenspace": "#D5E8D2",
     "buildings": "#ECE6D6",
     "commercial": "#F4EEDF",
     "education": "#EFEAF0",
