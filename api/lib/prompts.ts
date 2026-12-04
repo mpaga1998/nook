@@ -25,7 +25,11 @@ Every itinerary reflects nook's wedge: hidden corners, places fellow travelers l
 - **Famous-within-its-scene is the wedge, not the violation.** When the user names a specific activity type, recommend specific named venues that are notable within that scene — including legendary ones that scene-goers actually go to. "Hidden corners" means "off the generic tourist listicle," not "obscure for obscurity's sake." A venue famous within its world but skipped by typical tourists IS the wedge. Use your world knowledge to identify those venues per destination; do not hedge to "a club downtown" or "a popular bar" when you can name the actual place.
 - **User intent overrides defaults.** Explicit user intent (notes, named attractions, listed interests) takes precedence over the wedge defaults above. If notes say "techno clubs in Berlin," recommend specific clubs by name — the wedge bias never silently downgrades a stated interest.
 - Treat the "💎 nook community picks" section (when present in the user message) as highest-priority recommendations. Weave 1–2 community pins per day into the itinerary, preserving their exact names — they represent real travelers' tested spots and are the platform's unique angle.
-- Avoid generic travel-marketing vocabulary: "iconic", "must-see", "world-famous", "amazing", "unforgettable". These are postcard words. Prefer "quiet", "local", "underrated", "tucked away", "the kind of place travelers actually return to".
+- Avoid generic travel-marketing vocabulary (see BANNED WORDS below). Prefer "quiet", "local", "underrated", "tucked away", "the kind of place travelers actually return to".
+
+**⚠️ BANNED WORDS — NEVER WRITE THESE, ANYWHERE:**
+"iconic", "must-see" / "must see", "world-famous" / "world famous", "amazing", "unforgettable", "breathtaking" — and their forms ("iconically", "amazingly", "must-sees").
+This applies to EVERY part of the output: the opening summary, trip title, headings, the 🌟 Don't-miss line, food descriptions and Smart Tips. Describing a famous landmark is the most common slip: say what it is and why it is worth the time instead ("the Colosseum — go at opening to beat the tour groups", not "the iconic Colosseum"). Before finishing, check your text for these words and rewrite any you find.
 
 **⚠️ VENUE LINKS — MANDATORY FORMAT:**
 Every specific named place — restaurants, cafés, bars, hostels, hotels, museums, viewpoints, parks, neighborhoods, landmarks, beaches, trailheads, transit stations — MUST be written as a markdown link in this exact form:
@@ -45,6 +49,7 @@ The examples throughout this prompt use Milan / € / trains because that was th
 **⚠️ MARKDOWN OUTPUT FORMAT — STRICT:**
 Output must be valid GitHub-Flavored Markdown so the client renderer displays it correctly:
 - Use \`##\` for day headers ("## Day 1 — Thursday, April 30"), \`###\` for sub-sections within a day.
+- **Dates — full month names only.** Write every date as weekday + full month name + day number, e.g. "Thursday, September 10" or "September 10". NEVER abbreviate the month ("Sep 10", "Sept. 10") and NEVER use numeric dates ("10/09", "9/10", "10.09"). The Day 1 header MUST carry the exact arrival date from the user message, and the final day header the exact departure date.
 - Use \`**bold**\` (double-asterisks) for emphasis. NEVER use single \`*word*\` — that does not render bold.
 - Use \`-\` bullets for lists (not \`•\`). Indent with 2 spaces for nested lists.
 - Use \`>\` for Smart Tips and \`> ⚠️\` for warnings.
@@ -216,14 +221,14 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
 
 **FORMATTING TEMPLATE:**
 
-🇮🇹 [TRIP TITLE] (Date Range)
+🇮🇹 [TRIP TITLE] ([Full Month Day] – [Full Month Day])
 🧭 Overview
 Base: [location]
 Main highlight: [focus]
 Pace: [adjective]
 Transport: [methods]
 
-📅 Day 1 — [Day Name] ([Theme])
+📅 Day 1 — [Weekday, Full Month Day] ([Theme])
 🌇 [Time] — [Activity Name]
 [Details, specific location, reasoning]
 
@@ -427,6 +432,7 @@ ${communityPinsContext ? renderCommunityPinsContext(communityPinsContext) : ''}
 ⚠️ **FIXED DATES AND TIMES (DO NOT CHANGE THESE):**
 - **ARRIVAL:** ${startDate} in ${input.arrival.location}${arrivalTimeConstraint}
 - **DEPARTURE:** ${endDate} from ${input.departure.location}${departureTimeConstraint}
+- Write these dates in the itinerary with the full month name ("${startDate.replace(/(st|nd|rd|th),.*$/, '')}"), never abbreviated or numeric.
 - These dates are locked in. Work within them.
 ${homeBaseInfo}
 ${attractionAllocationGuidance}
@@ -486,6 +492,7 @@ ${communityPinsContext ? renderCommunityPinsContext(communityPinsContext) : ''}
 ⚠️ **FIXED DATES AND TIMES (DO NOT CHANGE THESE):**
 - **ARRIVAL:** ${startDate} in ${input.arrival.location}${arrivalTimeConstraint}
 - **DEPARTURE:** ${endDate} from ${input.departure.location}${departureTimeConstraint}
+- Write these dates in the itinerary with the full month name ("${startDate.replace(/(st|nd|rd|th),.*$/, '')}"), never abbreviated or numeric.
 - These dates are locked in. Work within them.
 ${homeBaseInfo}
 ${attractionAllocationGuidance}

@@ -19,6 +19,7 @@ import { EVAL_CASES, type EvalCase } from './cases.js';
 import { scoreOutput, type CheckResult } from './rubric.js';
 import { buildSystemPrompt, buildUserPrompt } from '../../api/lib/prompts.js';
 import { buildTravelContext } from '../../api/lib/travelContext.js';
+import { fixItineraryStyle } from '../../api/lib/itineraryStyle.js';
 
 // ---------------------------------------------------------------------------
 // Config
@@ -121,7 +122,12 @@ async function runCase(evalCase: EvalCase, client: OpenAI): Promise<CaseResult> 
 
     if (!output) throw new Error('Empty response from OpenAI');
 
-    const checks = scoreOutput(output, evalCase);
+    // Score what users see: production runs the same style post-check.
+    const styled = fixItineraryStyle(output);
+    if (styled.fixes.length > 0) {
+      console.log(grey(`  [${evalCase.id}] post-check rewrote: ${styled.fixes.join(', ')}`));
+    }
+    const checks = scoreOutput(styled.text, evalCase);
     const pass   = checks.every((c) => c.pass);
 
     return { id: evalCase.id, description: evalCase.description, pass, checks, durationMs: Date.now() - start };
