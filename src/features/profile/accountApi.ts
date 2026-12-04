@@ -47,6 +47,12 @@ export async function deleteMyAccount(): Promise<void> {
   });
   if (!res.ok) throw new Error(await errorMessage(res, 'Could not delete your account.'));
   // The auth user is gone, so the refresh token is dead too. Clear the
-  // local session without calling the server.
-  await supabase.auth.signOut({ scope: 'local' });
+  // local session without calling the server. supabase-js can reject here
+  // with an AbortError when its storage lock is taken over by a concurrent
+  // auth call; the session is cleared either way, so don't surface it.
+  try {
+    await supabase.auth.signOut({ scope: 'local' });
+  } catch (err) {
+    console.warn('[account] local sign-out after delete:', err);
+  }
 }
