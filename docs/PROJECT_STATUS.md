@@ -204,7 +204,7 @@ api/
 | Jun 2026 | TODO part A (logging, evals, LLM fallback, caching, lazy routes, a11y), part B (TikTok/Pinterest import), part C (My Map personal layer; bookmarks removed in favor of ⭐) |
 | Jul 2026 | Part C closed (itinerary→My Map, plan-from-saved-places), dead-code purge, MapView re-split, this documentation set |
 
-Historical planning docs — [`ROADMAP.md`](../ROADMAP.md) and
-[`TODO_FIXES_AND_NEW_FEATURES.md`](../TODO_FIXES_AND_NEW_FEATURES.md) — are **archived
+Historical planning docs — [`ROADMAP.md`](archive/ROADMAP.md) and
+[`TODO_FIXES_AND_NEW_FEATURES.md`](archive/TODO_FIXES_AND_NEW_FEATURES.md) — are **archived
 references** (their checked items are the history above; their unchecked items were absorbed
 into [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)). Don't work from them.

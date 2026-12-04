@@ -10,7 +10,8 @@
 > (progress, M1 readiness, next unblocked items — parsed straight from this file, so there
 > is no second task list to drift). When priorities change, edit the plan — never work from
 > memory of an old version. Historical planning docs (`ROADMAP.md`,
-> `TODO_FIXES_AND_NEW_FEATURES.md`, `MASTER_PLAN.md`) are archived; do not work from them.
+> `TODO_FIXES_AND_NEW_FEATURES.md`, `MASTER_PLAN.md`) are archived in
+> [`archive/`](archive/); do not work from them.
 >
 > **Plan date:** 2026-07-14 · horizon: ~10 weeks to first revenue.
 

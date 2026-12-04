@@ -1,106 +1,148 @@
 # nook
 
-A community map for travelers. Drop pins on places you love — restaurants, viewpoints, beaches, hidden gems — with photos, tips, and reactions. Browse what other travelers and local hostels have pinned, plan trips with AI-generated itineraries, and build a personal "want-to-visit" list.
+A community map for travelers. Drop pins on places you love (restaurants, viewpoints,
+beaches, hidden gems) with photos, tips and reactions. Browse what other travelers have
+pinned, follow people, plan trips with AI-generated itineraries, and keep a personal
+"want to visit" map.
+
+Live: https://travel-buddy-ruddy.vercel.app
 
 ## Stack
 
 | Layer | Tech |
 |---|---|
-| Frontend | React 18 + TypeScript, Vite |
-| Map | Mapbox GL JS |
-| Backend (API routes) | Vercel Serverless Functions (`api/`) |
-| Database + Auth | Supabase (Postgres + Row-Level Security) |
-| AI | OpenAI (itinerary generation, place extraction) |
-| Error tracking | Sentry (optional) |
-| E2E tests | Playwright |
+| Frontend | React 18 + TypeScript, Vite, Tailwind, React Router 7 |
+| Map | Mapbox GL JS (Standard style, recoloured in `src/features/map/mapTheme.ts`) |
+| API | Vercel serverless functions in `api/` (no separate server) |
+| Database, auth, storage | Supabase (Postgres + Row-Level Security) |
+| AI | OpenAI by default, Anthropic as fallback (`LLM_PROVIDER`) |
+| Errors | Sentry (optional) |
+| Tests | Vitest + Testing Library, Playwright, pgTAP |
 
-## Getting started
+## Run it locally (about 30 minutes)
 
 ### 1. Prerequisites
 
-- Node 18+
-- A [Supabase](https://supabase.com) project
-- A [Mapbox](https://mapbox.com) account (public token)
-- An [OpenAI](https://platform.openai.com) API key
-- [Vercel CLI](https://vercel.com/docs/cli) (`npm i -g vercel`) for local API routes
+- Node **22.x** (the version Vercel uses; `engines` enforces it)
+- Docker, for the local Supabase stack
+- A Mapbox public token (free account)
+- An OpenAI API key, only if you want to generate itineraries
+- Optional: the Vercel CLI (`npm i -g vercel`) to run the `api/` routes locally
 
-### 2. Environment variables
+### 2. Install
 
 ```bash
+npm ci
 cp .env.example .env
 ```
 
-Fill in every value in `.env` — see `.env.example` for descriptions. The required ones are:
+### 3. Start a local Supabase
 
-| Variable | Where to get it |
+You don't need access to the production project. The local stack is built from
+`supabase/migrations/`, so it has the same schema, policies and storage buckets as prod.
+
+```bash
+npx supabase start          # first run pulls Docker images (a few minutes)
+npx supabase status         # prints the API URL, anon key and service-role key
+```
+
+Put the values from `supabase status` into `.env`:
+
+| Variable | Value |
 |---|---|
-| `VITE_SUPABASE_URL` | Supabase → Project Settings → API |
-| `VITE_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API (**server-only, never commit**) |
-| `VITE_MAPBOX_TOKEN` | Mapbox → Tokens |
-| `OPENAI_API_KEY` | platform.openai.com → API keys |
+| `VITE_SUPABASE_URL` | `http://127.0.0.1:54321` |
+| `VITE_SUPABASE_ANON_KEY` | `anon key` from `supabase status` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `service_role key` (server-only; never prefix with `VITE_`) |
+| `VITE_MAPBOX_TOKEN` | your Mapbox public token |
+| `MAPBOX_TOKEN` | a Mapbox token **without** URL restrictions (server geocoding) |
+| `OPENAI_API_KEY` | only needed for itinerary generation and link import |
 
-`VITE_SENTRY_DSN` and `SENTRY_DSN` are optional — leave empty to disable error tracking.
+Everything else in `.env.example` is optional. Local sign-ups need no email
+confirmation; Supabase Studio is at http://127.0.0.1:54323 and caught emails at
+http://127.0.0.1:54324.
 
-### 3. Database
-
-Apply all migrations in order:
-
-```bash
-supabase db push
-# or manually run files in supabase/migrations/ against your project
-```
-
-### 4. Install & run
+### 4. Run
 
 ```bash
-npm install
-
-# Full local dev (frontend + API routes via Vercel dev server):
-npm run dev
-
-# Frontend only (no API routes):
-npm run dev:frontend
+npm run dev:frontend   # Vite only, http://localhost:5173 (map, pins, feed, profiles)
+npm run dev            # vercel dev, http://localhost:3000 (frontend + api/ routes)
 ```
 
-The app runs at `http://localhost:3000` (Vercel dev) or `http://localhost:5173` (Vite only).
+`dev:frontend` is enough for anything that talks to Supabase directly. Itinerary
+generation, link import, moderation and account export/delete go through `api/`, so they
+need `npm run dev` (run `vercel link` once first).
 
-### 5. E2E tests
+## Tests
 
-```bash
-# First time only — install Playwright browsers:
-npm run test:e2e:install
+| Command | What it runs | Needs |
+|---|---|---|
+| `npm run lint` | ESLint, fails on any warning | nothing |
+| `npx tsc -b` | Typecheck of `src/`, `api/` and configs | nothing |
+| `npm run test:unit` | Vitest: unit tests + component tests (jsdom) | nothing |
+| `npm run test:a11y` | Playwright: axe checks + routing (deep links, back button) against a stubbed Supabase | `npx playwright install chromium` once |
+| `npx supabase test db` | pgTAP RLS tests in `supabase/tests/` | local Supabase running |
+| `npm run test:e2e` | Playwright smoke against `PLAYWRIGHT_BASE_URL` or local Vite | signed-in tier needs `NOOK_E2E_EMAIL` / `NOOK_E2E_PASSWORD` |
+| `npm run eval` | Itinerary quality evals (calls the LLM) | `OPENAI_API_KEY` |
 
-# Run all tests (headless):
-npm run test:e2e
+> **Previews and prod share one database.** Vercel preview deployments point at the
+> production Supabase project. Never run destructive tests (deleting accounts, pins or
+> images) against a preview or prod with a real account; use a throwaway account, or
+> better, the local stack.
 
-# Interactive UI mode:
-npm run test:e2e:ui
-```
+## Database changes
 
-Tests expect the dev server to be running on `http://localhost:3000`.
+- The full schema baseline is `supabase/migrations/20260301173925_remote_schema.sql`.
+  Older incremental files live in `supabase/migrations_archive/` and must not be
+  re-applied.
+- Every change is a **new** timestamped file: `npx supabase migration new <name>`.
+  `npx supabase db reset` rebuilds the local DB from all migrations.
+- Add an RLS test in `supabase/tests/` for any new table or policy. CI runs them.
+- After a schema change, regenerate the types the app uses:
+  `npx supabase gen types typescript --local > src/lib/database.types.ts`.
+- New `profiles` columns must also be added to the column `GRANT` for client roles, or the
+  app can't read them.
 
-## Deploying to Vercel
+## CI
 
-1. Push the repo to GitHub and import it in the [Vercel dashboard](https://vercel.com/new).
-2. Set all environment variables from `.env.example` in **Project Settings → Environment Variables**.
-3. Vercel auto-detects the Vite frontend and serves `api/` as serverless functions — no extra config needed.
-4. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_MAPBOX_TOKEN` for the **Production** environment; `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` for **Server** (non-VITE) only.
+`.github/workflows/ci.yml` runs on every push and every PR into `main`:
 
-## Project structure
+| Check | Steps |
+|---|---|
+| Typecheck & Lint | `tsc -b`, hex-colour ratchet (`npm run check:hex`), ESLint at 0 warnings |
+| Build | `npm run build` |
+| Unit tests | Vitest (unit + component tests) |
+| Accessibility (axe) | Playwright axe checks + routing tests (deep links, back button) |
+| RLS tests | Local Supabase in Docker, `supabase test db` |
+
+`preview-smoke.yml` runs the read-only public smoke tests against each Vercel preview.
+`main` is protected: changes go through a PR, and the required checks must pass.
+
+## Deploying
+
+Vercel deploys `main` to production and every branch to a preview. Environment variables
+are set in the Vercel project (same names as `.env.example`). Production migrations are
+applied to the Supabase project deliberately, after review, not by CI.
+
+## Project layout
 
 ```
 src/
-  app/            # (reserved)
-  components/     # Shared UI primitives
-  features/       # Feature modules (map, pins, itinerary, profile, …)
-  lib/            # Shared utilities and Supabase client
-  pages/          # Top-level page components
-api/
-  lib/            # Shared server utilities (auth, rate limiting, OpenAI, …)
-  itinerary/      # AI itinerary generation endpoints
-  pins/           # Pin CRUD endpoints
-  social/         # (upcoming) Social URL extraction
+  App.tsx          routes (React Router) and auth gate
+  components/      shared UI (dialogs, error boundaries, ui/ primitives)
+  features/        one folder per feature: map, pins, feed, profile, itinerary,
+                   import, savedPlaces, notifications, admin, auth, legal, dev
+  lib/             Supabase client, generated DB types, session, navigation helpers
+  theme/           palette shared by Tailwind and the map
+api/               Vercel functions: itinerary, social import, moderation,
+                   admin, account export/delete; shared code in api/lib/
 supabase/
-  migrations/     # Postgres migrations (apply in order)
+  migrations/      schema baseline + new migrations
+  tests/           pgTAP RLS tests
+tests/
+  unit/ components/ a11y/ e2e/ evals/
+docs/
+  DEVELOPMENT_PLAN.md   the plan and risk register
+  PROJECT_STATUS.md     what exists today
+  STRATEGY.md           product strategy
+  archive/              old plans, kept for history
 ```
