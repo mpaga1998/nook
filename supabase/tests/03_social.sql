@@ -1,6 +1,6 @@
 -- F27: comments, reactions, bookmarks, follows, notifications, reports.
 begin;
-select plan(22);
+select plan(26);
 
 select tests.create_user('alice') as alice \gset
 select tests.create_user('bob') as bob \gset
@@ -34,6 +34,21 @@ select lives_ok(
 select throws_ok(
   format($$ insert into public.pin_bookmarks (pin_id, user_id) values ('00000000-0000-4000-8000-00000000b001', %L) $$, :'carol'),
   '42501', null, 'you cannot bookmark as someone else');
+
+select is((select count(*)::int from public.pin_bookmarks where user_id = auth.uid()), 1,
+  'you read your own bookmarks');
+reset role;
+select tests.as_user(:'carol');
+select is((select count(*)::int from public.pin_bookmarks), 0,
+  'you cannot see who bookmarked what');
+reset role;
+select tests.as_user(:'bob');
+select is((select count(*)::int from public.pin_bookmarks), 0,
+  'pin authors cannot list who bookmarked their pin either');
+reset role;
+select is((select bookmark_count from public.pins where id = '00000000-0000-4000-8000-00000000b001'), 1,
+  'the bookmark counter still updates');
+select tests.as_user(:'alice');
 
 -- Follows
 select lives_ok(format($$ insert into public.follows (follower_id, followee_id) values (%L, %L) $$, :'alice', :'bob'),
