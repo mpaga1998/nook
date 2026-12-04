@@ -25,7 +25,9 @@ jobs:
   smoke:
     name: Preview smoke (public)
     if: github.event_name == 'workflow_dispatch' || github.event.deployment_status.state == 'success'
-    runs-on: ubuntu-latest
+    # Playwright 1.59 can't install Chromium on ubuntu-latest (26.04) yet.
+    # Move back to ubuntu-latest after a Playwright upgrade that supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       CI: "true"
