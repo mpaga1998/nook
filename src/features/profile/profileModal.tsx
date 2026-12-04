@@ -179,37 +179,30 @@ function MenuScreen({
   onPick: (s: Section) => void;
   savedPlacesCount: number | null;
 }) {
+  // Colours come from Tailwind tokens (brand palette); purple is Tailwind's purple-600.
   const items: Array<{
     section: Exclude<Section, 'menu'>;
     emoji: string;
     label: string;
-    color: string;
-    shadow: string;
-    hoverBg: string;
+    className: string;
   }> = [
     {
       section: 'profile',
       emoji: '👤',
       label: '👤 Profile Info',
-      color: '#304D6D',
-      shadow: '0 4px 12px rgba(48, 77, 109, 0.12)',
-      hoverBg: 'rgba(48, 77, 109, 0.05)',
+      className: 'border-dusk text-dusk shadow-[0_4px_12px_rgba(48,77,109,0.12)] hover:bg-dusk/5',
     },
     {
       section: 'saved',
       emoji: '⭐',
       label: '⭐ My Places',
-      color: '#45B4B9',
-      shadow: '0 4px 12px rgba(69, 180, 185, 0.12)',
-      hoverBg: 'rgba(69, 180, 185, 0.05)',
+      className: 'border-brand text-brand-700 shadow-[0_4px_12px_rgba(69,180,185,0.12)] hover:bg-brand/5',
     },
     {
       section: 'itineraries',
       emoji: '🎒',
       label: '🎒 Itineraries',
-      color: '#9333ea',
-      shadow: '0 4px 12px rgba(147, 51, 234, 0.12)',
-      hoverBg: 'rgba(147, 51, 234, 0.05)',
+      className: 'border-purple-600 text-purple-600 shadow-[0_4px_12px_rgba(147,51,234,0.12)] hover:bg-purple-600/5',
     },
   ];
 
@@ -217,23 +210,12 @@ function MenuScreen({
     <div className="flex-1 overflow-auto p-8 flex flex-col items-center justify-center gap-5">
       {items.map((item) => (
         <div key={item.section} className="flex flex-col items-center gap-4">
-          <div className="text-5xl">{item.emoji}</div>
+          <div className="text-5xl" aria-hidden="true">{item.emoji}</div>
           <button
             onClick={() => onPick(item.section)}
             onTouchStart={(e) => e.preventDefault()}
             type="button"
-            className="relative w-full max-w-[300px] px-6 py-5 rounded-2xl bg-white cursor-pointer text-base font-bold transition-all"
-            style={{
-              border: `2px solid ${item.color}`,
-              color: item.color,
-              boxShadow: item.shadow,
-            }}
-            onMouseEnter={(e) => {
-              (e.target as HTMLElement).style.background = item.hoverBg;
-            }}
-            onMouseLeave={(e) => {
-              (e.target as HTMLElement).style.background = 'white';
-            }}
+            className={`relative w-full max-w-[300px] px-6 py-5 rounded-2xl bg-white border-2 border-solid cursor-pointer text-base font-bold transition-all ${item.className}`}
           >
             {item.label}
             {item.section === 'saved' && !!savedPlacesCount && (

@@ -28,12 +28,12 @@ export function LoadingPage({ onLoadingComplete }: LoadingPageProps) {
   }, [onLoadingComplete]);
 
   return (
-    <div className="w-screen h-[100dvh] bg-gradient-to-br from-[#ff8c00] to-[#ff6b00] flex flex-col items-center justify-center text-white overflow-hidden font-sans">
+    <div className="w-screen h-[100dvh] bg-lace flex flex-col items-center justify-center text-dusk overflow-hidden font-sans">
       {/* Spinner */}
-      <div className="w-[60px] h-[60px] border-4 border-white/30 border-t-white rounded-full animate-spin mb-8" />
+      <div className="w-[60px] h-[60px] border-4 border-brand/30 border-t-brand rounded-full animate-spin mb-8" />
 
       {/* Title */}
-      <h1 className="text-[32px] font-bold m-0 mb-4 text-center">nook</h1>
+      <h1 className="text-[32px] font-bold m-0 mb-4 text-center text-brand-700">nook</h1>
 
       {/* Greeting if logged in */}
       {userName && (
