@@ -40,6 +40,12 @@ interface Suggestion {
 const topRoundBtnClass =
   "absolute top-5 w-10 h-10 p-0 rounded-full border-none bg-white shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:bg-gray-50 active:bg-gray-50 cursor-pointer flex items-center justify-center transition-colors";
 
+type MapboxGeocodeFeature = {
+  id: string;
+  place_name: string;
+  geometry: { coordinates: [number, number] };
+};
+
 export function InitialPage({ onGoToMap }: InitialPageProps) {
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [itineraryModalOpen, setItineraryModalOpen] = useState(false);
@@ -135,7 +141,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
 
         if (data.features && data.features.length > 0) {
           setSuggestions(
-            data.features.map((feature: any) => ({
+            (data.features as MapboxGeocodeFeature[]).map((feature) => ({
               id: feature.id,
               place_name: feature.place_name,
               center: feature.geometry.coordinates,

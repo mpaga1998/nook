@@ -10,7 +10,7 @@
     "dev": "vercel dev",
     "dev:frontend": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "preview": "vite preview",
     "prepare": "husky",
     "test:e2e": "playwright test",
@@ -76,7 +76,7 @@
     "@rollup/rollup-linux-x64-musl": "4.59.0"
   },
   "lint-staged": {
-    "*.{ts,tsx}": "eslint --fix"
+    "*.{ts,tsx}": "eslint --fix --max-warnings 0"
   },
   "overrides": {
     "undici": "^7.30.3"

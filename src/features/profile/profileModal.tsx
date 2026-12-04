@@ -7,6 +7,7 @@ import { ProfileInfoTab } from './tabs/ProfileInfoTab';
 import { MyPlacesTab } from './tabs/MyPlacesTab';
 import { SavedItinerariesTab } from './tabs/SavedItinerariesTab';
 import { countSavedPlaces } from '../savedPlaces/savedPlacesApi';
+import { errorMessage } from '../../lib/errors';
 
 type Props = {
   open: boolean;
@@ -78,8 +79,8 @@ export function ProfileModal({ open, onClose, onSignedOut, onPlanTrip }: Props) 
 
         const p = await getMyProfile();
         setProfile(p);
-      } catch (e: any) {
-        setErr(e?.message ?? 'Failed to load profile');
+      } catch (e) {
+        setErr(errorMessage(e, 'Failed to load profile'));
       } finally {
         setLoading(false);
       }

@@ -1,13 +1,12 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { PromptDialogContext, type PromptFn, type PromptOptions } from "./dialogContext";
 import { Modal, Button, Input } from "./ui";
 
 /**
@@ -25,35 +24,6 @@ import { Modal, Button, Input } from "./ui";
  *   if (!title) return; // user cancelled
  */
 
-export type PromptOptions = {
-  title: string;
-  /** Optional helper text shown above the input. */
-  message?: string;
-  /** Pre-fill the input. */
-  defaultValue?: string;
-  /** Input placeholder. */
-  placeholder?: string;
-  /** Button label for the confirm action. Default: "OK". */
-  confirmLabel?: string;
-  /** Button label for the cancel action. Default: "Cancel". */
-  cancelLabel?: string;
-  /** Max length enforced on the input. */
-  maxLength?: number;
-};
-
-type PromptFn = (opts: PromptOptions) => Promise<string | null>;
-
-const PromptDialogContext = createContext<PromptFn | null>(null);
-
-export function usePrompt(): PromptFn {
-  const ctx = useContext(PromptDialogContext);
-  if (!ctx) {
-    throw new Error(
-      "usePrompt must be used inside <PromptDialogProvider>. Check App.tsx."
-    );
-  }
-  return ctx;
-}
 
 type PendingPrompt = {
   opts: PromptOptions;

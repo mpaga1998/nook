@@ -14,9 +14,10 @@ import { validateHandle, HANDLE_MAX_LENGTH } from '../handleValidation';
 import { Field } from './Field';
 import { downloadMyData, deleteMyAccount } from '../accountApi';
 import { inputClass, smallBtn, primaryBtn, dangerBtn } from './profileStyles';
-import { useConfirm } from '../../../components/ConfirmDialog';
+import { useConfirm } from '../../../components/dialogContext';
 import { compressImage, validateImageFile } from '../../../lib/imageCompress';
 import { imgAvatar } from '../../../lib/imageTransforms';
+import { errorMessage } from '../../../lib/errors';
 
 const BIO_MAX_LENGTH = 280;
 
@@ -155,14 +156,14 @@ export function ProfileInfoTab({
       });
 
       setMsg('Profile saved.');
-    } catch (e: any) {
+    } catch (e) {
       // Surface unique-violation as a friendlier message — the DB index is
       // the source of truth and can race against isHandleAvailable above.
       const code = (e as { code?: string } | null)?.code;
       if (code === '23505') {
         setErr('That handle is already taken.');
       } else {
-        setErr(e?.message ?? 'Failed to save profile');
+        setErr(errorMessage(e, 'Failed to save profile'));
       }
     } finally {
       setSaving(false);
@@ -190,8 +191,8 @@ export function ProfileInfoTab({
       setAvatar(url);
       onAvatarChange(url);
       setMsg('Avatar updated.');
-    } catch (e: any) {
-      setErr(e?.message ?? 'Failed to upload avatar');
+    } catch (e) {
+      setErr(errorMessage(e, 'Failed to upload avatar'));
     } finally {
       setBusyAvatar(false);
     }
@@ -207,8 +208,8 @@ export function ProfileInfoTab({
       }
       await sendPasswordReset(email);
       setMsg('Password reset email sent. Check your inbox/spam.');
-    } catch (e: any) {
-      setErr(e?.message ?? 'Failed to send reset email');
+    } catch (e) {
+      setErr(errorMessage(e, 'Failed to send reset email'));
     }
   }
 
@@ -219,8 +220,8 @@ export function ProfileInfoTab({
     try {
       await downloadMyData();
       setMsg('Your data has been downloaded.');
-    } catch (e: any) {
-      setErr(e?.message ?? 'Could not export your data.');
+    } catch (e) {
+      setErr(errorMessage(e, 'Could not export your data.'));
     } finally {
       setExporting(false);
     }
@@ -240,8 +241,8 @@ export function ProfileInfoTab({
       await deleteMyAccount();
       setShowDeleteConfirm(false);
       await onSignOut();
-    } catch (e: any) {
-      setDeleteErr(e?.message ?? 'Could not delete your account.');
+    } catch (e) {
+      setDeleteErr(errorMessage(e, 'Could not delete your account.'));
     } finally {
       setDeleting(false);
     }

@@ -8,16 +8,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 /**
  * ESLint config notes
  * ──────────────────────────────────────────────────────────────────────────
- * CI runs `npm run lint` and fails on errors. We deliberately downgrade
- * several rules that fire on patterns deeply embedded in the codebase so
- * CI stays a useful regression gate without forcing a multi-day refactor
- * sprint. The goal: catch NEW tech debt at PR time, not gate everything
- * behind cleaning up the existing 60+ accumulated lint issues from
- * pre-CI development.
- *
- * Anything downgraded to 'warn' still surfaces in editor + CI output,
- * just doesn't fail the build. Tighten back to 'error' as the codebase
- * is cleaned up.
+ * F22: the codebase is at zero warnings and `npm run lint` passes
+ * `--max-warnings 0`, so CI fails on any warning. Prefer 'error' for new
+ * rules; a 'warn' rule still fails CI.
  */
 
 export default defineConfig([
@@ -50,7 +43,7 @@ export default defineConfig([
       // Standard convention for "I know it's unused, leaving it for shape".
       // Keep as error otherwise — genuine dead vars are real cleanup signal.
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         {
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',
@@ -64,10 +57,10 @@ export default defineConfig([
       // and discouraged in new code without blocking CI.
       '@typescript-eslint/no-explicit-any': 'warn',
 
-      // ─── React refresh / HMR boundary warnings ──────────────────────────
-      // ConfirmDialog + PromptDialog co-export Provider/hook/component.
-      // Splitting the files later is fine; not worth blocking CI on it.
-      'react-refresh/only-export-components': 'warn',
+      // ─── React refresh / HMR boundary ───────────────────────────────────
+      // Component files export only components. Hooks and contexts live in
+      // separate .ts files (see components/dialogContext.ts).
+      'react-refresh/only-export-components': 'error',
 
       // ─── React 19 strict-mode rules ─────────────────────────────────────
       // These flag patterns that were valid (and recommended) in React 18:
@@ -83,10 +76,10 @@ export default defineConfig([
       'react-hooks/static-components': 'off',
       'react-hooks/refs': 'off',
 
-      // ─── Style nits — surface as warnings ───────────────────────────────
-      'no-useless-escape': 'warn',
-      'prefer-const': 'warn',
-      '@typescript-eslint/no-unused-expressions': 'warn',
+      // ─── Style nits ─────────────────────────────────────────────────────
+      'no-useless-escape': 'error',
+      'prefer-const': 'error',
+      '@typescript-eslint/no-unused-expressions': 'error',
     },
   },
 ])

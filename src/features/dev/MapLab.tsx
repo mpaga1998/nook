@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { MapCanvas } from "../map/MapCanvas";
-import { PinLayer, PIN_INTERACTIVE_LAYERS } from "../map/PinLayer";
+import { PinLayer } from "../map/PinLayer";
+import { PIN_INTERACTIVE_LAYERS } from "../map/pinLayerIds";
 import type { Pin, PinCategory } from "../pins/pinTypes";
 
 const CATS: PinCategory[] = ["food", "nightlife", "sight", "shop", "beach", "other"];

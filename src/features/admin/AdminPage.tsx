@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useConfirm } from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/dialogContext';
 import { imgThumbnail } from '../../lib/imageTransforms';
 import {
   applyAdminAction,

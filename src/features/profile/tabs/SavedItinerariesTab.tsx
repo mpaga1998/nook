@@ -2,8 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { deleteItinerary, getMyItineraries, type SavedItinerary } from '../profileApi';
 import { setItineraryPublic } from '../publicProfileApi';
-import { useConfirm } from '../../../components/ConfirmDialog';
+import { useConfirm } from '../../../components/dialogContext';
 import { Skeleton } from '../../../components/Skeleton';
+import { errorMessage } from '../../../lib/errors';
 
 // No props — the modal shell's header owns "back to menu" navigation. We used
 // to take an `onBackToMenu` prop and render our own back button above the list,
@@ -47,8 +48,8 @@ export function SavedItinerariesTab() {
         const itineraries = await getMyItineraries();
         console.log('✅ Saved itineraries fetched:', itineraries);
         setSavedItineraries(itineraries);
-      } catch (e: any) {
-        console.error('❌ Failed to load itineraries:', e?.message || e);
+      } catch (e) {
+        console.error('❌ Failed to load itineraries:', e);
         setSavedItineraries([]);
       } finally {
         setLoadingItineraries(false);
@@ -76,7 +77,7 @@ export function SavedItinerariesTab() {
     try {
       await setItineraryPublic(itineraryId, nextPublic);
       toast.success(nextPublic ? 'Itinerary is now public' : 'Itinerary is now private');
-    } catch (e: any) {
+    } catch (e) {
       // Revert on failure.
       setSavedItineraries((prev) =>
         prev.map((it) => (it.id === itineraryId ? { ...it, is_public: !nextPublic } : it))
@@ -84,7 +85,7 @@ export function SavedItinerariesTab() {
       if (selectedItinerary?.id === itineraryId) {
         setSelectedItinerary({ ...selectedItinerary, is_public: !nextPublic });
       }
-      const message = e?.message ?? 'Failed to update visibility';
+      const message = errorMessage(e, 'Failed to update visibility');
       toast.error(message);
     }
   }
@@ -104,8 +105,8 @@ export function SavedItinerariesTab() {
       setSavedItineraries(savedItineraries.filter((it) => it.id !== itineraryId));
       toast.success('Itinerary deleted');
       setMsg('Itinerary deleted.');
-    } catch (e: any) {
-      const message = e?.message ?? 'Failed to delete itinerary';
+    } catch (e) {
+      const message = errorMessage(e, 'Failed to delete itinerary');
       toast.error(message);
       setErr(message);
     }

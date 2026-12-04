@@ -397,7 +397,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
               type="text"
               value={arrivalLocation}
               onChange={(e) => setArrivalLocation(e.target.value)}
-              onFocus={() => { setIsArrivalFocused(true); arrivalLocation.trim() && setShowArrivalSuggestions(true); }}
+              onFocus={() => { setIsArrivalFocused(true); if (arrivalLocation.trim()) setShowArrivalSuggestions(true); }}
               onBlur={() => setIsArrivalFocused(false)}
               placeholder="e.g., Barcelona, Spain"
               required
@@ -418,7 +418,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
               type="text"
               value={departureLocation}
               onChange={(e) => setDepartureLocation(e.target.value)}
-              onFocus={() => { setIsDepartureFocused(true); departureLocation.trim() && setShowDepartureSuggestions(true); }}
+              onFocus={() => { setIsDepartureFocused(true); if (departureLocation.trim()) setShowDepartureSuggestions(true); }}
               onBlur={() => setIsDepartureFocused(false)}
               placeholder="e.g., Barcelona, Spain"
               required
@@ -445,7 +445,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                 aria-label="Add a stop"
                 value={currentStop}
                 onChange={(e) => setCurrentStop(e.target.value)}
-                onFocus={() => { setIsStopFocused(true); currentStop.trim() && setShowStopSuggestions(true); }}
+                onFocus={() => { setIsStopFocused(true); if (currentStop.trim()) setShowStopSuggestions(true); }}
                 onBlur={() => setIsStopFocused(false)}
                 placeholder="e.g., Valencia, Spain"
                 className={inputClass}

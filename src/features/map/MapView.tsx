@@ -21,7 +21,8 @@ import { getLocationNameFromCoordinates } from "../../lib/mapbox";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
 
 import { MapCanvas } from "./MapCanvas";
-import { PinLayer, PIN_INTERACTIVE_LAYERS } from "./PinLayer";
+import { PinLayer } from "./PinLayer";
+import { PIN_INTERACTIVE_LAYERS } from "./pinLayerIds";
 import { FilterBar } from "./FilterBar";
 import { MapEmptyState } from "./MapEmptyState";
 import { CompassButton } from "./CompassButton";

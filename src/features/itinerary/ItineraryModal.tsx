@@ -7,7 +7,7 @@ import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { ItineraryPreview } from './ItineraryPreview';
-import { usePrompt } from '../../components/PromptDialog';
+import { usePrompt } from '../../components/dialogContext';
 import type { ItineraryInput } from './types';
 
 interface ItineraryModalProps {
