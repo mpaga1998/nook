@@ -128,7 +128,7 @@ function PlaceDetail({
     <div className="flex-1 overflow-auto p-4 flex flex-col gap-3">
       <button
         onClick={onBack}
-        className="bg-transparent border-none cursor-pointer text-base text-brand-600 font-semibold p-0 text-left"
+        className="bg-transparent border-none cursor-pointer text-base text-brand-700 font-semibold p-0 text-left"
       >
         ← Back
       </button>
@@ -177,7 +177,7 @@ function PlaceDetail({
               <button
                 onClick={saveNote}
                 disabled={busy}
-                className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-semibold cursor-pointer border-none"
+                className="px-4 py-2 rounded-lg bg-brand-700 text-white text-sm font-semibold cursor-pointer border-none"
               >
                 Save
               </button>
@@ -211,7 +211,7 @@ function PlaceDetail({
             href={place.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-brand-600 underline break-all"
+            className="text-xs text-brand-700 underline break-all"
           >
             View original
           </a>
@@ -312,7 +312,7 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
             onClick={() => setFilter(f)}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
               filter === f
-                ? 'bg-brand border-brand text-white'
+                ? 'bg-brand-700 border-brand text-white'
                 : 'bg-white border-black/[0.18] text-slate-600'
             }`}
           >
@@ -328,7 +328,7 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
         <div className="px-4 pb-2">
           <button
             onClick={() => onPlanTrip(places.filter((p) => !p.visited).map((p) => p.title))}
-            className="w-full px-4 py-2.5 rounded-[10px] border-none bg-brand text-white font-semibold text-sm cursor-pointer"
+            className="w-full px-4 py-2.5 rounded-[10px] border-none bg-brand-700 text-white font-semibold text-sm cursor-pointer"
           >
             🧭 Plan a trip around my saved places
           </button>

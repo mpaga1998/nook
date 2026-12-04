@@ -15,6 +15,7 @@
  */
 
 import { useRef, useState } from 'react';
+import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import type { SocialCandidate, SocialAttribution } from './socialImportApi';
 import {
   extractFromUrl,
@@ -85,6 +86,9 @@ export function ImportFromLinkModal({
   const [url, setUrl] = useState('');
   const [state, setState] = useState<ModalStep>({ step: 'input' });
   const inputRef = useRef<HTMLInputElement | null>(null);
+  // F21: keep Tab inside the dialog (Escape is handled by handleKeyDown).
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef);
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
@@ -176,6 +180,7 @@ export function ImportFromLinkModal({
       }`}
     >
       <div
+        ref={panelRef}
         onClick={(e) => e.stopPropagation()}
         className={`bg-white shadow-[0_18px_48px_rgba(0,0,0,0.22)] flex flex-col ${
           isMobile
@@ -195,7 +200,7 @@ export function ImportFromLinkModal({
           <button
             onClick={onClose}
             aria-label="Close import modal"
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-400 flex-shrink-0"
+            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500 flex-shrink-0"
           >
             ✕
           </button>
@@ -288,7 +293,7 @@ export function ImportFromLinkModal({
                     href={state.attribution.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brand-600 underline-offset-2 hover:underline"
+                    className="text-brand-700 underline-offset-2 hover:underline"
                     onClick={(e) => e.stopPropagation()}
                   >
                     View original post ↗
@@ -389,7 +394,7 @@ export function ImportFromLinkModal({
                   href={state.attribution.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-brand-600 hover:underline"
+                  className="text-xs text-brand-700 hover:underline"
                   onClick={(e) => e.stopPropagation()}
                 >
                   View original post ↗
@@ -435,7 +440,7 @@ export function ImportFromLinkModal({
                 disabled={!url.trim()}
                 className={`flex-1 px-4 py-3 rounded-[10px] border-none text-white font-semibold text-sm min-h-[44px] ${
                   url.trim()
-                    ? 'bg-brand cursor-pointer hover:bg-brand-600'
+                    ? 'bg-brand-700 cursor-pointer hover:bg-brand-800'
                     : 'bg-brand-300 cursor-not-allowed'
                 }`}
               >
@@ -480,7 +485,7 @@ export function ImportFromLinkModal({
                 <button
                   type="button"
                   onClick={() => void handleShare()}
-                  className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand hover:bg-brand-600 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
+                  className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
                 >
                   {state.shareState === 'failed' ? '🔁 Try sharing again' : '📌 Share publicly'}
                 </button>

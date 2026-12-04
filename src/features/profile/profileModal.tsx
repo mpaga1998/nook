@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { supabase } from '../../lib/supabaseClient';
 import { Skeleton } from '../../components/Skeleton';
 import { getMyProfile, type Profile } from './profileApi';
@@ -85,6 +86,9 @@ export function ProfileModal({ open, onClose, onSignedOut, onPlanTrip }: Props) 
     })();
   }, [open]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, onClose, open);
+
   if (!open) return null;
 
   async function onSignOut() {
@@ -100,6 +104,11 @@ export function ProfileModal({ open, onClose, onSignedOut, onPlanTrip }: Props) 
       className={`fixed inset-0 bg-black/35 flex justify-center z-50 ${isMobile ? 'items-end p-0' : 'items-center p-4'}`}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your profile"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={`bg-white p-0 shadow-[0_18px_48px_rgba(0,0,0,0.22)] text-slate-900 flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh]' : 'w-[min(720px,100%)] rounded-2xl'}`}
       >
@@ -156,7 +165,7 @@ function ModalHeader({
       ) : (
         <button
           onClick={onBackToMenu}
-          className="border-none bg-transparent cursor-pointer text-base font-semibold text-brand-600 px-2 py-1 flex items-center gap-1"
+          className="border-none bg-transparent cursor-pointer text-base font-semibold text-brand-700 px-2 py-1 flex items-center gap-1"
         >
           ← Back
         </button>
@@ -179,37 +188,30 @@ function MenuScreen({
   onPick: (s: Section) => void;
   savedPlacesCount: number | null;
 }) {
+  // Colours come from Tailwind tokens (brand palette); purple is Tailwind's purple-600.
   const items: Array<{
     section: Exclude<Section, 'menu'>;
     emoji: string;
     label: string;
-    color: string;
-    shadow: string;
-    hoverBg: string;
+    className: string;
   }> = [
     {
       section: 'profile',
       emoji: '👤',
       label: '👤 Profile Info',
-      color: '#304D6D',
-      shadow: '0 4px 12px rgba(48, 77, 109, 0.12)',
-      hoverBg: 'rgba(48, 77, 109, 0.05)',
+      className: 'border-dusk text-dusk shadow-[0_4px_12px_rgba(48,77,109,0.12)] hover:bg-dusk/5',
     },
     {
       section: 'saved',
       emoji: '⭐',
       label: '⭐ My Places',
-      color: '#45B4B9',
-      shadow: '0 4px 12px rgba(69, 180, 185, 0.12)',
-      hoverBg: 'rgba(69, 180, 185, 0.05)',
+      className: 'border-brand text-brand-700 shadow-[0_4px_12px_rgba(69,180,185,0.12)] hover:bg-brand/5',
     },
     {
       section: 'itineraries',
       emoji: '🎒',
       label: '🎒 Itineraries',
-      color: '#9333ea',
-      shadow: '0 4px 12px rgba(147, 51, 234, 0.12)',
-      hoverBg: 'rgba(147, 51, 234, 0.05)',
+      className: 'border-purple-600 text-purple-600 shadow-[0_4px_12px_rgba(147,51,234,0.12)] hover:bg-purple-600/5',
     },
   ];
 
@@ -217,28 +219,17 @@ function MenuScreen({
     <div className="flex-1 overflow-auto p-8 flex flex-col items-center justify-center gap-5">
       {items.map((item) => (
         <div key={item.section} className="flex flex-col items-center gap-4">
-          <div className="text-5xl">{item.emoji}</div>
+          <div className="text-5xl" aria-hidden="true">{item.emoji}</div>
           <button
             onClick={() => onPick(item.section)}
             onTouchStart={(e) => e.preventDefault()}
             type="button"
-            className="relative w-full max-w-[300px] px-6 py-5 rounded-2xl bg-white cursor-pointer text-base font-bold transition-all"
-            style={{
-              border: `2px solid ${item.color}`,
-              color: item.color,
-              boxShadow: item.shadow,
-            }}
-            onMouseEnter={(e) => {
-              (e.target as HTMLElement).style.background = item.hoverBg;
-            }}
-            onMouseLeave={(e) => {
-              (e.target as HTMLElement).style.background = 'white';
-            }}
+            className={`relative w-full max-w-[300px] px-6 py-5 rounded-2xl bg-white border-2 border-solid cursor-pointer text-base font-bold transition-all ${item.className}`}
           >
             {item.label}
             {item.section === 'saved' && !!savedPlacesCount && (
               <span
-                className="absolute -top-2 -right-2 min-w-[24px] h-6 px-1.5 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center"
+                className="absolute -top-2 -right-2 min-w-[24px] h-6 px-1.5 rounded-full bg-brand-700 text-white text-xs font-bold flex items-center justify-center"
                 aria-label={`${savedPlacesCount} places saved`}
               >
                 {savedPlacesCount > 99 ? '99+' : savedPlacesCount}

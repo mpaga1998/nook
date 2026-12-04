@@ -147,7 +147,7 @@ export function ItineraryPreview({ markdown, isStreaming }: ItineraryPreviewProp
                       title={added ? 'Saved to My Map' : 'Add to My Map'}
                       aria-label={added ? `${decodedVenue} saved to My Map` : `Add ${decodedVenue} to My Map`}
                       className={`inline-flex items-center justify-center text-xs leading-none border-none bg-transparent p-0.5 ${
-                        added ? 'text-brand cursor-default' : busy ? 'text-gray-300 cursor-wait' : 'text-gray-400 hover:text-brand cursor-pointer'
+                        added ? 'text-brand-700 cursor-default' : busy ? 'text-gray-300 cursor-wait' : 'text-gray-500 hover:text-brand-700 cursor-pointer'
                       }`}
                     >
                       {busy ? '⏳' : added ? '⭐' : '☆'}

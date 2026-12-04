@@ -38,11 +38,11 @@ export function CompassButton({ map }: { map: MapboxMap | null }) {
         aria-hidden
       >
         {/* North half — red */}
-        <polygon points="11,2 8,11 14,11" fill="#e53e3e" />
+        <polygon points="11,2 8,11 14,11" className="fill-red-600" />
         {/* South half — light grey */}
-        <polygon points="11,20 8,11 14,11" fill="#a0aec0" />
+        <polygon points="11,20 8,11 14,11" className="fill-slate-400" />
         {/* Centre dot */}
-        <circle cx="11" cy="11" r="1.8" fill="#4a5568" />
+        <circle cx="11" cy="11" r="1.8" className="fill-slate-600" />
       </svg>
     </button>
   );

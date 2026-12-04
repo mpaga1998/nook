@@ -5,7 +5,6 @@ import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './App.tsx'
 import { lazy, Suspense } from 'react'
-import "mapbox-gl/dist/mapbox-gl.css";
 
 const _sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 if (_sentryDsn) {

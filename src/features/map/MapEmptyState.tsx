@@ -18,7 +18,7 @@ export function MapEmptyState({
         <div>
           <p className="text-sm font-semibold text-ink">It&apos;s quiet here.</p>
           <p className="text-xs text-gray-600 mt-0.5">
-            Be the first to share a corner, or let nook plan a trip for you.
+            Tap anywhere on the map to pin a corner you loved, or let nook plan a trip for you.
           </p>
         </div>
 
@@ -34,7 +34,7 @@ export function MapEmptyState({
           <button
             type="button"
             onClick={onPlanTrip}
-            className="px-3 py-2 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-600 active:scale-[0.98] transition-transform"
+            className="px-3 py-2 rounded-xl bg-brand-700 text-white text-sm font-medium hover:bg-brand-800 active:scale-[0.98] transition-transform"
           >
             🗺️ Plan a trip here
           </button>

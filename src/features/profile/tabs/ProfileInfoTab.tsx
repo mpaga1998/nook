@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DialogPanel } from '../../../components/ui/DialogPanel';
 import { supabase } from '../../../lib/supabaseClient';
 import { COUNTRIES } from '../countries';
 import {
@@ -363,7 +364,7 @@ export function ProfileInfoTab({
             {handle && profile.handle === handle.trim().toLowerCase() && (
               <a
                 href={`/u/${profile.handle}`}
-                className="mt-1.5 inline-block text-xs text-brand-600 hover:underline"
+                className="mt-1.5 inline-block text-xs text-brand-700 hover:underline"
               >
                 View public profile →
               </a>
@@ -429,11 +430,12 @@ export function ProfileInfoTab({
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-[10000]"
           onClick={() => setShowSignOutConfirm(false)}
         >
-          <div
+          <DialogPanel
+            onClose={() => setShowSignOutConfirm(false)}
+            labelledBy="profile-signout-title"
             className="bg-white rounded-[20px] p-6 max-w-[300px] shadow-[0_12px_48px_rgba(0,0,0,0.3)]"
-            onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="m-0 mb-3 text-lg text-slate-900">Sign out?</h3>
+            <h3 id="profile-signout-title" className="m-0 mb-3 text-lg text-slate-900">Sign out?</h3>
             <p className="m-0 mb-6 text-sm text-slate-500 leading-relaxed">
               Are you sure you want to sign out? You'll need to sign in again to access your
               profile.
@@ -447,12 +449,12 @@ export function ProfileInfoTab({
               </button>
               <button
                 onClick={handleConfirmSignOut}
-                className="px-5 py-2.5 rounded-lg border-none bg-red-500 hover:bg-red-600 cursor-pointer text-sm font-semibold text-white"
+                className="px-5 py-2.5 rounded-lg border-none bg-red-600 hover:bg-red-700 cursor-pointer text-sm font-semibold text-white"
               >
                 Sign out
               </button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
       {showDeleteConfirm && (
@@ -460,12 +462,10 @@ export function ProfileInfoTab({
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-[10000] p-4"
           onClick={closeDeleteConfirm}
         >
-          <div
+          <DialogPanel
+            onClose={closeDeleteConfirm}
+            labelledBy="delete-account-title"
             className="bg-white rounded-[20px] p-6 max-w-[360px] w-full shadow-[0_12px_48px_rgba(0,0,0,0.3)]"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-account-title"
           >
             <h3 id="delete-account-title" className="m-0 mb-3 text-lg text-slate-900">
               Delete your account?
@@ -497,12 +497,12 @@ export function ProfileInfoTab({
               <button
                 onClick={onConfirmDelete}
                 disabled={deleteText !== 'DELETE' || deleting}
-                className="px-5 py-2.5 rounded-lg border-none bg-red-500 hover:bg-red-600 disabled:bg-red-300 disabled:cursor-not-allowed cursor-pointer text-sm font-semibold text-white"
+                className="px-5 py-2.5 rounded-lg border-none bg-red-600 hover:bg-red-700 disabled:bg-red-300 disabled:cursor-not-allowed cursor-pointer text-sm font-semibold text-white"
               >
                 {deleting ? 'Deleting…' : 'Delete forever'}
               </button>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
     </>

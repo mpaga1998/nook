@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { toast } from 'sonner';
 import {
   fetchPublicItinerariesByUserId,
@@ -158,7 +159,15 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
               onToggleFollow={handleToggleFollow}
             />
 
-            <Section title="Pins" count={pins.length} empty="No pins yet.">
+            <Section
+              title="Pins"
+              count={pins.length}
+              empty={
+                viewerId === profile.id
+                  ? "You haven't shared any pins yet. Open the map and tap a spot you loved to pin it for other travelers."
+                  : 'No pins yet. Check back after their next trip.'
+              }
+            >
               {pins.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {pins.map((pin) => (
@@ -168,7 +177,12 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
               )}
             </Section>
 
-            <Section title="Public itineraries" count={itineraries.length} empty="No public itineraries.">
+            <Section title="Public itineraries" count={itineraries.length} empty={
+                viewerId === profile.id
+                  ? 'No public itineraries yet. Plan a trip from the home screen, save it, then make it public to show it here.'
+                  : 'No public itineraries yet.'
+              }
+            >
               {itineraries.length > 0 && (
                 <div className="flex flex-col gap-3">
                   {itineraries.map((it) => (
@@ -336,7 +350,7 @@ function FollowButton({
       <button
         type="button"
         disabled
-        className="px-4 py-1.5 rounded-full border border-black/15 bg-white text-sm font-semibold text-gray-400 cursor-not-allowed"
+        className="px-4 py-1.5 rounded-full border border-black/15 bg-white text-sm font-semibold text-gray-500 cursor-not-allowed"
         aria-label="Checking follow status"
       >
         Loading…
@@ -353,7 +367,7 @@ function FollowButton({
       className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${
         following
           ? 'border border-black/15 bg-white text-gray-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200'
-          : 'border-none bg-brand text-white hover:bg-brand-600'
+          : 'border-none bg-brand-700 text-white hover:bg-brand-800'
       } ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}
     >
       {following ? '✓ Following' : '+ Follow'}
@@ -375,7 +389,7 @@ function Section({
   return (
     <section className="mb-8">
       <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-3">
-        {title} {count > 0 && <span className="text-gray-400">({count})</span>}
+        {title} {count > 0 && <span className="text-gray-500">({count})</span>}
       </h2>
       {count === 0 ? (
         <p className="text-sm text-gray-500 italic">{empty}</p>
@@ -458,20 +472,27 @@ function ItineraryDetailModal({
   itinerary: PublicItinerary;
   onClose: () => void;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, onClose);
   return (
     <div
       onClick={onClose}
       className="fixed inset-0 bg-black/40 flex items-center justify-center z-[1001] p-4"
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="public-itinerary-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="bg-white rounded-2xl shadow-[0_18px_48px_rgba(0,0,0,0.22)] w-[min(720px,100%)] max-h-[90vh] overflow-auto"
       >
         <div className="flex justify-between items-start p-5 border-b border-black/[0.08] sticky top-0 bg-white">
-          <h3 className="text-lg font-bold text-ink m-0">{itinerary.title}</h3>
+          <h3 id="public-itinerary-title" className="text-lg font-bold text-ink m-0">{itinerary.title}</h3>
           <button
             onClick={onClose}
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-400"
+            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500"
             aria-label="Close"
           >
             ✕
@@ -524,7 +545,7 @@ function NotFound({ onBack }: { onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className="px-4 py-2 rounded-md bg-brand hover:bg-brand-600 text-white text-sm font-semibold"
+        className="px-4 py-2 rounded-md bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold"
       >
         Go home
       </button>
