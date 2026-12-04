@@ -1,5 +1,4 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { requireAuth } from '../lib/requireAuth.js';
 import { validateBodySize } from '../lib/validateBodySize.js';
 import { extractPlacesOnly, extractAndPersistPlaces } from '../lib/extractPlaces.js';
@@ -7,8 +6,6 @@ import { applyCors } from '../lib/cors.js';
 import { enforceRateLimit, EXTRACT_RATE_LIMIT } from '../lib/rateLimit.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { createLogger } from '../lib/log.js';
-
-dotenv.config();
 
 const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
 const GEOCODE_TIMEOUT_MS = 3000;
