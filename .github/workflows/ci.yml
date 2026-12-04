@@ -68,8 +68,9 @@ jobs:
       - run: npm run test:unit
 
   a11y:
-    # F21: axe on the main screens against a local build with Supabase stubbed
-    # (no secrets, no real data). Not a required check yet.
+    # F21: axe on the main screens, and F24: routing (deep links, back
+    # button), against a local build with Supabase stubbed (no secrets, no
+    # real data). Not a required check yet.
     name: Accessibility (axe)
     # Same pin as preview-smoke: Playwright's Chromium deps on 24.04.
     runs-on: ubuntu-24.04

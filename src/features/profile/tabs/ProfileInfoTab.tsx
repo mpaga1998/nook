@@ -18,6 +18,8 @@ import { useConfirm } from '../../../components/dialogContext';
 import { compressImage, validateImageFile } from '../../../lib/imageCompress';
 import { imgAvatar } from '../../../lib/imageTransforms';
 import { errorMessage } from '../../../lib/errors';
+import { Link } from 'react-router';
+import { profilePath } from '../../../lib/navigation';
 
 const BIO_MAX_LENGTH = 280;
 
@@ -363,12 +365,12 @@ export function ProfileInfoTab({
               />
             </div>
             {handle && profile.handle === handle.trim().toLowerCase() && (
-              <a
-                href={`/u/${profile.handle}`}
+              <Link
+                to={profilePath(profile.handle)}
                 className="mt-1.5 inline-block text-xs text-brand-700 hover:underline"
               >
                 View public profile →
-              </a>
+              </Link>
             )}
             <div className="mt-1.5 text-xs text-gray-500">
               3–30 characters, lowercase letters, numbers, _ or -.

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useNavigate } from "react-router";
 import { DialogPanel } from "../../components/ui/DialogPanel";
 import { supabase } from "../../lib/supabaseClient";
 import { getMyProfile } from "../profile/profileApi";
@@ -47,6 +48,7 @@ type MapboxGeocodeFeature = {
 };
 
 export function InitialPage({ onGoToMap }: InitialPageProps) {
+  const navigate = useNavigate();
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [itineraryModalOpen, setItineraryModalOpen] = useState(false);
   // C4.2: set when "Plan a trip around my saved places" is tapped in My Places;
@@ -216,8 +218,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
 
       <button
         onClick={() => {
-          window.history.pushState({}, '', '/notifications');
-          window.dispatchEvent(new PopStateEvent('popstate'));
+          navigate('/notifications');
         }}
         className={`${topRoundBtnClass} right-[72px]`}
         title="Notifications"
@@ -392,8 +393,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
         {/* Feed */}
         <button
           onClick={() => {
-            window.history.pushState({}, '', '/feed');
-            window.dispatchEvent(new PopStateEvent('popstate'));
+            navigate('/feed');
           }}
           className="w-full px-5 py-[17px] rounded-full bg-dusk/10 cursor-pointer flex items-center justify-center gap-2 transition-colors hover:bg-dusk/15"
         >
@@ -498,8 +498,7 @@ export function InitialPage({ onGoToMap }: InitialPageProps) {
             href={path}
             onClick={(e) => {
               e.preventDefault();
-              window.history.pushState({}, '', path);
-              window.dispatchEvent(new PopStateEvent('popstate'));
+              navigate(path);
             }}
             className="pointer-events-auto flex-1 text-[12px] text-center hover:opacity-80 transition-opacity"
             style={{ color: 'rgba(48,77,109,0.85)', lineHeight: '24px' }}

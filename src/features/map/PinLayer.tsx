@@ -42,6 +42,11 @@ export type PinLayerProps = {
   savedPinIds?: Set<string>;
   /** Fires when user saves a community pin to My Map. */
   onSaveToMyMap?: (pin: Pin) => void | Promise<void>;
+  /**
+   * Open a public profile. The popup is a separate React root (outside the
+   * router), so navigation comes in as a callback.
+   */
+  onOpenProfile?: (handle: string) => void;
 };
 
 /**
@@ -70,7 +75,11 @@ export function PinLayer({
   visitedSavedIds,
   savedPinIds,
   onSaveToMyMap,
+  onOpenProfile,
 }: PinLayerProps) {
+  const onOpenProfileRef = useRef(onOpenProfile);
+  useEffect(() => { onOpenProfileRef.current = onOpenProfile; }, [onOpenProfile]);
+  const openProfile = (handle: string) => onOpenProfileRef.current?.(handle);
   // Refs kept fresh so the once-registered map listeners resolve latest values.
   const pinsRef = useRef<Pin[]>(pins);
   const onSelectRef = useRef(onSelect);
@@ -429,6 +438,7 @@ export function PinLayer({
           isMyMapPin={isMyMapModeRef.current}
           isSavedOnMyMap={savedPinIds?.has(pin.id)}
           onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
+          onOpenProfile={openProfile}
         />
       );
     }, 400);
@@ -456,6 +466,7 @@ export function PinLayer({
         isMyMapPin={isMyMapMode}
         isSavedOnMyMap={savedPinIds?.has(selectedPin.id)}
         onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(selectedPin) : undefined}
+        onOpenProfile={openProfile}
       />
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

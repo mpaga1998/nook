@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { LoadError } from '../../components/LoadError';
+import { profilePath } from '../../lib/navigation';
 import { fetchFeed, type FeedPin } from './feedApi';
 import { imgAvatar, imgPopup } from '../../lib/imageTransforms';
 import { categoryEmoji } from '../map/mapConstants';
@@ -17,8 +19,7 @@ import type { PinCategory } from '../pins/pinTypes';
  *
  * Card design: author header (avatar + name + relative time), optional
  * image, title, description (clamped to 3 lines), action row. Author header
- * is clickable when the author has a handle — uses pushState + manual
- * popstate dispatch to bridge the home-grown router in App.tsx.
+ * is clickable when the author has a handle and opens /u/:handle.
  */
 
 interface FeedPageProps {
@@ -142,17 +143,9 @@ function FeedCard({ pin, onOpenMap }: { pin: FeedPin; onOpenMap: () => void }) {
     pin.authorRole === 'hostel' ? pin.authorHostelName ?? pin.authorUsername : pin.authorUsername;
   const heroImage = pin.imageUrls[0] ? imgPopup(pin.imageUrls[0]) : null;
 
-  /**
-   * Navigate to /u/<handle> via the home-grown router. PinPopup uses the
-   * same pushState + manual popstate dispatch trick because both run
-   * inside the main React tree but App.tsx watches pathname changes
-   * through window listeners — pushing the URL without dispatching
-   * popstate would leave App's state stale.
-   */
+  const navigate = useNavigate();
   const goToAuthor = () => {
-    if (!pin.authorHandle) return;
-    window.history.pushState({}, '', `/u/${pin.authorHandle}`);
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    if (pin.authorHandle) navigate(profilePath(pin.authorHandle));
   };
 
   return (

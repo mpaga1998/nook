@@ -78,6 +78,35 @@ test.describe('public app shell', () => {
     await page.goto('/u/__definitely_not_a_real_handle__');
     await expect(page.getByText(/profile not found/i)).toBeVisible({ timeout: 10_000 });
   });
+
+  // F24: React Router. Deep links, in-page Back and browser history.
+  test('unknown paths show the 404 page', async ({ page }) => {
+    await page.goto('/no-such-page');
+    await expect(page.getByText('This page could not be found.')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('a signed-in route deep link shows the sign-in form at its URL', async ({ page }) => {
+    await page.goto('/feed');
+    await expect(page.getByPlaceholder('Email')).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/feed$/);
+  });
+
+  test('Back on a deep-linked legal page goes home', async ({ page }) => {
+    await page.goto('/privacy');
+    await page.getByRole('button', { name: /back/i }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByPlaceholder('Email')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('browser back and forward move between pages', async ({ page }) => {
+    await page.goto('/terms');
+    await page.goto('/guidelines');
+    await page.goBack();
+    await expect(page).toHaveURL(/\/terms$/);
+    await expect(page.getByRole('heading', { name: /^terms of service$/i, level: 1 }).last()).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/guidelines$/);
+  });
 });
 
 // ─── 2. Authenticated smoke ───────────────────────────────────────────────

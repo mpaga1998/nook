@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { LoadError } from '../../components/LoadError';
+import { profilePath } from '../../lib/navigation';
 import { toast } from 'sonner';
 import {
   fetchNotifications,
@@ -33,6 +35,7 @@ interface NotificationsPageProps {
 }
 
 export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps) {
+  const navigate = useNavigate();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +100,7 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
 
       if (n.kind === 'follow') {
         if (!n.actorHandle) return;
-        window.history.pushState({}, '', `/u/${n.actorHandle}`);
-        window.dispatchEvent(new PopStateEvent('popstate'));
+        navigate(profilePath(n.actorHandle));
         return;
       }
 
@@ -109,7 +111,7 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
           : undefined;
       onOpenMap(center);
     },
-    [onOpenMap]
+    [onOpenMap, navigate]
   );
 
   return (
