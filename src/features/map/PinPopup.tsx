@@ -34,6 +34,8 @@ export type PinPopupProps = {
   isSavedOnMyMap?: boolean;
   /** Fired when user saves a community pin to My Map. */
   onSaveToMyMap?: () => void | Promise<void>;
+  /** Open a public profile (the popup lives outside the router). */
+  onOpenProfile?: (handle: string) => void;
 };
 
 // A1: display labels for social attribution platforms.
@@ -69,6 +71,7 @@ export function PinPopup({
   isMyMapPin = false,
   isSavedOnMyMap = false,
   onSaveToMyMap,
+  onOpenProfile,
 }: PinPopupProps) {
   const isMobile = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
 
@@ -139,17 +142,12 @@ export function PinPopup({
           ) : pin.createdByHandle ? (
             // 5.1: when the author has a handle, the attribution is a link
             // to their public profile. PinPopup is mounted via createRoot
-            // outside the main app tree, so we can't use the in-app router
-            // setter directly — pushState + a manual popstate event lets
-            // App.tsx's pathname listener pick up the change without a full
-            // page reload.
+            // outside the router, so navigation comes in as onOpenProfile.
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                const url = `/u/${pin.createdByHandle}`;
-                window.history.pushState({}, '', url);
-                window.dispatchEvent(new PopStateEvent('popstate'));
+                if (pin.createdByHandle) onOpenProfile?.(pin.createdByHandle);
               }}
               className="px-2 py-1 rounded-full bg-brand/10 text-xs cursor-pointer border-none hover:bg-brand/20 transition-colors"
             >
@@ -270,7 +268,7 @@ export function PinPopup({
             recreates the popup root, which remounts PinComments with the
             new pinId, so we don't need an explicit refresh hook here. */}
         {!isItineraryPin && !isMyMapPin && (
-          <PinComments pinId={pin.id} currentUserId={currentUserId} />
+          <PinComments pinId={pin.id} currentUserId={currentUserId} onOpenProfile={onOpenProfile} />
         )}
       </div>
 

@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabaseClient';
+import type { Tables } from '../../lib/dbRows';
 import type { Pin } from '../pins/pinTypes';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -45,23 +46,16 @@ export interface AddSavedPlaceInput {
 
 // ── Internal row type ─────────────────────────────────────────────────────────
 
-type DbRow = {
-  id: string;
-  user_id: string;
-  pin_id: string | null;
-  title: string;
-  note: string | null;
-  category: string | null;
-  lat: number;
-  lng: number;
-  city: string | null;
-  country: string | null;
-  source: string;
-  source_url: string | null;
-  source_author: string | null;
-  visited: boolean;
-  created_at: string;
-};
+type DbRow = Tables<'saved_places'>;
+
+const SOURCES: readonly SavedPlaceSource[] = [
+  'manual', 'tiktok', 'pinterest', 'instagram', 'community_pin', 'itinerary',
+];
+
+/** saved_places.source is text in the DB; anything unknown reads as 'manual'. */
+function toSource(raw: string): SavedPlaceSource {
+  return (SOURCES as readonly string[]).includes(raw) ? (raw as SavedPlaceSource) : 'manual';
+}
 
 function toSavedPlace(row: DbRow): SavedPlace {
   return {
@@ -75,7 +69,7 @@ function toSavedPlace(row: DbRow): SavedPlace {
     lng: row.lng,
     city: row.city,
     country: row.country,
-    source: row.source as SavedPlaceSource,
+    source: toSource(row.source),
     sourceUrl: row.source_url,
     sourceAuthor: row.source_author,
     visited: row.visited,
@@ -97,7 +91,7 @@ export async function listSavedPlaces(opts?: { visited?: boolean }): Promise<Sav
 
   const { data, error } = await query;
   if (error) throw error;
-  return (data as DbRow[]).map(toSavedPlace);
+  return data.map(toSavedPlace);
 }
 
 /**
@@ -146,7 +140,7 @@ export async function addSavedPlace(input: AddSavedPlaceInput): Promise<SavedPla
     .single();
 
   if (error) throw error;
-  return toSavedPlace(data as DbRow);
+  return toSavedPlace(data);
 }
 
 export async function updateSavedPlace(

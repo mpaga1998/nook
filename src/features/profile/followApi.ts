@@ -28,7 +28,7 @@ export async function followUser(userId: string): Promise<void> {
     .insert({ follower_id: me.id, followee_id: userId });
 
   // 23505 = unique violation. Already following — treat as success.
-  if (error && (error as { code?: string }).code !== '23505') {
+  if (error && error.code !== '23505') {
     throw error;
   }
 }

@@ -10,7 +10,8 @@
 > (progress, M1 readiness, next unblocked items — parsed straight from this file, so there
 > is no second task list to drift). When priorities change, edit the plan — never work from
 > memory of an old version. Historical planning docs (`ROADMAP.md`,
-> `TODO_FIXES_AND_NEW_FEATURES.md`, `MASTER_PLAN.md`) are archived; do not work from them.
+> `TODO_FIXES_AND_NEW_FEATURES.md`, `MASTER_PLAN.md`) are archived in
+> [`archive/`](archive/); do not work from them.
 >
 > **Plan date:** 2026-07-14 · horizon: ~10 weeks to first revenue.
 
@@ -148,6 +149,13 @@ not code), then traction-gated monetization.
 | 4 | **Solo-founder burnout / bus factor** — 281 commits in 4.5 months, intensity already tapering (120→2/month) | M×H | Plan capped at ~16 dev days to M1 with a buffer week; seeding is deliberately non-code recovery work; CP is an explicit permission point to stop |
 | 5 | **Cost cliffs at scale** — OpenAI per-generation + Mapbox 50k free loads/month | L×H | P1 measures OpenAI from day one; Mapbox row in STRATEGY economics table; caps enforced server-side |
 | 6 | **EU compliance on payments** — VAT OSS for consumer subs is real admin, not code | M×M | Scoped honestly into M-2 (4–6 days + admin); X1 entity is the prerequisite, filed week 1 |
+| 7 | **Hidden pins still readable** — `pins_select_auth` is `USING (true)`, so a moderated (`is_hidden`) pin is still returned by the API to any signed-in user; comments on hidden pins stay readable too | H×M | Add `NOT is_hidden OR created_by = auth.uid() OR is_admin()` to the pins SELECT policy and scope `pin_comments` SELECT the same way; the pgTAP TODO tests in `supabase/tests/02_pins.sql` turn green when fixed (2026-12-04 review) |
+| 8 | **Authors can undo moderation** — authors have UPDATE on every pin column, so they can set `is_hidden = false` and reset `report_count` | M×H | Column-level GRANT (or a guard trigger like `trg_profiles_guard`) so moderation columns are server/admin-only (2026-12-04 review) |
+| 9 | **Signed-out profiles look empty** — anon has no SELECT on `pins`, so `/u/:handle` shows no pins to signed-out visitors (hurts sharing) | H×M | Decide: anon read of visible pins, or a server endpoint for public profiles (2026-12-04 review) |
+| 10 | **Bookmark privacy** — `pin_bookmarks` SELECT is open to all signed-in users, so anyone can list who saved what | M×M | Restrict SELECT to owner, or drop the dormant table (2026-12-04 review) |
+| 11 | **Prod schema fixes waiting** — itinerary public/private toggle silently did nothing (no UPDATE policy); fix is migration `20261204200000_itineraries_update_own.sql`, applied locally and in CI only | H×M | Apply to prod after review; RLS tests in CI now catch a missing policy (2026-12-04 review) |
+| 12 | **Shared preview/prod DB** — Vercel previews use the production Supabase project, so tests on previews touch real data (2026-12-04 account-deletion incident) | M×H | Destructive tests only on local Supabase or throwaway accounts; preview smoke stays read-only; consider a Supabase branch or second project for previews |
+| 13 | **Checks that checked nothing** — CI typecheck (`tsc --noEmit` on a references-only tsconfig) and `api/` were never typechecked before 2026-12-04; dead-code check was manual because Knip couldn't be run here | M×M | CI now runs `tsc -b` incl. `tsconfig.api.json`; add Knip to CI when it can be installed; add RLS tests and Accessibility to the required checks in the `main` ruleset |
 
 ---
 
@@ -157,3 +165,4 @@ not code), then traction-gated monetization.
 |---|---|
 | 2026-07-14 | Plan created — supersedes `MASTER_PLAN.md` §4 after dependency review (critical-path fix: A1 before design work; pricing moved after beta data; external clocks promoted into sequence) |
 | 2026-07-14 | Added `Status` column to all workstream tables + `npm run plan` dashboard (`scripts/plan-status.mjs`) parsing this file directly |
+| 2026-12-04 | Review findings added to the risk register (rows 7–13); historical plans moved to `docs/archive/` (F28/F29) |

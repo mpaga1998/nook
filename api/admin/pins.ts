@@ -1,12 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { requireAdmin } from '../lib/requireAdmin.js';
 import { initSupabase } from '../lib/supabaseServer.js';
+import type { Tables } from '../../src/lib/database.types.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
-
-dotenv.config();
 
 /**
  * GET /api/admin/pins
@@ -42,30 +40,16 @@ interface AdminPin {
   recentReports: AdminPinReport[];
 }
 
-interface DbReportRow {
-  reason: string | null;
-  created_at: string;
-}
+type DbReportRow = Pick<Tables<'pin_reports'>, 'reason' | 'created_at'>;
 
-interface DbPinRow {
-  id: string;
-  title: string;
-  description: string | null;
-  category: string;
-  lat: number;
-  lng: number;
-  image_urls: string[] | null;
-  created_by: string;
-  report_count: number;
-  is_hidden: boolean;
-  created_at: string;
-  profiles?: {
-    username: string | null;
-    role: string | null;
-    hostel_name: string | null;
-  } | null;
-  pin_reports?: DbReportRow[] | null;
-}
+type DbPinRow = Pick<
+  Tables<'pins'>,
+  | 'id' | 'title' | 'description' | 'category' | 'lat' | 'lng' | 'image_urls'
+  | 'created_by' | 'report_count' | 'is_hidden' | 'created_at'
+> & {
+  profiles: Pick<Tables<'profiles'>, 'username' | 'role' | 'hostel_name'> | null;
+  pin_reports: DbReportRow[] | null;
+};
 
 const SELECT = `
   id, title, description, category, lat, lng, image_urls,
@@ -150,8 +134,8 @@ export default async function handler(
     if (reportedRes.error) throw reportedRes.error;
     if (hiddenRes.error) throw hiddenRes.error;
 
-    const reported = ((reportedRes.data ?? []) as unknown as DbPinRow[]).map(mapRow);
-    const hidden = ((hiddenRes.data ?? []) as unknown as DbPinRow[]).map(mapRow);
+    const reported = (reportedRes.data ?? []).map(mapRow);
+    const hidden = (hiddenRes.data ?? []).map(mapRow);
 
     res.status(200).json({ success: true, reported, hidden });
   } catch (err) {

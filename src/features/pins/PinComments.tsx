@@ -18,8 +18,8 @@ import { imgAvatar } from '../../lib/imageTransforms';
  * confirm step (cheap to recreate, and adding a confirm here would need
  * a self-contained modal like ReportDialog does).
  *
- * Author handle clicks navigate to /u/:handle via the same pushState +
- * popstate dispatch trick PinPopup itself uses for the "Pinned by" pill.
+ * Author handle clicks call onOpenProfile, passed down from PinLayer (the
+ * popup is a separate React root, outside the router).
  *
  * Moderation: comment bodies are pre-flighted through OpenAI moderation
  * the same way pin creation is — uses the existing checkContent
@@ -27,11 +27,13 @@ import { imgAvatar } from '../../lib/imageTransforms';
  */
 
 export interface PinCommentsProps {
+  /** Open a commenter's public profile (the popup lives outside the router). */
+  onOpenProfile?: (handle: string) => void;
   pinId: string;
   currentUserId: string | null;
 }
 
-export function PinComments({ pinId, currentUserId }: PinCommentsProps) {
+export function PinComments({ pinId, currentUserId, onOpenProfile }: PinCommentsProps) {
   const [comments, setComments] = useState<PinComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +156,7 @@ export function PinComments({ pinId, currentUserId }: PinCommentsProps) {
               comment={c}
               isMine={c.authorId === currentUserId}
               onDelete={handleDelete}
+              onOpenProfile={onOpenProfile}
             />
           ))}
         </ul>
@@ -166,10 +169,12 @@ function CommentRow({
   comment,
   isMine,
   onDelete,
+  onOpenProfile,
 }: {
   comment: PinComment;
   isMine: boolean;
   onDelete: (id: string) => void;
+  onOpenProfile?: (handle: string) => void;
 }) {
   const displayName =
     comment.authorRole === 'hostel'
@@ -177,9 +182,7 @@ function CommentRow({
       : comment.authorUsername;
 
   const goToAuthor = () => {
-    if (!comment.authorHandle) return;
-    window.history.pushState({}, '', `/u/${comment.authorHandle}`);
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    if (comment.authorHandle) onOpenProfile?.(comment.authorHandle);
   };
 
   return (

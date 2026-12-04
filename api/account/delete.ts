@@ -1,13 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { requireAuth } from '../lib/requireAuth.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { listUserFiles } from '../lib/accountData.js';
-
-dotenv.config();
 
 /** The client must send this exact string, so a stray request can't wipe an account. */
 export const DELETE_CONFIRMATION = 'DELETE';

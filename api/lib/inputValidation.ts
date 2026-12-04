@@ -71,7 +71,7 @@ export function validateTripInput(input: TripInput): ValidationError[] {
         });
       }
     }
-  } catch (e) {
+  } catch {
     errors.push({
       field: 'dates',
       message: 'Error parsing dates',

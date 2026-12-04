@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
+import { BrowserRouter, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import { Toaster } from "sonner";
-import { supabase } from "./lib/supabaseClient";
-import { ensureProfile } from "./lib/ensureProfile";
 
 // ── Eager imports — shown on the critical path (every visit) ────────────────
 import { AuthPage }    from "./features/auth/AuthPage";
@@ -11,6 +9,10 @@ import { InitialPage } from "./features/auth/InitialPage";
 import { FeatureErrorBoundary } from "./components/FeatureErrorBoundary";
 import { ConfirmDialogProvider } from "./components/ConfirmDialog";
 import { PromptDialogProvider } from "./components/PromptDialog";
+import { NotFoundPage } from "./components/NotFoundPage";
+import { SessionProvider } from "./lib/SessionProvider";
+import { useSession } from "./lib/session";
+import { useGoBack, type MapRouteState } from "./lib/navigation";
 
 // adminApi is called in a useEffect (not render), so we import it statically.
 // The heavy AdminPage component itself is lazy.
@@ -35,359 +37,168 @@ const FeedPage          = lazy(() => import("./features/feed/FeedPage")
   .then(m => ({ default: m.FeedPage })));
 const NotificationsPage = lazy(() => import("./features/notifications/NotificationsPage")
   .then(m => ({ default: m.NotificationsPage })));
+const MapLab            = lazy(() => import("./features/dev/MapLab")
+  .then(m => ({ default: m.MapLab })));
 
-type AppPage =
-  | "loading"
-  | "auth"
-  | "initial"
-  | "map"
-  | "admin"
-  | "notfound"
-  | "terms"
-  | "guidelines"
-  | "privacy"
-  | "user"
-  | "feed"
-  | "notifications";
+// Dev/preview-only map lab (see features/dev/MapLab.tsx). Never in production.
+const MAP_LAB_ENABLED =
+  import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === "preview";
+
+const noop = () => {};
 
 /**
- * Parse a /u/<handle> URL. Returns the lowercased handle or null when the
- * path doesn't match. Trailing slashes are tolerated. The handle itself is
- * lowercased here to match the DB CHECK constraint.
+ * Routes (F24, React Router):
+ *   public      /terms  /guidelines  /privacy  /u/:handle
+ *   signed in   /  (home)  /map  /feed  /notifications  /admin
+ *   anything else → 404
+ * Signed-out visitors on a signed-in route see the sign-in page at that URL,
+ * so a deep link still lands where it pointed once they sign in.
  */
-function parseUserHandle(path: string): string | null {
-  const m = path.match(/^\/u\/([^/?#]+)\/?$/);
-  if (!m) return null;
-  try {
-    return decodeURIComponent(m[1]).toLowerCase();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Read the current pathname. Memoized at call time only — we wire a popstate
- * listener separately so the back/forward buttons still work for /admin.
- */
-function readPath(): string {
-  if (typeof window === 'undefined') return '/';
-  return window.location.pathname;
-}
-
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [showInitialPage, setShowInitialPage] = useState(true);
-  const [currentPage, setCurrentPage] = useState<AppPage>("loading");
-  const [mapCenter, setMapCenter] = useState<{ lng: number; lat: number } | null>(null);
-
-  // Path-based admin routing (no router dep). When the URL is /admin and the
-  // user is signed in, we run an is_admin check. Non-admins see "notfound"
-  // so the route does not reveal that admin tooling exists.
-  const [pathname, setPathname] = useState<string>(readPath);
-  const [adminCheck, setAdminCheck] = useState<'pending' | 'allow' | 'deny'>('pending');
-
-  // Listen to back/forward so the admin URL behaves like a normal page.
-  useEffect(() => {
-    const onPop = () => setPathname(readPath());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  // 1️⃣ Get session on first load
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-      setInitialLoading(false);
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
-      setSession(sess);
-    });
-
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  // 2️⃣ ENSURE PROFILE
-  useEffect(() => {
-    if (!session) return;
-
-    ensureProfile().catch((e) => {
-      console.error("ensureProfile failed:", e);
-    });
-  }, [session]);
-
-  // Run the is_admin check whenever the user lands on /admin while signed in.
-  // Reset to 'pending' on path/session change so navigating away then back
-  // re-checks (covers role changes and sign-in/out cycles).
-  useEffect(() => {
-    if (pathname !== '/admin') {
-      setAdminCheck('pending');
-      return;
-    }
-    if (!session) return;
-    let cancelled = false;
-    setAdminCheck('pending');
-    isCurrentUserAdmin().then((ok) => {
-      if (cancelled) return;
-      setAdminCheck(ok ? 'allow' : 'deny');
-    });
-    return () => { cancelled = true; };
-  }, [pathname, session]);
-
-  // 3️⃣ Determine which page to show
-  useEffect(() => {
-    if (initialLoading) {
-      setCurrentPage("loading");
-      return;
-    }
-
-    // Public routes — short-circuit before the auth guard so these pages are
-    // reachable while signed out (and also while signed in).
-    if (pathname === '/terms') {
-      setCurrentPage('terms');
-      return;
-    }
-    if (pathname === '/guidelines') {
-      setCurrentPage('guidelines');
-      return;
-    }
-    if (pathname === '/privacy') {
-      setCurrentPage('privacy');
-      return;
-    }
-    if (parseUserHandle(pathname)) {
-      setCurrentPage('user');
-      return;
-    }
-
-    if (!session) {
-      setCurrentPage("auth");
-      return;
-    }
-
-    // /admin route handling — only kicks in for signed-in users.
-    if (pathname === '/admin') {
-      if (adminCheck === 'pending') {
-        setCurrentPage("loading");
-        return;
-      }
-      setCurrentPage(adminCheck === 'allow' ? 'admin' : 'notfound');
-      return;
-    }
-
-    // 5.3: /feed activity timeline. Sits behind the auth gate because it's
-    // inherently personal (your follow graph). Signed-out visitors will have
-    // already been redirected to /auth above.
-    if (pathname === '/feed') {
-      setCurrentPage('feed');
-      return;
-    }
-
-    // 5.4: /notifications inbox. Same gate — notifications are inherently
-    // personal so signed-out visitors hit the auth page first.
-    if (pathname === '/notifications') {
-      setCurrentPage('notifications');
-      return;
-    }
-
-    // Logged in: show initial page first
-    if (showInitialPage) {
-      setCurrentPage("initial");
-    } else {
-      setCurrentPage("map");
-    }
-  }, [initialLoading, session, showInitialPage, pathname, adminCheck]);
-
-  // Handle loading completion
-  const handleLoadingComplete = () => {
-    // If not logged in, go to auth. If logged in, stay on initial page
-    if (!session) {
-      setCurrentPage("auth");
-    }
-  };
-
   // The Toaster + confirm/prompt providers wrap every page so toast() and
   // useConfirm()/usePrompt() work from anywhere in the tree, including deep
   // children mounted inside modals.
   return (
-    <ConfirmDialogProvider>
-      <PromptDialogProvider>
-        <Toaster position="top-center" richColors closeButton />
-        {/* Suspense catches lazy chunks while they load.
-            LoadingPage is eager so it renders instantly as the fallback. */}
-        <Suspense fallback={<LoadingPage onLoadingComplete={() => {}} />}>
-          {renderPage()}
-        </Suspense>
-      </PromptDialogProvider>
-    </ConfirmDialogProvider>
+    <BrowserRouter>
+      <SessionProvider>
+        <ConfirmDialogProvider>
+          <PromptDialogProvider>
+            <Toaster position="top-center" richColors closeButton />
+            {/* Suspense catches lazy chunks while they load.
+                LoadingPage is eager so it renders instantly as the fallback. */}
+            <Suspense fallback={<LoadingPage onLoadingComplete={noop} />}>
+              <AppRoutes />
+            </Suspense>
+          </PromptDialogProvider>
+        </ConfirmDialogProvider>
+      </SessionProvider>
+    </BrowserRouter>
   );
+}
 
-  function renderPage() {
-    if (currentPage === "loading") {
-      return <LoadingPage onLoadingComplete={handleLoadingComplete} />;
-    }
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/terms" element={<LegalRoute page="terms" />} />
+      <Route path="/guidelines" element={<LegalRoute page="guidelines" />} />
+      <Route path="/privacy" element={<LegalRoute page="privacy" />} />
+      <Route path="/u/:handle" element={<ProfileRoute />} />
+      {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
-    if (currentPage === "auth") {
-      return <AuthPage />;
-    }
+      <Route element={<RequireAuth />}>
+        <Route path="/" element={<HomeRoute />} />
+        <Route path="/map" element={<MapRoute />} />
+        <Route path="/feed" element={<FeedRoute />} />
+        <Route path="/notifications" element={<NotificationsRoute />} />
+        <Route path="/admin" element={<AdminRoute />} />
+      </Route>
 
-    if (currentPage === "initial") {
-      return (
-        <FeatureErrorBoundary featureName="Home">
-          <InitialPage
-            onGoToMap={(location) => {
-              setMapCenter(location);
-              setShowInitialPage(false);
-            }}
-          />
-        </FeatureErrorBoundary>
-      );
-    }
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
 
-    if (currentPage === "map") {
-      return (
-        <FeatureErrorBoundary featureName="Map">
-          <MapView onBack={() => { setShowInitialPage(true); }} initialCenter={mapCenter} />
-        </FeatureErrorBoundary>
-      );
-    }
+/** Shows the loading screen, then the sign-in page or the signed-in route. */
+function RequireAuth() {
+  const { session, loading } = useSession();
+  if (loading) return <LoadingPage onLoadingComplete={noop} />;
+  if (!session) return <AuthPage />;
+  return <Outlet />;
+}
 
-    if (currentPage === "admin") {
-      return (
-        <FeatureErrorBoundary featureName="Admin">
-          <AdminPage
-            onBack={() => {
-              // pushState then sync local state so the URL stops being /admin.
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-            }}
-          />
-        </FeatureErrorBoundary>
-      );
-    }
+function LegalRoute({ page }: { page: "terms" | "guidelines" | "privacy" }) {
+  const goBack = useGoBack();
+  if (page === "terms") return <TermsPage onBack={goBack} />;
+  if (page === "guidelines") return <GuidelinesPage onBack={goBack} />;
+  return <PrivacyPage onBack={goBack} />;
+}
 
-    if (currentPage === "terms") {
-      return (
-        <TermsPage
-          onBack={() => {
-            window.history.pushState({}, '', '/');
-            setPathname('/');
-          }}
-        />
-      );
-    }
+function ProfileRoute() {
+  const { handle = "" } = useParams();
+  const goBack = useGoBack();
+  // Handles are stored lowercase (DB CHECK); URLs are forgiving about case.
+  return (
+    <FeatureErrorBoundary featureName="Profile">
+      <PublicProfilePage handle={handle.toLowerCase()} onBack={goBack} />
+    </FeatureErrorBoundary>
+  );
+}
 
-    if (currentPage === "guidelines") {
-      return (
-        <GuidelinesPage
-          onBack={() => {
-            window.history.pushState({}, '', '/');
-            setPathname('/');
-          }}
-        />
-      );
-    }
+function HomeRoute() {
+  const navigate = useNavigate();
+  return (
+    <FeatureErrorBoundary featureName="Home">
+      <InitialPage
+        onGoToMap={(center) => {
+          const state: MapRouteState = { center };
+          navigate("/map", { state });
+        }}
+      />
+    </FeatureErrorBoundary>
+  );
+}
 
-    if (currentPage === "privacy") {
-      return (
-        <PrivacyPage
-          onBack={() => {
-            window.history.pushState({}, '', '/');
-            setPathname('/');
-          }}
-        />
-      );
-    }
+function MapRoute() {
+  const location = useLocation();
+  const goBack = useGoBack();
+  const center = (location.state as MapRouteState | null)?.center ?? null;
+  return (
+    <FeatureErrorBoundary featureName="Map">
+      <MapView onBack={goBack} initialCenter={center} />
+    </FeatureErrorBoundary>
+  );
+}
 
-    if (currentPage === "feed") {
-      return (
-        <FeatureErrorBoundary featureName="Feed">
-          <FeedPage
-            onBack={() => {
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-            }}
-            onOpenMap={() => {
-              // Pop back to '/' first, then transition into the map view via
-              // the existing showInitialPage flag. Keeps the URL clean and
-              // matches how InitialPage opens the map.
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-              setShowInitialPage(false);
-            }}
-          />
-        </FeatureErrorBoundary>
-      );
-    }
+function FeedRoute() {
+  const navigate = useNavigate();
+  const goBack = useGoBack();
+  return (
+    <FeatureErrorBoundary featureName="Feed">
+      <FeedPage onBack={goBack} onOpenMap={() => navigate("/map")} />
+    </FeatureErrorBoundary>
+  );
+}
 
-    if (currentPage === "notifications") {
-      return (
-        <FeatureErrorBoundary featureName="Notifications">
-          <NotificationsPage
-            onBack={() => {
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-            }}
-            onOpenMap={(center) => {
-              if (center) setMapCenter(center);
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-              setShowInitialPage(false);
-            }}
-          />
-        </FeatureErrorBoundary>
-      );
-    }
+function NotificationsRoute() {
+  const navigate = useNavigate();
+  const goBack = useGoBack();
+  return (
+    <FeatureErrorBoundary featureName="Notifications">
+      <NotificationsPage
+        onBack={goBack}
+        onOpenMap={(center) => {
+          const state: MapRouteState = { center: center ?? null };
+          navigate("/map", { state });
+        }}
+      />
+    </FeatureErrorBoundary>
+  );
+}
 
-    if (currentPage === "user") {
-      // Parse the handle at render time so it always tracks the current path —
-      // covers the case where the user pastes a different /u/:handle URL while
-      // already on a profile page (popstate updates `pathname`, which retriggers
-      // PublicProfilePage's load via its `handle` prop).
-      const handle = parseUserHandle(pathname);
-      if (!handle) {
-        // Defensive: pathname changed out from under us. Fall through to home.
-        return (
-          <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-700 p-6 text-center">
-            <h1 className="text-2xl font-bold mb-2">404</h1>
-            <p className="text-sm text-gray-500 mb-6">This page could not be found.</p>
-          </div>
-        );
-      }
-      return (
-        <FeatureErrorBoundary featureName="Profile">
-          <PublicProfilePage
-            handle={handle}
-            onBack={() => {
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-            }}
-          />
-        </FeatureErrorBoundary>
-      );
-    }
+/**
+ * /admin runs an is_admin check. Non-admins see the generic 404 so the route
+ * does not reveal that admin tooling exists.
+ */
+function AdminRoute() {
+  const { session } = useSession();
+  const goBack = useGoBack();
+  const userId = session?.user.id;
+  // Keyed by user so a sign-in/out cycle re-checks.
+  const [check, setCheck] = useState<{ userId?: string; ok: boolean } | null>(null);
 
-    if (currentPage === "notfound") {
-      // Deliberately generic — do not reveal the admin route exists.
-      return (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-700 p-6 text-center">
-          <h1 className="text-2xl font-bold mb-2">404</h1>
-          <p className="text-sm text-gray-500 mb-6">This page could not be found.</p>
-          <button
-            type="button"
-            onClick={() => {
-              window.history.pushState({}, '', '/');
-              setPathname('/');
-            }}
-            className="px-4 py-2 rounded-md bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold"
-          >
-            Go home
-          </button>
-        </div>
-      );
-    }
+  useEffect(() => {
+    let cancelled = false;
+    isCurrentUserAdmin().then((ok) => {
+      if (!cancelled) setCheck({ userId, ok });
+    });
+    return () => { cancelled = true; };
+  }, [userId]);
 
-    return <div>Unknown page state</div>;
-  }
+  if (!check || check.userId !== userId) return <LoadingPage onLoadingComplete={noop} />;
+  if (!check.ok) return <NotFoundPage />;
+  return (
+    <FeatureErrorBoundary featureName="Admin">
+      <AdminPage onBack={goBack} />
+    </FeatureErrorBoundary>
+  );
 }

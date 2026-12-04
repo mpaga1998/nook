@@ -21,7 +21,8 @@ import { getLocationNameFromCoordinates } from "../../lib/mapbox";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
 
 import { MapCanvas } from "./MapCanvas";
-import { PinLayer, PIN_INTERACTIVE_LAYERS } from "./PinLayer";
+import { PinLayer } from "./PinLayer";
+import { PIN_INTERACTIVE_LAYERS } from "./pinLayerIds";
 import { FilterBar } from "./FilterBar";
 import { MapEmptyState } from "./MapEmptyState";
 import { CompassButton } from "./CompassButton";
@@ -34,6 +35,8 @@ import { useIsMobile } from "./hooks/useIsMobile";
 import { useMapPins } from "./hooks/useMapPins";
 import { useSavedPlaces } from "../savedPlaces/useSavedPlaces";
 import type { SavedPlace } from "../savedPlaces/savedPlacesApi";
+import { useNavigate } from "react-router";
+import { profilePath } from "../../lib/navigation";
 
 const ITINERARY_FEATURE_ENABLED = true;
 
@@ -79,6 +82,7 @@ type MapViewProps = {
  *     FilterBar and PinLayer.
  */
 export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
+  const navigate = useNavigate();
   const mapRef = useRef<MapboxMap | null>(null);
   // Separate state so useMapPins can react when the map becomes available.
   const [mapInstance, setMapInstance] = useState<MapboxMap | null>(null);
@@ -434,6 +438,7 @@ export function MapView({ onBack, initialCenter }: MapViewProps = {}) {
             visitedSavedIds={visitedSavedIds}
             savedPinIds={savedPlacesHook.savedPinIds}
             onSaveToMyMap={handleSaveToMyMap}
+            onOpenProfile={(handle) => navigate(profilePath(handle))}
           />
 
           <CompassButton map={mapInstance} />

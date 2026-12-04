@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { track } from '../../lib/analytics';
+import { errorMessage } from '../../lib/errors';
 
 const inputClass =
   "px-3 py-2.5 rounded-[10px] border border-black/20 outline-none text-slate-900 bg-white";
@@ -111,8 +112,8 @@ export function AuthPage() {
 
       setMode("signin");
       setPassword("");
-    } catch (e: any) {
-      setErr(e?.message ?? "Something went wrong.");
+    } catch (e) {
+      setErr(errorMessage(e, "Something went wrong."));
     } finally {
       setBusy(false);
     }

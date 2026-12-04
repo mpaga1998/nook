@@ -1,5 +1,4 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { TripInput, ItineraryResponse } from './lib/types.js';
 import { generateItinerary } from './lib/openai.js';
 import { generateSuggestions, type GenerationContext } from './lib/itineraryRefinement.js';
@@ -20,7 +19,6 @@ import { createLogger, logger } from './lib/log.js';
 import { buildTripKey, getCachedItinerary, setCachedItinerary } from './lib/itineraryCache.js';
 
 // Load environment variables
-dotenv.config();
 
 /**
  * Look up the authenticated user's first name from the profiles table.

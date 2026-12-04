@@ -79,9 +79,9 @@ export default defineConfig({
     cors: {
       origin: [
         'http://localhost:5173',
-        '/https:\/\/.*\.ngrok.*/',      // Allow all ngrok URLs
-        '/http:\/\/192\.168\..*/',      // Allow local network IPs
-        '/http:\/\/10\..*/',            // Allow 10.x.x.x IPs
+        /^https:\/\/.*\.ngrok.*/,      // Allow all ngrok URLs
+        /^http:\/\/192\.168\..*/,      // Allow local network IPs
+        /^http:\/\/10\..*/,            // Allow 10.x.x.x IPs
       ],
       credentials: true,
     },

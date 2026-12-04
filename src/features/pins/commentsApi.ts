@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabaseClient';
+import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
  * 5.5: pin comments — read + write helpers.
@@ -23,24 +24,14 @@ export interface PinComment {
   authorUsername: string;
   authorHandle: string | null;
   authorAvatarUrl: string | null;
-  authorRole: 'traveler' | 'hostel';
+  authorRole: UserRole;
   authorHostelName: string | null;
 }
 
-interface DbCommentRow {
-  id: string;
-  pin_id: string;
-  user_id: string;
-  body: string;
-  created_at: string;
-  author: {
-    username: string | null;
-    handle: string | null;
-    avatar_url: string | null;
-    role: 'traveler' | 'hostel' | null;
-    hostel_name: string | null;
-  } | null;
-}
+type DbCommentRow = Pick<
+  Tables<'pin_comments'>,
+  'id' | 'pin_id' | 'user_id' | 'body' | 'created_at'
+> & { author: ProfileChip | null };
 
 const SELECT = `
   id, pin_id, user_id, body, created_at,
@@ -59,7 +50,7 @@ function mapRow(row: DbCommentRow): PinComment {
     authorUsername: row.author?.username ?? 'Traveler',
     authorHandle: row.author?.handle ?? null,
     authorAvatarUrl: row.author?.avatar_url ?? null,
-    authorRole: row.author?.role ?? 'traveler',
+    authorRole: toUserRole(row.author?.role),
     authorHostelName: row.author?.hostel_name ?? null,
   };
 }
@@ -82,7 +73,7 @@ export async function fetchComments(pinId: string): Promise<PinComment[]> {
     return [];
   }
 
-  return ((data ?? []) as unknown as DbCommentRow[]).map(mapRow);
+  return (data ?? []).map(mapRow);
 }
 
 /**
@@ -111,7 +102,7 @@ export async function addComment(pinId: string, body: string): Promise<PinCommen
     .single();
 
   if (error) throw error;
-  return mapRow(data as unknown as DbCommentRow);
+  return mapRow(data);
 }
 
 /**

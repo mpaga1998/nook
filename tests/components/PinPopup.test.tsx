@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { makePin } from './fixtures';
+
+const reportPin = vi.fn();
+vi.mock('../../src/features/pins/pinApi', () => ({ reportPin: (...a: unknown[]) => reportPin(...a) }));
+vi.mock('../../src/features/pins/commentsApi', () => ({
+  COMMENT_MAX_LENGTH: 1000,
+  fetchComments: vi.fn().mockResolvedValue([]),
+  addComment: vi.fn(),
+  deleteComment: vi.fn(),
+}));
+vi.mock('../../src/lib/moderation', () => ({ checkContent: vi.fn().mockResolvedValue(null) }));
+vi.mock('../../src/lib/analytics', () => ({ track: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
+
+import { PinPopup, type PinPopupProps } from '../../src/features/map/PinPopup';
+
+function renderPopup(props: Partial<PinPopupProps> = {}) {
+  const handlers = {
+    onReact: vi.fn(),
+    onShowTips: vi.fn(),
+    onShowImages: vi.fn(),
+    onRequestDelete: vi.fn(),
+    onOpenProfile: vi.fn(),
+  };
+  render(<PinPopup pin={makePin()} currentUserId="user-viewer" {...handlers} {...props} />);
+  return handlers;
+}
+
+describe('PinPopup', () => {
+  beforeEach(() => {
+    reportPin.mockReset();
+    toast.success.mockReset();
+    toast.error.mockReset();
+  });
+
+  it('shows the title, description and author', async () => {
+    renderPopup();
+    expect(screen.getByText(/Café Central/)).toBeInTheDocument();
+    expect(screen.getByText('Best cortado in town')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pinned by maria' })).toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
+  });
+
+  it('labels hostel pins as recommendations', async () => {
+    renderPopup({ pin: makePin({ createdByType: 'hostel', createdByLabel: 'Sun Hostel' }) });
+    expect(screen.getByRole('button', { name: 'Recommended by Sun Hostel' })).toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
+  });
+
+  it('opens the author profile from the attribution pill', async () => {
+    const { onOpenProfile } = renderPopup();
+    await userEvent.click(screen.getByRole('button', { name: 'Pinned by maria' }));
+    expect(onOpenProfile).toHaveBeenCalledWith('maria');
+  });
+
+  it('sends like and dislike reactions', async () => {
+    const { onReact } = renderPopup();
+    await userEvent.click(screen.getByRole('button', { name: /❤️/ }));
+    await userEvent.click(screen.getByRole('button', { name: /💔/ }));
+    expect(onReact.mock.calls).toEqual([['like'], ['dislike']]);
+  });
+
+  it('shows the tips count and opens the tips', async () => {
+    const tips = ['Go early', 'Cash only'];
+    const { onShowTips } = renderPopup({ pin: makePin({ tips }) });
+    await userEvent.click(screen.getByRole('button', { name: /Tips \(2\)/ }));
+    expect(onShowTips).toHaveBeenCalledWith(tips);
+  });
+
+  it('offers Delete, not Report, on your own pin', async () => {
+    const { onRequestDelete } = renderPopup({ currentUserId: 'user-author' });
+    expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onRequestDelete).toHaveBeenCalledOnce();
+  });
+
+  it('reports another user’s pin with the trimmed reason', async () => {
+    reportPin.mockResolvedValue(undefined);
+    renderPopup();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Report/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Report pin' });
+    await userEvent.type(dialog.querySelector('textarea')!, '  spam  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit report' }));
+    expect(reportPin).toHaveBeenCalledWith('pin-1', 'spam');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('says so when the pin was already reported', async () => {
+    reportPin.mockRejectedValue({ code: '23505' });
+    renderPopup();
+    await userEvent.click(screen.getByRole('button', { name: /Report/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit report' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You've already reported this pin."));
+  });
+
+  it('credits the original post of an imported pin', () => {
+    renderPopup({
+      pin: makePin({ sourceUrl: 'https://tiktok.com/@ana/video/1', sourcePlatform: 'tiktok', sourceAuthor: 'ana' }),
+    });
+    const link = screen.getByRole('link', { name: /via TikTok · @ana/ });
+    expect(link).toHaveAttribute('href', 'https://tiktok.com/@ana/video/1');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('hides social actions and comments on itinerary pins', () => {
+    renderPopup({ isItineraryPin: true });
+    expect(screen.getByText(/From your itinerary/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /❤️/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Comments/)).not.toBeInTheDocument();
+  });
+});

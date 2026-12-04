@@ -30,7 +30,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Typecheck
-        run: npx tsc --noEmit
+        # -b follows the project references: src (app), vite config (node)
+        # and the serverless functions in api/. Plain `tsc --noEmit` on the
+        # root config checked nothing, because its own `files` list is empty.
+        run: npx tsc -b
       - name: Design-token hex ratchet
         # B1: fails when new raw hex literals appear in src/ — use the tokens
         # in tailwind.config.cjs instead. See scripts/check-hex.mjs.
@@ -65,8 +68,9 @@ jobs:
       - run: npm run test:unit
 
   a11y:
-    # F21: axe on the main screens against a local build with Supabase stubbed
-    # (no secrets, no real data). Not a required check yet.
+    # F21: axe on the main screens, and F24: routing (deep links, back
+    # button), against a local build with Supabase stubbed (no secrets, no
+    # real data). Not a required check yet.
     name: Accessibility (axe)
     # Same pin as preview-smoke: Playwright's Chromium deps on 24.04.
     runs-on: ubuntu-24.04
@@ -79,3 +83,20 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:a11y
+
+  rls:
+    # F27: pgTAP tests of the Row Level Security policies (supabase/tests)
+    # against a throwaway local database built from supabase/migrations.
+    # Never touches the hosted project. Not a required check yet: add
+    # "RLS tests" to the main ruleset once it has been green for a while.
+    name: RLS tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start local Postgres with the migrations applied
+        run: supabase db start
+      - name: Run pgTAP tests
+        run: supabase test db

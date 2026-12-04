@@ -7,26 +7,12 @@ import { MOBILE_BREAKPOINT } from "./mapConstants";
 import { PinPopup } from "./PinPopup";
 import { CLUSTER_COLORS } from "./mapTheme";
 import { addPinImages, pinCategoryKey, pinImageId, type PinTone } from "./pinMark";
+import { L_CLUSTERS, L_CLUSTER_COUNT, L_CLUSTER_HALO, L_UNCLUSTERED } from "./pinLayerIds";
 
 // Two plain (non-clustering) GeoJSON sources — populated by Supercluster running in JS.
 const SRC_CLUSTERS = "pins-clusters-src";
 const SRC_POINTS = "pins-points-src";
 
-export const L_CLUSTERS = "pins-clusters";
-export const L_CLUSTER_COUNT = "pins-cluster-count";
-export const L_CLUSTER_HALO = "pins-clusters-halo";
-// Native GL symbol layer for unclustered individual pins (the nook pin mark).
-// NOTE: if you add a PinCategory, add its emoji to PIN_CATEGORY_EMOJI in
-// pinMark.ts AND the categoryEmoji helper in mapConstants.ts.
-export const L_UNCLUSTERED = "pins-points";
-
-/** All layer ids that should swallow a map click (not trigger the draft flow). */
-export const PIN_INTERACTIVE_LAYERS = [
-  L_CLUSTER_HALO,
-  L_CLUSTERS,
-  L_CLUSTER_COUNT,
-  L_UNCLUSTERED,
-];
 
 /** Properties stored on each input point feature for the Supercluster index. */
 type PinProps = {
@@ -56,6 +42,11 @@ export type PinLayerProps = {
   savedPinIds?: Set<string>;
   /** Fires when user saves a community pin to My Map. */
   onSaveToMyMap?: (pin: Pin) => void | Promise<void>;
+  /**
+   * Open a public profile. The popup is a separate React root (outside the
+   * router), so navigation comes in as a callback.
+   */
+  onOpenProfile?: (handle: string) => void;
 };
 
 /**
@@ -84,7 +75,11 @@ export function PinLayer({
   visitedSavedIds,
   savedPinIds,
   onSaveToMyMap,
+  onOpenProfile,
 }: PinLayerProps) {
+  const onOpenProfileRef = useRef(onOpenProfile);
+  useEffect(() => { onOpenProfileRef.current = onOpenProfile; }, [onOpenProfile]);
+  const openProfile = (handle: string) => onOpenProfileRef.current?.(handle);
   // Refs kept fresh so the once-registered map listeners resolve latest values.
   const pinsRef = useRef<Pin[]>(pins);
   const onSelectRef = useRef(onSelect);
@@ -443,6 +438,7 @@ export function PinLayer({
           isMyMapPin={isMyMapModeRef.current}
           isSavedOnMyMap={savedPinIds?.has(pin.id)}
           onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
+          onOpenProfile={openProfile}
         />
       );
     }, 400);
@@ -470,6 +466,7 @@ export function PinLayer({
         isMyMapPin={isMyMapMode}
         isSavedOnMyMap={savedPinIds?.has(selectedPin.id)}
         onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(selectedPin) : undefined}
+        onOpenProfile={openProfile}
       />
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

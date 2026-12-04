@@ -5,7 +5,8 @@
 > **Companions:** [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) (what to build next) ·
 > [STRATEGY.md](STRATEGY.md) (why, and how it makes money).
 >
-> **Snapshot date:** 2026-07-14 · update this doc when a milestone in the plan completes.
+> **Snapshot date:** 2026-12-04 (corrected against the code, CI config and live `pg_policies`)
+> · update this doc when a milestone in the plan completes.
 
 ---
 
@@ -32,9 +33,9 @@ go → mark visited → publish it as a community pin for the next person.*
 | Commits | 281 (monthly: 120 → 104 → 32 → 23 → 2) |
 | Source size | ~11k LOC (`src/` ~7.5k + `api/` ~3.5k, TypeScript) |
 | Contributors | 1 |
-| Branches | `main` (production) · `dev` (integration) · `dev-*` feature branches |
+| Branches | `main` (production, protected: PR + required checks) · short-lived feature branches merged by PR; Vercel builds a preview per branch |
 | Deploy | Vercel (SPA + serverless functions), auto-deploy per push |
-| Database | Supabase Postgres, 17 migrations applied |
+| Database | Supabase Postgres. Schema baseline `20260301173925_remote_schema.sql` + incremental migrations in `supabase/migrations/`; pre-baseline files in `migrations_archive/` (never re-apply). Previews share the prod database. |
 
 ## 3. Architecture
 
@@ -101,12 +102,13 @@ flowchart TB
 
 ```
 src/
-  App.tsx                    Pathname-based router (no router dep), auth gate, lazy routes
-  components/                Shared primitives: ConfirmDialog, PromptDialog, Skeleton,
-                             FeatureErrorBoundary
-  lib/                       supabaseClient, analytics, moderation, imageCompress,
-                             imageTransforms, mapsUtils, mapbox (reverse geocode),
-                             venueGeocoding, ensureProfile
+  App.tsx                    React Router 7 routes, RequireAuth gate, lazy routes
+  components/                Shared primitives: ConfirmDialog, PromptDialog (+ dialogContext),
+                             Skeleton, FeatureErrorBoundary, NotFoundPage, ui/
+  lib/                       supabaseClient (typed with database.types.ts), dbRows,
+                             session + SessionProvider, navigation (useGoBack, profilePath),
+                             errors, analytics, moderation, imageCompress, imageTransforms,
+                             mapsUtils, mapbox (reverse geocode), venueGeocoding, ensureProfile
   features/
     auth/                    AuthPage, InitialPage (home), LoadingPage
     map/                     MapView (composition root, 472 lines), MapCanvas, PinLayer
@@ -137,47 +139,65 @@ api/
                              practicalContext, weatherContext, placesContext (community pins
                              into prompts), geocodeCache, itineraryCache, rateLimit,
                              requireAuth, requireAdmin, cors, moderation, validateBodySize,
-                             log (pino), sentryServer
+                             log (pino), sentryServer, supabaseServer (typed), accountData
+  account/{export,delete}.ts GDPR export + account deletion
 ```
 
 ## 5. Data model (Supabase)
 
-| Table | Purpose | Access |
-|---|---|---|
-| `profiles` | User identity: role (traveler/hostel), handle, bio, avatar, counters | Public SELECT; self UPDATE |
-| `pins` | Community pins + cached counters (comments, reports; `is_hidden`) | Public SELECT (minus hidden); owner CUD |
-| `pin_reactions` | Like/dislike, one per user per pin | Owner CUD; counts via view |
-| `pin_comments` | Threaded comments, 1–1000 chars | Public SELECT; owner CUD |
-| `pin_reports` | Moderation reports; auto-hide trigger at threshold | Reporter INSERT |
-| `pin_bookmarks` | **Dormant** — UI removed 2026-06; kept to avoid migration risk | — |
-| `saved_places` | Personal My Map: title/note/category/coords/source/attribution/visited | **Owner-only, all ops** |
-| `itineraries` | Saved AI itineraries, `is_public` opt-in | Owner + public-flagged SELECT |
-| `itinerary_places` | Extracted venues per itinerary | Follows itineraries |
-| `follows` | Social graph; counter triggers on profiles | Public SELECT; follower CUD |
-| `notifications` | like/bookmark/follow/comment; written by SECURITY DEFINER triggers only | Recipient-only |
-| `rate_limits` | Sliding-window API limiter | Server only |
-| `caches` | Geocode + itinerary response cache | Server only |
+Access as enforced by RLS today (from `pg_policies`; tested by `supabase/tests/`). "Signed-in"
+means the `authenticated` role; anon can read only what says "anyone".
+
+| Table | Purpose | Read | Write |
+|---|---|---|---|
+| `profiles` | Identity: role, handle, bio, avatar, counters, private fields | Anyone, public columns only (column GRANT); own private fields via `get_my_profile()` | Own row; `trg_profiles_guard` blocks is_admin/counter changes and derives `age` |
+| `pins` | Community pins, counters, `is_hidden` | **Signed-in only, including hidden pins** | Author insert/update/delete (author can update any column) |
+| `pin_reactions` | Like/dislike, one per user per pin | Signed-in | Own rows |
+| `pin_reaction_counts` | View of reaction totals | Follows `pin_reactions` | — |
+| `pin_likes` | Legacy likes | Anyone | Own rows |
+| `pin_comments` | Comments, 1–1000 chars | Anyone (including on hidden pins) | Own rows |
+| `pin_reports` | Moderation reports; auto-hide at threshold | Reporter or admin | Reporter insert |
+| `pin_bookmarks` | Dormant (UI removed 2026-06) | **All signed-in users** | Own rows |
+| `saved_places` | Personal My Map | Owner only | Owner only |
+| `itineraries` | Saved AI itineraries, `is_public` opt-in | Owner, or anyone if public | Owner insert/update/delete (update policy added 2026-12-04, migration `20261204200000`) |
+| `itinerary_places` | Extracted venues per itinerary | Follows parent itinerary | Server only |
+| `follows` | Social graph; counter triggers on profiles | Anyone | Follower insert/delete |
+| `notifications` | Written by SECURITY DEFINER triggers | Recipient | Recipient update/delete |
+| `itinerary_cache` | Per-user itinerary response cache | Owner | Owner |
+| `geocode_cache` | Geocode cache | Server only (policy `false`) | Server only |
+| `rate_limits` | Sliding-window API limiter | Server only (RLS on, no policy) | Server only |
+
+Storage: `pin-images` and `avatars` buckets; writes are limited to the owner's folder
+(migration `20261204175620`).
 
 ## 6. Routes
 
+React Router 7 (`BrowserRouter` in `App.tsx`). Back buttons use `useGoBack()` from
+`src/lib/navigation.ts`, which falls back to `/` when the page was opened by deep link.
+
 | Route | Access | Renders |
 |---|---|---|
-| `/` | Public → auth gate | InitialPage (home) → MapView |
+| `/` | Signed-in (else AuthPage) | InitialPage (home) |
+| `/map` | Signed-in | MapView (optional centre passed as route state) |
+| `/feed` `/notifications` | Signed-in | Feed, notification inbox |
+| `/admin` | Signed-in + `is_admin()` | Moderation dashboard (NotFoundPage otherwise) |
 | `/terms` `/guidelines` `/privacy` | Public | Legal pages |
 | `/u/:handle` | Public | PublicProfilePage |
-| `/feed` `/notifications` | Signed-in | Feed, notification inbox |
-| `/admin` | Admin flag | Moderation dashboard |
+| `/dev/map-lab` | Previews/dev only | Map style lab |
+| `*` | Public | NotFoundPage |
 
 ## 7. Quality infrastructure
 
 | Layer | What exists |
 |---|---|
-| Type safety | `tsc -b` in build; strict TS across src+api |
-| Lint | ESLint 9 flat config; husky + lint-staged pre-commit |
-| Unit tests | Vitest — input validation, budget/travel context, extractPlaces parsing |
-| E2E | Playwright smoke, 3 tiers (public / authed via env creds / expensive opt-in) |
+| Type safety | `tsc -b` across src, api (`tsconfig.api.json`) and configs; generated Supabase types; `no-explicit-any` is an error |
+| Lint | ESLint 9 flat config, `--max-warnings 0`; husky + lint-staged pre-commit |
+| Unit + component tests | Vitest — api helpers (validation, contexts, extractPlaces, rate limits, account data) and Testing Library tests for PinPopup, ItineraryForm, ImportFromLinkModal |
+| Accessibility + routing | Playwright with stubbed Supabase: axe checks, deep links, back button, 404 |
+| RLS tests | pgTAP in `supabase/tests/`, run against a local Supabase |
+| E2E | Playwright smoke, 3 tiers (public / authed via env creds / expensive opt-in); public tier runs on every Vercel preview (`preview-smoke.yml`) |
 | AI evals | `npm run eval` — trip-input rubric harness (venues real, geocodes, budget, banned vocab) |
-| CI | GitHub Actions: lint + typecheck + Playwright; blocks merge |
+| CI | GitHub Actions `ci.yml` on every push and PR: **Typecheck & Lint** (tsc -b, hex ratchet, ESLint), **Build**, **Unit tests**, **Accessibility (axe)**, **RLS tests**. Ruleset on `main` requires Typecheck & Lint, Build and Unit tests; the other checks run but are not yet required. |
 | Logging | pino structured logs, request-id tagged (`api/lib/log.ts`) |
 | Errors | Sentry (React + Node) |
 | Analytics | Vercel Analytics + custom `track()` events (signup, pin_created, itinerary_generated + tripType, …) |
@@ -189,7 +209,6 @@ api/
 |---|---|---|
 | Zero design tokens — `tailwind.config.cjs` theme is empty; brand hexes hardcoded ~40×; 3 legacy palettes coexist | High | Plan WS-B / B1 |
 | No PWA manifest, icons, or service worker (`public/` has only `vite.svg`) | High | Plan WS-P / P2 |
-| `zustand` in dependencies, never imported | Low | Remove on next dep pass |
 | `imgDetail` preset unused since BookmarkedPinsTab removal | Low | Kept deliberately (symmetric preset set) |
 | `@phosphor-icons/react` used in exactly 1 file | Low | Fold into icon decision in WS-B |
 | `mapbox-gl` (~800 KB gz) in the main bundle | Medium | Plan WS-P / P5 |
@@ -204,7 +223,7 @@ api/
 | Jun 2026 | TODO part A (logging, evals, LLM fallback, caching, lazy routes, a11y), part B (TikTok/Pinterest import), part C (My Map personal layer; bookmarks removed in favor of ⭐) |
 | Jul 2026 | Part C closed (itinerary→My Map, plan-from-saved-places), dead-code purge, MapView re-split, this documentation set |
 
-Historical planning docs — [`ROADMAP.md`](../ROADMAP.md) and
-[`TODO_FIXES_AND_NEW_FEATURES.md`](../TODO_FIXES_AND_NEW_FEATURES.md) — are **archived
+Historical planning docs — [`ROADMAP.md`](archive/ROADMAP.md) and
+[`TODO_FIXES_AND_NEW_FEATURES.md`](archive/TODO_FIXES_AND_NEW_FEATURES.md) — are **archived
 references** (their checked items are the history above; their unchecked items were absorbed
 into [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)). Don't work from them.

@@ -1,5 +1,4 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { requireAuth } from '../lib/requireAuth.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
@@ -7,8 +6,6 @@ import { initSupabase } from '../lib/supabaseServer.js';
 import { enforceRateLimit, ACCOUNT_EXPORT_RATE_LIMIT } from '../lib/rateLimit.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { collectUserData } from '../lib/accountData.js';
-
-dotenv.config();
 
 /**
  * GET /api/account/export  (F11, GDPR access + portability)

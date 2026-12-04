@@ -256,14 +256,12 @@ async function main() {
 
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   const results: CaseResult[] = new Array(cases.length);
-  const tasks = cases.map((c, i) => () => runCase(c, client));
+  const tasks = cases.map((c) => () => runCase(c, client));
 
   console.log(`Running ${cases.length} cases with concurrency=${CONCURRENCY}...\n`);
 
-  let completed = 0;
   await runWithConcurrency(tasks, CONCURRENCY, (result, i) => {
     results[i] = result;
-    completed++;
     printCaseResult(result, i, cases.length);
   });
 

@@ -1,13 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import dotenv from 'dotenv';
 import { requireAdmin } from '../lib/requireAdmin.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { validateBodySize } from '../lib/validateBodySize.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
-
-dotenv.config();
 
 /**
  * POST /api/admin/action

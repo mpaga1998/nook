@@ -77,7 +77,7 @@ export function checkMinLength(output: string): CheckResult {
 /** Arrival date appears somewhere in the output */
 export function checkArrivalDate(output: string, date: string): CheckResult {
   // Accept YYYY-MM-DD or localised equivalents like "10 September" / "September 10"
-  const [year, month, day] = date.split('-');
+  const [, month, day] = date.split('-');
   const monthNames = ['January','February','March','April','May','June',
                       'July','August','September','October','November','December'];
   const monthName = monthNames[parseInt(month, 10) - 1];

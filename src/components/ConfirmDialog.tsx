@@ -1,12 +1,11 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useId,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { ConfirmDialogContext, type ConfirmFn, type ConfirmOptions } from "./dialogContext";
 import { Modal, Button } from "./ui";
 
 /**
@@ -19,31 +18,6 @@ import { Modal, Button } from "./ui";
  *   if (await confirm({ title: 'Delete?', confirmLabel: 'Delete', destructive: true })) { ... }
  */
 
-export type ConfirmOptions = {
-  title: string;
-  /** Optional body text shown under the title. */
-  message?: string;
-  /** Button label for the confirm action. Default: "Confirm". */
-  confirmLabel?: string;
-  /** Button label for the cancel action. Default: "Cancel". */
-  cancelLabel?: string;
-  /** Style the confirm button as destructive (red). Default: false. */
-  destructive?: boolean;
-};
-
-type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>;
-
-const ConfirmDialogContext = createContext<ConfirmFn | null>(null);
-
-export function useConfirm(): ConfirmFn {
-  const ctx = useContext(ConfirmDialogContext);
-  if (!ctx) {
-    throw new Error(
-      "useConfirm must be used inside <ConfirmDialogProvider>. Check App.tsx."
-    );
-  }
-  return ctx;
-}
 
 type PendingConfirm = {
   opts: ConfirmOptions;

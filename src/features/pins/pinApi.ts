@@ -1,39 +1,16 @@
 import type { Pin, PinCategory } from "./pinTypes";
 import { supabase } from "../../lib/supabaseClient";
+import { toUserRole, type Tables } from "../../lib/dbRows";
 
-type DbPinRow = {
-  id: string;
-  title: string;
-  description: string | null;
-  category: string;
-  lat: number;
-  lng: number;
-  created_at: string;
-  created_by: string; // Add this field
-  bookmark_count: number;
-  report_count: number;
-  comment_count: number;
-  tips?: string[],
-  image_urls?: string[],
-  source_url: string | null;
-  source_author: string | null;
-  source_platform: string | null;
-  profiles: {
-    id: string;
-    username: string | null;
-    role: "traveler" | "hostel";
-    hostel_name: string | null;
-    age: number | null;
-    handle: string | null;
-  } | null;
-
-  // ✅ IMPORTANT: Supabase returns joined relations as arrays
-  reaction_counts:
-    | {
-        likes_count: number | null;
-        dislikes_count: number | null;
-      }[]
-    | null;
+type DbPinRow = Pick<
+  Tables<'pins'>,
+  | 'id' | 'title' | 'description' | 'category' | 'lat' | 'lng' | 'created_at'
+  | 'created_by' | 'bookmark_count' | 'report_count' | 'comment_count' | 'tips'
+  | 'image_urls' | 'source_url' | 'source_author' | 'source_platform'
+> & {
+  profiles: Pick<Tables<'profiles'>, 'id' | 'username' | 'role' | 'hostel_name' | 'age' | 'handle'> | null;
+  // The view embeds as an array (one row per pin at most).
+  reaction_counts: Pick<Tables<'pin_reaction_counts'>, 'likes_count' | 'dislikes_count'>[] | null;
 };
 
 const ALLOWED_CATEGORIES: PinCategory[] = [
@@ -131,7 +108,7 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
 
   if (error) throw error;
 
-  const rows = (data ?? []) as unknown as DbPinRow[];
+  const rows: DbPinRow[] = data ?? [];
   const limitReached = rows.length === 500;
 
   const mapped = rows.map((row) => {
@@ -151,7 +128,7 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
       sourceUrl: row.source_url ?? null,
       sourceAuthor: row.source_author ?? null,
       sourcePlatform: row.source_platform ?? null,
-      createdByType: row.profiles?.role ?? "traveler",
+      createdByType: toUserRole(row.profiles?.role),
       createdByLabel:
         row.profiles?.role === "hostel"
           ? row.profiles?.hostel_name ?? "Hostel"

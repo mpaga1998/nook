@@ -204,7 +204,7 @@ function buildCalibrationNote(
           `${countryName} is ${costLabel}. True budget travel is very hard here.\n` +
           `→ Budget = constrained mid-range in global terms. Dorm hostels run ${currency} 30–55+/night.\n` +
           `→ Suggest supermarkets, lunch specials, and free/low-cost activities proactively.\n` +
-          `→ Never suggest sit-down restaurant dinners without noting they\'ll stretch the budget.\n` +
+          `→ Never suggest sit-down restaurant dinners without noting they'll stretch the budget.\n` +
           `→ Realistic daily budget (accommodation + food + transport): ${currency} 70–120.`
         );
       case 'very_expensive':
@@ -224,7 +224,7 @@ function buildCalibrationNote(
         return (
           `${countryName} is ${costLabel}. Mid-range here unlocks excellent comfort for very little.\n` +
           `→ Mid-range restaurants offer full meals for prices that feel budget in Europe/N.America.\n` +
-          `→ Boutique guesthouses and 3-star hotels are very accessible. Don\'t undersell the options.`
+          `→ Boutique guesthouses and 3-star hotels are very accessible. Don't undersell the options.`
         );
       case 'cheap':
         return (
@@ -242,7 +242,7 @@ function buildCalibrationNote(
         return (
           `${countryName} has ${costLabel} costs. Mid-range is standard here.\n` +
           `→ Suggest 3-star hotels and mid-tier restaurants — this is straightforward mid-range territory.\n` +
-          `→ Fine dining occasionally fits; avoid assuming it\'s the norm.`
+          `→ Fine dining occasionally fits; avoid assuming it's the norm.`
         );
       case 'above_avg':
         return (
@@ -271,7 +271,7 @@ function buildCalibrationNote(
     switch (band) {
       case 'ultra_cheap':
         return (
-          `${countryName} is ${costLabel}. Luxury here is globally affordable — don\'t undersell it.\n` +
+          `${countryName} is ${costLabel}. Luxury here is globally affordable — don't undersell it.\n` +
           `→ 5-star hotels and fine dining cost a fraction of what they would in Europe or North America.\n` +
           `→ Be generous with premium recommendations — private tours, tasting menus, resort stays are all accessible.\n` +
           `→ True luxury experiences in ${countryName} can be had at prices Western travelers expect for mid-range.`
@@ -298,7 +298,7 @@ function buildCalibrationNote(
         return (
           `${countryName} is ${costLabel}. Luxury commands premium prices here.\n` +
           `→ 5-star hotels are genuinely expensive; fine dining carries substantial price tags.\n` +
-          `→ Suggest premium experiences with appropriate price anchors so the traveler isn\'t surprised.`
+          `→ Suggest premium experiences with appropriate price anchors so the traveler isn't surprised.`
         );
       case 'expensive':
         return (
@@ -310,8 +310,8 @@ function buildCalibrationNote(
         return (
           `${countryName} is ${costLabel}. Luxury here is top-tier globally — price accordingly.\n` +
           `→ 5-star hotels: ${currency} 400–1,000+/night. Tasting menus: ${currency} 150–400+/person.\n` +
-          `→ Suggest premium experiences confidently — the traveler chose luxury in one of the world\'s most expensive countries.\n` +
-          `→ Flag any \'value\' options as genuinely notable finds, not the baseline.`
+          `→ Suggest premium experiences confidently — the traveler chose luxury in one of the world's most expensive countries.\n` +
+          `→ Flag any 'value' options as genuinely notable finds, not the baseline.`
         );
     }
   }

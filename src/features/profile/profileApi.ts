@@ -1,11 +1,12 @@
 import { supabase } from "../../lib/supabaseClient";
+import { toUserRole, type Tables, type UserRole } from "../../lib/dbRows";
 
 export type Profile = {
   id: string;
   username: string;
   first_name: string | null;
   last_name: string | null;
-  role: "traveler" | "hostel";
+  role: UserRole;
   hostel_name: string | null;
   country_code: string | null;
   avatar_url: string | null;
@@ -35,6 +36,24 @@ export function calculateAge(dob: string | null): number | null {
   }
   
   return age >= 0 ? age : null;
+}
+
+/** Own-profile row from get_my_profile(), narrowed to what the app uses. */
+function toProfile(row: Tables<"profiles">): Profile {
+  return {
+    id: row.id,
+    username: row.username,
+    first_name: row.first_name,
+    last_name: row.last_name,
+    role: toUserRole(row.role),
+    hostel_name: row.hostel_name,
+    country_code: row.country_code,
+    avatar_url: row.avatar_url,
+    dob: row.dob,
+    age: row.age,
+    handle: row.handle,
+    bio: row.bio,
+  };
 }
 
 export async function getMyProfile(): Promise<Profile> {
@@ -72,10 +91,10 @@ export async function getMyProfile(): Promise<Profile> {
     const { data: data2, error: err2 } = await supabase.rpc("get_my_profile").single();
 
     if (err2) throw err2;
-    return data2 as Profile;
+    return toProfile(data2);
   }
 
-  return data as Profile;
+  return toProfile(data);
 }
 
 export async function updateMyProfile(patch: Partial<Profile>): Promise<void> {
@@ -120,24 +139,8 @@ export async function sendPasswordReset(email: string): Promise<void> {
   if (error) throw error;
 }
 
-export type SavedItinerary = {
-  id: string;
-  title: string;
-  markdown_content: string;
-  arrival_location: string;
-  departure_location: string;
-  start_date: string;
-  end_date: string;
-  travel_pace: string | null;
-  budget: string | null;
-  interests: string[];
-  trip_type: string | null;
-  // 5.1: opt-in flag for public profile visibility. False by default; only
-  // is_public = true itineraries surface on /u/:handle for non-owners.
-  is_public: boolean;
-  created_at: string;
-  updated_at: string;
-};
+/** A row of `itineraries` as the owner reads it (generated DB type). */
+export type SavedItinerary = Tables<"itineraries">;
 
 export async function getMyItineraries(): Promise<SavedItinerary[]> {
   const { data: userData, error: userErr } = await supabase.auth.getUser();
@@ -154,7 +157,7 @@ export async function getMyItineraries(): Promise<SavedItinerary[]> {
 
   if (error) throw error;
 
-  return (data as SavedItinerary[]) || [];
+  return data ?? [];
 }
 
 export async function deleteItinerary(itineraryId: string): Promise<void> {
