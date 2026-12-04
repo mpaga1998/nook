@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => {
     tables: {} as Record<string, Record<string, unknown>[]>,
     files: {} as Record<string, string[]>, // bucket -> paths
     removeError: null as string | null,
+    deleteUserError: null as string | null,
     deletedUsers: [] as string[],
     calls: [] as string[],
   };
@@ -71,6 +72,7 @@ const fake = vi.hoisted(() => {
       admin: {
         deleteUser: async (id: string) => {
           state.calls.push('deleteUser');
+          if (state.deleteUserError) return { error: { message: state.deleteUserError } };
           state.deletedUsers.push(id);
           return { error: null };
         },
@@ -127,6 +129,7 @@ beforeEach(() => {
     avatars: [`${UID}.png`, 'other.png', `x${UID}.png`],
   };
   fake.state.removeError = null;
+  fake.state.deleteUserError = null;
   fake.state.deletedUsers = [];
   fake.state.calls = [];
 });
@@ -139,7 +142,7 @@ describe('POST /api/account/delete', () => {
     expect(fake.state.deletedUsers).toEqual([]);
   });
 
-  it('removes only the user\'s files, legacy likes, then the auth user', async () => {
+  it('deletes legacy likes and the auth user, then only the user\'s files', async () => {
     const r = res();
     await deleteHandler(req('POST', { confirm: 'DELETE' }), r as unknown as VercelResponse);
     expect(r.statusCode).toBe(200);
@@ -147,15 +150,25 @@ describe('POST /api/account/delete', () => {
     expect(fake.state.files.avatars).toEqual(['other.png', `x${UID}.png`]);
     expect(fake.state.tables.pin_likes).toEqual([{ pin_id: 'p1', user_id: 'other' }]);
     expect(fake.state.deletedUsers).toEqual([UID]);
-    expect(fake.state.calls.at(-1)).toBe('deleteUser');
+    expect(fake.state.calls).toEqual(['delete pin_likes', 'deleteUser', 'remove pin-images', 'remove avatars']);
   });
 
-  it('does not delete the auth user if Storage cleanup fails', async () => {
-    fake.state.removeError = 'boom';
+  it('keeps every file if the auth delete fails (it rolls back)', async () => {
+    fake.state.deleteUserError = 'Database error deleting user';
     const r = res();
     await deleteHandler(req('POST', { confirm: 'DELETE' }), r as unknown as VercelResponse);
     expect(r.statusCode).toBe(500);
-    expect(fake.state.deletedUsers).toEqual([]);
+    expect(fake.state.files['pin-images']).toHaveLength(3);
+    expect(fake.state.files.avatars).toHaveLength(3);
+    expect(fake.state.calls).not.toContain('remove pin-images');
+  });
+
+  it('still reports success if Storage cleanup fails after the account is gone', async () => {
+    fake.state.removeError = 'boom';
+    const r = res();
+    await deleteHandler(req('POST', { confirm: 'DELETE' }), r as unknown as VercelResponse);
+    expect(r.statusCode).toBe(200);
+    expect(fake.state.deletedUsers).toEqual([UID]);
   });
 });
 

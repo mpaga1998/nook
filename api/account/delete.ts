@@ -16,12 +16,16 @@ export const DELETE_CONFIRMATION = 'DELETE';
  * POST /api/account/delete  (F11, GDPR erasure)
  * Body: { "confirm": "DELETE" }
  *
- * 1. Removes the user's files from Storage (pin images and avatar). Done
- *    first: if it fails, nothing else has been touched and the user can retry.
- * 2. Deletes legacy pin_likes rows, the one user table with no foreign key.
- * 3. Deletes the auth user. Every other user table cascades from auth.users
- *    or profiles (see api/lib/accountData.ts for the list), which also fires
- *    the follower, bookmark and comment counter triggers on other rows.
+ * Order matters. Database deletes are transactional and Storage deletes are
+ * not, so the step that can roll back goes first:
+ * 1. Deletes legacy pin_likes rows, the one user table with no foreign key.
+ * 2. Deletes the auth user. Every other user table cascades from auth.users
+ *    or profiles (see api/lib/accountData.ts), which also fires the follower,
+ *    bookmark and comment counter triggers on other rows. If anything in that
+ *    cascade fails, the whole delete rolls back and nothing is lost.
+ * 3. Only then removes the user's files from Storage (pin images, avatar).
+ *    If that fails, the account is already gone, so the response is still a
+ *    success and the leftover paths are logged at error level for cleanup.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   applyCors(req, res, { methods: 'POST, OPTIONS', headers: 'Authorization, Content-Type' });
@@ -41,15 +45,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const supabase = initSupabase();
 
   try {
+    // Listed up front: the paths don't depend on the user row.
     const files = await listUserFiles(supabase, user.id);
-    const byBucket = new Map<string, string[]>();
-    for (const f of files) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.path]);
-    for (const [bucket, paths] of byBucket) {
-      for (let i = 0; i < paths.length; i += 100) {
-        const { error } = await supabase.storage.from(bucket).remove(paths.slice(i, i + 100));
-        if (error) throw new Error(`storage ${bucket}: ${error.message}`);
-      }
-    }
 
     const { error: likesErr } = await supabase.from('pin_likes').delete().eq('user_id', user.id);
     if (likesErr) throw new Error(`pin_likes: ${likesErr.message}`);
@@ -57,7 +54,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const { error: authErr } = await supabase.auth.admin.deleteUser(user.id);
     if (authErr) throw new Error(`auth: ${authErr.message}`);
 
-    log.info({ userId: user.id, files: files.length }, 'ACCOUNT: deleted');
+    const byBucket = new Map<string, string[]>();
+    for (const f of files) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.path]);
+    const leftover: string[] = [];
+    for (const [bucket, paths] of byBucket) {
+      for (let i = 0; i < paths.length; i += 100) {
+        const chunk = paths.slice(i, i + 100);
+        const { error } = await supabase.storage.from(bucket).remove(chunk);
+        if (error) leftover.push(...chunk.map((p) => `${bucket}/${p}`));
+      }
+    }
+    if (leftover.length) {
+      captureApiError(new Error(`ACCOUNT: ${leftover.length} files left after deleting ${user.id}`));
+      log.error({ userId: user.id, leftover }, 'ACCOUNT: deleted, but some files could not be removed');
+    }
+
+    log.info({ userId: user.id, files: files.length - leftover.length }, 'ACCOUNT: deleted');
     res.status(200).json({ success: true });
   } catch (err) {
     captureApiError(err);
