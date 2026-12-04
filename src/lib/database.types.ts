@@ -412,6 +412,7 @@ export type Database = {
           is_hidden: boolean
           lat: number
           lng: number
+          photo_credit: string | null
           report_count: number
           source_author: string | null
           source_platform: string | null
@@ -432,6 +433,7 @@ export type Database = {
           is_hidden?: boolean
           lat: number
           lng: number
+          photo_credit?: string | null
           report_count?: number
           source_author?: string | null
           source_platform?: string | null
@@ -452,6 +454,7 @@ export type Database = {
           is_hidden?: boolean
           lat?: number
           lng?: number
+          photo_credit?: string | null
           report_count?: number
           source_author?: string | null
           source_platform?: string | null

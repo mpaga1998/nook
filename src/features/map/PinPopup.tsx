@@ -8,6 +8,7 @@ import { PinComments } from "../pins/PinComments";
 import { categoryEmoji, MOBILE_BREAKPOINT } from "./mapConstants";
 import { getMapsUrl } from "../../lib/mapsUtils";
 import { imgPopup } from "../../lib/imageTransforms";
+import { promptSignIn } from "../../lib/guest";
 
 export type PinPopupProps = {
   pin: Pin;
@@ -105,6 +106,7 @@ export function PinPopup({
         >
           <img
             src={imgPopup(pin.imageUrls[0])}
+            alt={pin.title}
             loading="lazy"
             decoding="async"
             className={`w-full object-cover block ${isMobile ? "h-[120px]" : "h-[140px]"}`}
@@ -115,6 +117,11 @@ export function PinPopup({
             </div>
           )}
         </div>
+      )}
+      {pin.imageUrls && pin.imageUrls.length > 0 && pin.photoCredit && (
+        <p className="m-0 px-3 pt-1 text-[11px] leading-tight text-slate-600 truncate" title={`Photo: ${pin.photoCredit}`}>
+          Photo: {pin.photoCredit}
+        </p>
       )}
 
       <div className="p-3 overflow-y-auto flex-1 break-words">
@@ -252,7 +259,11 @@ export function PinPopup({
           {/* Report — only shown to other users, not to the pin's author or My Map pins */}
           {!isItineraryPin && !isMyMapPin && !isOwnPin && (
             <button
-              onClick={(e) => { e.stopPropagation(); setReportDialogOpen(true); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!currentUserId) promptSignIn("report a pin");
+                else setReportDialogOpen(true);
+              }}
               disabled={reportBusy}
               className="px-2.5 py-2 rounded-[10px] border border-black/[0.12] bg-white text-slate-400 hover:text-slate-600 cursor-pointer text-[12px] font-semibold outline-none flex-none"
               title="Report this pin"

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { supabase } from "../../lib/supabaseClient";
 import { track } from '../../lib/analytics';
 import { errorMessage } from '../../lib/errors';
@@ -17,6 +18,8 @@ function primaryBtnClass(disabled: boolean): string {
 }
 
 export function AuthPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
 
   const [firstName, setFirstName] = useState("");
@@ -245,6 +248,17 @@ export function AuthPage() {
       <div className="mt-2.5 text-xs opacity-75">
         If you don't receive the confirmation email, check spam/junk.
       </div>
+
+      {/* Guests can look around before signing up (content review item 4). */}
+      {location.pathname !== "/map" && (
+        <button
+          type="button"
+          onClick={() => navigate("/map")}
+          className="mt-4 w-full bg-transparent border-none p-0 text-sm font-semibold text-brand-700 underline underline-offset-2 cursor-pointer"
+        >
+          Browse the map first
+        </button>
+      )}
     </div>
   );
 }

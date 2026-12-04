@@ -65,6 +65,43 @@ test.describe('routing: signed in', () => {
     await expect(home(page)).toBeVisible();
   });
 
+  test('home has an Open map button', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open map' }).click();
+    await expect(page).toHaveURL(/\/map$/);
+    await expect(page.getByText(/quiet here/)).toBeVisible();
+  });
+
+  test('a saved trip opens on its map with places grouped by day', async ({ page }) => {
+    const md = [
+      '## Day 1 — Monday',
+      '- Coffee at [Fábrica](mapbox:F%C3%A1brica%20Coffee|Lisbon)',
+      '## Day 2 — Tuesday',
+      '- Walk up to [Miradouro da Graça](mapbox:Miradouro%20da%20Gra%C3%A7a|Lisbon)',
+    ].join('\n');
+    await page.route('https://a11y-stub.supabase.co/rest/v1/itineraries**', (r) =>
+      r.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: '00000000-0000-4000-8000-0000000000bb', title: 'Lisbon weekend', markdown_content: md,
+          arrival_location: 'Lisbon', start_date: '2026-12-07', end_date: '2026-12-08',
+        }),
+      }));
+    await page.route('https://api.mapbox.com/geocoding/**', (r) =>
+      r.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ features: [{ center: [-9.14, 38.72], place_name: 'Lisbon', relevance: 1 }] }),
+      }));
+    await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
+    await expect(page.getByRole('heading', { name: 'Lisbon weekend' })).toBeVisible();
+    const places = page.getByRole('region', { name: 'Places' });
+    await expect(places.getByRole('button', { name: /Fábrica/ })).toBeVisible();
+    await expect(places.getByRole('button', { name: /Miradouro da Graça/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Day 2', exact: true }).click();
+    await expect(places.getByRole('button', { name: /Fábrica/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add all to My Map' })).toBeEnabled();
+  });
+
   test('unknown paths and /admin for non-admins show the 404', async ({ page }) => {
     await page.goto('/no-such-page');
     await expect(page.getByText('This page could not be found.')).toBeVisible();
@@ -84,6 +121,21 @@ test.describe('routing: signed out', () => {
     await page.goto('/notifications');
     await expect(page.getByPlaceholder('Email')).toBeVisible();
     await expect(page).toHaveURL(/\/notifications$/);
+  });
+
+  test('signed-out visitors can open the map, and Sign in brings them back', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Browse the map first' }).click();
+    await expect(page).toHaveURL(/\/map$/);
+    await expect(page.getByText(/quiet here/)).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/signin\?next=%2Fmap$/);
+    await expect(page.getByPlaceholder('Email')).toBeVisible();
+  });
+
+  test('a trip that is missing or private shows a message, not the sign-in form', async ({ page }) => {
+    await page.goto('/trip/00000000-0000-4000-8000-0000000000aa');
+    await expect(page.getByText("This trip doesn't exist or isn't public.")).toBeVisible();
   });
 
   test('public pages open from a deep link and Back goes home', async ({ page }) => {

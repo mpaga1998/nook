@@ -6,7 +6,7 @@ type DbPinRow = Pick<
   Tables<'pins'>,
   | 'id' | 'title' | 'description' | 'category' | 'lat' | 'lng' | 'created_at'
   | 'created_by' | 'bookmark_count' | 'report_count' | 'comment_count' | 'tips'
-  | 'image_urls' | 'source_url' | 'source_author' | 'source_platform'
+  | 'image_urls' | 'photo_credit' | 'source_url' | 'source_author' | 'source_platform'
 > & {
   profiles: Pick<Tables<'profiles'>, 'id' | 'username' | 'role' | 'hostel_name' | 'age' | 'handle'> | null;
   // The view embeds as an array (one row per pin at most).
@@ -53,7 +53,7 @@ export type PinFilters = {
 // so pins with no profile are still returned — defensive).
 const SELECT_DEFAULT = `
   id, title, description, category, lat, lng, created_at, created_by, bookmark_count,
-  report_count, comment_count, tips, image_urls, source_url, source_author, source_platform,
+  report_count, comment_count, tips, image_urls, photo_credit, source_url, source_author, source_platform,
   profiles:created_by (id, username, role, hostel_name, age, handle),
   reaction_counts:pin_reaction_counts (likes_count, dislikes_count)
 `;
@@ -62,7 +62,7 @@ const SELECT_DEFAULT = `
 // profiles.role filter to exclude parent rows, not just the embedded result.
 const SELECT_INNER = `
   id, title, description, category, lat, lng, created_at, created_by, bookmark_count,
-  report_count, comment_count, tips, image_urls, source_url, source_author, source_platform,
+  report_count, comment_count, tips, image_urls, photo_credit, source_url, source_author, source_platform,
   profiles:created_by!inner (id, username, role, hostel_name, age, handle),
   reaction_counts:pin_reaction_counts (likes_count, dislikes_count)
 `;
@@ -125,6 +125,7 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
       createdById: row.created_by,
       tips: row.tips ?? [],
       imageUrls: row.image_urls ?? [],
+      photoCredit: row.photo_credit ?? null,
       sourceUrl: row.source_url ?? null,
       sourceAuthor: row.source_author ?? null,
       sourcePlatform: row.source_platform ?? null,

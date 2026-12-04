@@ -83,3 +83,21 @@ export const CLUSTER_COLORS = {
   outline: palette.surface,
   text: palette.surface,
 } as const;
+
+/**
+ * One colour per itinerary day on the trip map (/trip/:id). Days past the
+ * end of the list wrap around.
+ */
+export const DAY_COLORS: readonly string[] = [
+  palette.brand["700"],
+  palette.peach["700"],
+  palette.dusk.DEFAULT,
+  palette.pacific.DEFAULT,
+  palette.peach.DEFAULT,
+  palette.brand["900"],
+  palette.dusk["300"],
+];
+
+export function dayColor(day: number): string {
+  return DAY_COLORS[(Math.max(day, 1) - 1) % DAY_COLORS.length];
+}

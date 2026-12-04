@@ -29,6 +29,7 @@ export interface FeedPin {
   lat: number;
   lng: number;
   imageUrls: string[];
+  photoCredit: string | null;
   bookmarkCount: number;
   createdAt: string;
   authorId: string;
@@ -50,13 +51,13 @@ export interface FeedPage {
 type DbFeedPinRow = Pick<
   Tables<'pins'>,
   | 'id' | 'title' | 'description' | 'category' | 'lat' | 'lng'
-  | 'image_urls' | 'bookmark_count' | 'created_at' | 'created_by'
+  | 'image_urls' | 'photo_credit' | 'bookmark_count' | 'created_at' | 'created_by'
 > & { profiles: ProfileChip | null };
 
 const PAGE_SIZE = 20;
 
 const SELECT = `
-  id, title, description, category, lat, lng, image_urls, bookmark_count,
+  id, title, description, category, lat, lng, image_urls, photo_credit, bookmark_count,
   created_at, created_by,
   profiles:created_by (username, handle, avatar_url, role, hostel_name)
 `;
@@ -117,6 +118,7 @@ export async function fetchFeed(before?: string): Promise<FeedPage> {
     lat: row.lat,
     lng: row.lng,
     imageUrls: row.image_urls ?? [],
+    photoCredit: row.photo_credit ?? null,
     bookmarkCount: row.bookmark_count ?? 0,
     createdAt: row.created_at,
     authorId: row.created_by,

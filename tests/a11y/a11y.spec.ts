@@ -37,6 +37,13 @@ test.describe('axe: signed out', () => {
     await expectNoSeriousViolations(page, 'sign-in');
   });
 
+  test('map (guest)', async ({ page }) => {
+    await stubSupabase(page, false);
+    await page.goto('/map');
+    await page.getByText(/quiet here/).waitFor();
+    await expectNoSeriousViolations(page, 'guest map');
+  });
+
   test('privacy page', async ({ page }) => {
     await stubSupabase(page, false);
     await page.goto('/privacy');
@@ -125,4 +132,26 @@ test.describe('axe: signed in', () => {
     await page.getByText(/quiet here/).waitFor();
     await expectNoSeriousViolations(page, 'map');
   });
+});
+
+test('axe: trip map', async ({ page }) => {
+  await stubSupabase(page, true);
+  await page.route('https://a11y-stub.supabase.co/rest/v1/itineraries**', (r) =>
+    r.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: '00000000-0000-4000-8000-0000000000bb', title: 'Lisbon weekend',
+        markdown_content: '## Day 1\n- [Fábrica](mapbox:F%C3%A1brica|Lisbon)\n## Day 2\n- [Graça](mapbox:Gra%C3%A7a|Lisbon)',
+        arrival_location: 'Lisbon', start_date: '2026-12-07', end_date: '2026-12-08',
+      }),
+    }));
+  await page.route('https://api.mapbox.com/geocoding/**', (r) =>
+    r.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ features: [{ center: [-9.14, 38.72], place_name: 'Lisbon', relevance: 1 }] }),
+    }));
+  await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
+  await page.getByRole('region', { name: 'Places' }).waitFor();
+  await page.getByRole('button', { name: /Fábrica/ }).click();
+  await expectNoSeriousViolations(page, 'trip map');
 });

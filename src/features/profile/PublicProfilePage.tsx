@@ -14,6 +14,8 @@ import { track } from '../../lib/analytics';
 import { supabase } from '../../lib/supabaseClient';
 import { imgAvatar, imgThumbnail } from '../../lib/imageTransforms';
 import { categoryEmoji } from '../map/mapConstants';
+import { useNavigate } from 'react-router';
+import { tripPath } from '../../lib/navigation';
 import type { PinCategory } from '../pins/pinTypes';
 
 /**
@@ -474,6 +476,7 @@ function ItineraryDetailModal({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   useFocusTrap(panelRef, onClose);
+  const navigate = useNavigate();
   return (
     <div
       onClick={onClose}
@@ -490,6 +493,12 @@ function ItineraryDetailModal({
       >
         <div className="flex justify-between items-start p-5 border-b border-black/[0.08] sticky top-0 bg-white">
           <h3 id="public-itinerary-title" className="text-lg font-bold text-ink m-0">{itinerary.title}</h3>
+          <button
+            onClick={() => navigate(tripPath(itinerary.id))}
+            className="ml-auto mr-1 px-3 py-1.5 rounded-full border-none bg-brand-700 text-white text-[13px] font-semibold cursor-pointer whitespace-nowrap"
+          >
+            🗺️ Show on map
+          </button>
           <button
             onClick={onClose}
             className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500"
