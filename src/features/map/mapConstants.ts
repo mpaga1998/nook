@@ -12,21 +12,13 @@ export const CATEGORIES: { value: PinCategory; label: string }[] = PIN_CATEGORIE
 
 export { categoryEmoji };
 
-export const AGE_RANGES = [
-  { value: "18-24", label: "18-24", min: 18, max: 24 },
-  { value: "25-34", label: "25-34", min: 25, max: 34 },
-  { value: "35-49", label: "35-49", min: 35, max: 49 },
-  { value: "50+", label: "50+", min: 50, max: 200 },
-];
 
 
-export function isAgeInSelectedRanges(age: number | null, selectedRanges: string[]): boolean {
-  if (!age || selectedRanges.length === 0) return true;
-  return selectedRanges.some((rangeValue) => {
-    const range = AGE_RANGES.find((r) => r.value === rangeValue);
-    if (!range) return false;
-    return age >= range.min && age <= range.max;
-  });
+/** Bookmarks needed for a pin to pass the "Saved by travelers" filter. */
+export const SAVED_BY_MANY_MIN = 1;
+
+export function isSavedByMany(pin: { bookmarkCount: number }): boolean {
+  return pin.bookmarkCount >= SAVED_BY_MANY_MIN;
 }
 
 export type MapType = "travelers" | "hostels" | "my_map";

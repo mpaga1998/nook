@@ -28,6 +28,7 @@ import { PIN_INTERACTIVE_LAYERS } from "./pinLayerIds";
 import { FilterBar } from "./FilterBar";
 import { MapEmptyState } from "./MapEmptyState";
 import { CompassButton } from "./CompassButton";
+import { MapSearch, NearMeButton, PinListPanel } from "./MapTools";
 import { showImageLightbox } from "./lightbox";
 import { DraftModal, type DraftPin } from "./modals/DraftModal";
 import { MyMapDraftModal, type MyMapDraft } from "./modals/MyMapDraftModal";
@@ -121,8 +122,8 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
     setMapType: setMapTypeRaw,
     activeCategory,
     setActiveCategory,
-    selectedAgeRanges,
-    setSelectedAgeRanges,
+    savedOnly,
+    setSavedOnly,
   } = useMapPins(mapInstance);
 
   const savedPlacesHook = useSavedPlaces(currentUserId);
@@ -293,6 +294,13 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
       console.error("Reaction failed:", e);
     }
   }, [reload, requireSignIn]);
+
+  // Search result or list row: fly to the pin and open its popup.
+  const focusPin = useCallback((pin: Pin) => {
+    setDraft(null);
+    mapRef.current?.flyTo({ center: [pin.lng, pin.lat], zoom: Math.max(mapRef.current.getZoom(), 15), essential: true });
+    setSelectedPinId(pin.id);
+  }, []);
 
   const handleRequestEdit = useCallback((pin: Pin) => {
     setSelectedPinId(null);
@@ -543,8 +551,8 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
           setMapType={setMapType}
           activeCategory={activeCategory}
           setActiveCategory={setActiveCategory}
-          selectedAgeRanges={selectedAgeRanges}
-          setSelectedAgeRanges={setSelectedAgeRanges}
+          savedOnly={savedOnly}
+          setSavedOnly={setSavedOnly}
         />
 
         {/* min-h-0 is required — without it a flex child refuses to shrink
@@ -579,6 +587,12 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
 
           <CompassButton map={mapInstance} />
 
+          {mapType !== 'my_map' && (
+            <MapSearch map={mapInstance} pins={displayPins} onSelectPin={focusPin} />
+          )}
+          <NearMeButton map={mapInstance} />
+          <PinListPanel map={mapInstance} pins={displayPins} isMobile={isMobile} onSelectPin={focusPin} />
+
           {!loading && !savedPlacesHook.loading && mapRef.current && displayPins.length === 0 && !emptyStateDismissed && (
             <MapEmptyState
               onPlanTrip={() => {
@@ -611,7 +625,7 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
 
           {!loading && limitReached && (
             <div
-              className={`absolute top-3 left-3 px-2.5 py-2 rounded-[10px] bg-white/90 border border-black/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${isMobile ? "text-[13px]" : "text-sm"} text-gray-600`}
+              className={`absolute top-16 left-3 px-2.5 py-2 rounded-[10px] bg-white/90 border border-black/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${isMobile ? "text-[13px]" : "text-sm"} text-gray-600`}
             >
               Showing 500 nearest pins — zoom in to see more
             </div>

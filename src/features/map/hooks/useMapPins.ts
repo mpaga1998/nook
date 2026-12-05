@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapboxMap } from "mapbox-gl";
 import type { Pin, PinCategory } from "../../pins/pinTypes";
 import { listPins, type PinBounds, type PinFilters } from "../../pins/pinApi";
-import { isAgeInSelectedRanges, type MapType } from "../mapConstants";
+import { isSavedByMany, type MapType } from "../mapConstants";
 
 /**
  * Owns the pin list + all the filter knobs. `filteredPins` is derived so no
@@ -54,7 +54,8 @@ export function useMapPins(map: MapboxMap | null) {
 
   const [mapType, setMapType] = useState<MapType>("travelers");
   const [activeCategory, setActiveCategory] = useState<PinCategory | "all">("all");
-  const [selectedAgeRanges, setSelectedAgeRanges] = useState<string[]>([]);
+  // "Saved by travelers": only pins other people have saved to My Map.
+  const [savedOnly, setSavedOnly] = useState(false);
 
   // Refs so the moveend/debounce closures always read the latest filter values
   // without needing to re-register listeners on every state change.
@@ -159,11 +160,11 @@ export function useMapPins(map: MapboxMap | null) {
     };
   }, [map, reload]);
 
-  // Age ranges have no DB column — derived from profiles.dob at query time.
-  // All other filtering (category, creatorType) is applied server-side in listPins.
+  // Category and creator type are filtered server-side in listPins; the
+  // "saved by travelers" toggle is applied here on bookmark_count.
   const filteredPins = useMemo(() => {
-    return pins.filter((p) => isAgeInSelectedRanges(p.createdByAge, selectedAgeRanges));
-  }, [pins, selectedAgeRanges]);
+    return savedOnly ? pins.filter(isSavedByMany) : pins;
+  }, [pins, savedOnly]);
 
   return {
     pins,
@@ -177,8 +178,8 @@ export function useMapPins(map: MapboxMap | null) {
     setMapType,
     activeCategory,
     setActiveCategory,
-    selectedAgeRanges,
-    setSelectedAgeRanges,
+    savedOnly,
+    setSavedOnly,
   };
 }
 
