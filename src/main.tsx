@@ -50,6 +50,21 @@ if (_sentryDsn) {
   console.info('[Sentry] VITE_SENTRY_DSN not set — error tracking disabled.');
 }
 
+// After a deploy, a tab (or the PWA's cached shell) can still run the old
+// build and ask for code chunks the new deploy no longer has. Vite fires
+// vite:preloadError when such an import fails; reload once so the browser
+// picks up the current build instead of showing a broken or blank page.
+// The session flag stops a reload loop if the chunk is missing for another
+// reason (it is cleared once the app has run for a few seconds).
+const CHUNK_RELOAD_KEY = 'nook_chunk_reload';
+window.addEventListener('vite:preloadError', (event) => {
+  if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return;
+  sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+  event.preventDefault();
+  window.location.reload();
+});
+window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 10_000);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
