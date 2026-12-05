@@ -292,3 +292,13 @@ export async function reportPin(pinId: string, reason: string): Promise<void> {
 
   if (error) throw error;
 }
+/** Where a pin is, for opening the map on it from a shared link. Null if hidden or gone. */
+export async function getPinLocation(pinId: string): Promise<{ lat: number; lng: number } | null> {
+  const { data, error } = await supabase
+    .from("pins")
+    .select("lat, lng")
+    .eq("id", pinId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { lat: data.lat, lng: data.lng } : null;
+}

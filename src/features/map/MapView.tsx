@@ -38,6 +38,7 @@ import { useSavedPlaces } from "../savedPlaces/useSavedPlaces";
 import type { SavedPlace } from "../savedPlaces/savedPlacesApi";
 import { useNavigate } from "react-router";
 import { profilePath } from "../../lib/navigation";
+import { getPinLocation } from "../pins/pinApi";
 
 const ITINERARY_FEATURE_ENABLED = true;
 
@@ -70,6 +71,8 @@ type MapViewProps = {
   initialCenter?: { lng: number; lat: number } | null;
   /** Fly to the user's position once the map is ready (home's "Open map"). */
   locateUser?: boolean;
+  /** Open the map on this pin (a shared /p/:id link lands here). */
+  focusPinId?: string | null;
 };
 
 /** How long "Open map" waits for a position before staying on the default city. */
@@ -87,7 +90,7 @@ const LOCATE_TIMEOUT_MS = 8000;
  *   - Composes hooks (useMapPins, useSavedPlaces) and passes their slices to
  *     FilterBar and PinLayer.
  */
-export function MapView({ onBack, initialCenter, locateUser = false }: MapViewProps = {}) {
+export function MapView({ onBack, initialCenter, locateUser = false, focusPinId = null }: MapViewProps = {}) {
   const navigate = useNavigate();
   const mapRef = useRef<MapboxMap | null>(null);
   // Separate state so useMapPins can react when the map becomes available.
@@ -209,6 +212,38 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
     );
     return () => { cancelled = true; };
   }, [locateUser, initialCenter, mapInstance]);
+
+  // Shared pin link (/map?pin=:id): fly to the pin, then open its popup as
+  // soon as the pins in view include it. Runs once per id.
+  const pendingFocusRef = useRef<string | null>(null);
+  const [focusArmed, setFocusArmed] = useState(false);
+  useEffect(() => {
+    if (!focusPinId || !mapInstance) return;
+    let cancelled = false;
+    getPinLocation(focusPinId)
+      .then((loc) => {
+        if (cancelled) return;
+        if (!loc) {
+          toast.error("That pin isn't on the map any more.");
+          return;
+        }
+        pendingFocusRef.current = focusPinId;
+        setFocusArmed(true);
+        mapInstance.jumpTo({ center: [loc.lng, loc.lat], zoom: 15 });
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Couldn't open that pin. Try again in a moment.");
+      });
+    return () => { cancelled = true; };
+  }, [focusPinId, mapInstance]);
+  useEffect(() => {
+    const id = pendingFocusRef.current;
+    if (!focusArmed || !id || mapType === 'my_map') return;
+    if (!displayPins.some((p) => p.id === id)) return;
+    pendingFocusRef.current = null;
+    setFocusArmed(false);
+    setSelectedPinId(id);
+  }, [focusArmed, displayPins, mapType]);
 
   const handleMapClick = useCallback(async (lngLat: mapboxgl.LngLat) => {
     // Clicking empty map: close popup first, then on a second empty click,

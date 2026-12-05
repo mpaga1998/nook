@@ -10,9 +10,16 @@
     },
     "api/social/extract.ts": {
       "maxDuration": 30
+    },
+    "api/share/pin.ts": {
+      "maxDuration": 10
     }
   },
   "rewrites": [
+    {
+      "source": "/p/:id",
+      "destination": "/api/share/pin?id=:id"
+    },
     {
       "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"

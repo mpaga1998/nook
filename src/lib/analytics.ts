@@ -16,7 +16,8 @@ export type AnalyticsEvent =
   | 'itinerary_generated'
   | 'itinerary_saved'
   | 'follow_added'
-  | 'pin_reported';
+  | 'pin_reported'
+  | 'pin_shared';
 
 export function track(
   event: AnalyticsEvent,

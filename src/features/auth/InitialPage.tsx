@@ -52,7 +52,6 @@ type MapboxGeocodeFeature = {
 
 export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
   const navigate = useNavigate();
-  const [showComingSoon, setShowComingSoon] = useState(false);
   const [itineraryModalOpen, setItineraryModalOpen] = useState(false);
   // C4.2: set when "Plan a trip around my saved places" is tapped in My Places;
   // consumed once by ItineraryModal and cleared on close so a later manual
@@ -525,33 +524,6 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
         ))}
       </footer>
 
-      {/* Coming Soon Popup */}
-      {showComingSoon && (
-        <div
-          className="fixed inset-0 w-full h-full bg-black/50 flex items-center justify-center z-[1000] p-5 box-border"
-          onClick={() => setShowComingSoon(false)}
-        >
-          <DialogPanel
-            onClose={() => setShowComingSoon(false)}
-            labelledBy="home-coming-soon-title"
-            className="bg-white rounded-[20px] px-6 py-8 max-w-[320px] text-center shadow-[0_12px_40px_rgba(0,0,0,0.3)]"
-          >
-            <div className="text-[48px] mb-4" aria-hidden="true">😉</div>
-            <h2 id="home-coming-soon-title" className="text-2xl font-bold m-0 mb-3 text-dusk-900">
-              Coming Soon!
-            </h2>
-            <p className="text-base text-muted m-0 mb-6 leading-normal">
-              Be patient! This feature is coming soon...
-            </p>
-            <button
-              onClick={() => setShowComingSoon(false)}
-              className="w-full px-5 py-3 text-base font-semibold border-none rounded-xl bg-peach-700 hover:bg-peach-800 text-white cursor-pointer transition-colors"
-            >
-              Got it! 🚀
-            </button>
-          </DialogPanel>
-        </div>
-      )}
     </div>
   );
 }

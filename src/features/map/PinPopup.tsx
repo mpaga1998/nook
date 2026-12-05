@@ -9,6 +9,7 @@ import { categoryEmoji, MOBILE_BREAKPOINT } from "./mapConstants";
 import { getMapsUrl } from "../../lib/mapsUtils";
 import { imgPopup } from "../../lib/imageTransforms";
 import { promptSignIn } from "../../lib/guest";
+import { sharePin } from "../pins/sharePin";
 
 export type PinPopupProps = {
   pin: Pin;
@@ -137,6 +138,12 @@ export function PinPopup({
           )}
         </div>
 
+        {!isItineraryPin && !isMyMapPin && pin.bookmarkCount > 0 && (
+          <p className="m-0 mb-2.5 text-xs font-semibold text-brand-700">
+            ⭐ Saved by {pin.bookmarkCount} {pin.bookmarkCount === 1 ? "traveler" : "travelers"}
+          </p>
+        )}
+
         <div className="flex gap-2 flex-wrap mb-2.5">
           {isMyMapPin ? (
             <span className="px-2 py-1 rounded-full bg-brand/15 text-brand-700 text-xs font-semibold">
@@ -200,8 +207,12 @@ export function PinPopup({
             <button
               onClick={(e) => { e.stopPropagation(); onReact?.("dislike"); }}
               className={pillBtnClass()}
+              // Dislikes stay private: the count is never shown, so a public
+              // tally can't put contributors off. It still feeds ranking.
+              aria-label="Not for me"
+              title="Not for me"
             >
-              💔 <span className="ml-1">{pin.dislikesCount}</span>
+              💔
             </button>
           )}
 
@@ -246,6 +257,16 @@ export function PinPopup({
           >
             📍 Maps
           </button>
+
+          {!isItineraryPin && !isMyMapPin && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); void sharePin(pin); }}
+              className={pillBtnClass()}
+            >
+              🔗 Share
+            </button>
+          )}
 
           {!isItineraryPin && !isMyMapPin && isOwnPin && (
             <button

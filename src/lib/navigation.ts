@@ -34,3 +34,13 @@ export function useGoBack(): () => void {
 export function profilePath(handle: string): string {
   return `/u/${encodeURIComponent(handle)}`;
 }
+
+/** The map, opened on one pin (what a shared pin link lands on). */
+export function pinMapPath(pinId: string): string {
+  return `/map?pin=${encodeURIComponent(pinId)}`;
+}
+
+/** Shareable link for a pin; /p/:id serves a link preview, then opens the map. */
+export function pinShareUrl(pinId: string, origin: string = window.location.origin): string {
+  return `${origin}/p/${encodeURIComponent(pinId)}`;
+}

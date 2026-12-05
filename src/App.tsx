@@ -12,7 +12,7 @@ import { PromptDialogProvider } from "./components/PromptDialog";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { SessionProvider } from "./lib/SessionProvider";
 import { useSession } from "./lib/session";
-import { useGoBack, type MapRouteState } from "./lib/navigation";
+import { pinMapPath, useGoBack, type MapRouteState } from "./lib/navigation";
 import { safeNextPath } from "./lib/guest";
 
 // adminApi is called in a useEffect (not render), so we import it statically.
@@ -89,6 +89,7 @@ function AppRoutes() {
       <Route path="/u/:handle" element={<ProfileRoute />} />
       <Route path="/map" element={<MapRoute />} />
       <Route path="/trip/:id" element={<TripRoute />} />
+      <Route path="/p/:id" element={<SharedPinRoute />} />
       <Route path="/signin" element={<SignInRoute />} />
       {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
@@ -160,13 +161,24 @@ function HomeRoute() {
 function MapRoute() {
   const location = useLocation();
   const goBack = useGoBack();
+  const [params] = useSearchParams();
   const state = location.state as MapRouteState | null;
   const center = state?.center ?? null;
+  const focusPinId = params.get("pin");
   return (
     <FeatureErrorBoundary featureName="Map">
-      <MapView onBack={goBack} initialCenter={center} locateUser={!!state?.locate} />
+      <MapView onBack={goBack} initialCenter={center} locateUser={!!state?.locate} focusPinId={focusPinId} />
     </FeatureErrorBoundary>
   );
+}
+
+/**
+ * /p/:id is served by api/share/pin on Vercel (link previews). This route only
+ * runs when the app shell answers instead (installed PWA, local dev).
+ */
+function SharedPinRoute() {
+  const { id = "" } = useParams();
+  return <Navigate to={pinMapPath(id)} replace />;
 }
 
 function TripRoute() {
