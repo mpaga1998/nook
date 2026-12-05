@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
 import { DialogPanel } from "../../components/ui/DialogPanel";
+import { FirstRunTour } from "../home/FirstRunTour";
+import { PopularStrip } from "../home/PopularStrip";
+import { shouldShowTour } from "../home/tour";
 import { supabase } from "../../lib/supabaseClient";
 import { getMyProfile } from "../profile/profileApi";
 import { countUnread } from "../notifications/notificationsApi";
@@ -57,10 +60,7 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
   // consumed once by ItineraryModal and cleared on close so a later manual
   // open of the planner doesn't inherit a stale prefill.
   const [itineraryPrefillAttractions, setItineraryPrefillAttractions] = useState<string[] | undefined>(undefined);
-  const [showWelcome, setShowWelcome] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('nook_welcome_dismissed') !== '1';
-  });
+  const [showWelcome, setShowWelcome] = useState(shouldShowTour);
   const [searchActive, setSearchActive] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -187,14 +187,7 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
     setShowSuggestions(false);
   }
 
-  function dismissWelcome() {
-    setShowWelcome(false);
-    try {
-      localStorage.setItem('nook_welcome_dismissed', '1');
-    } catch {
-      /* private mode — no harm */
-    }
-  }
+
 
   async function handleSignOut() {
     setShowSignOutConfirm(false);
@@ -288,32 +281,15 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
       {/* ── Lower area: Welcome banner + Buttons (always anchored toward bottom) ── */}
       <div className="flex flex-col items-center w-full px-5 pb-6 gap-3">
 
-      {/* Welcome banner — first-time users only */}
-      {showWelcome && (
-        <div className="w-full max-w-[380px] bg-white/70 border border-dusk/10 rounded-2xl p-4 mb-4 flex flex-col gap-2">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-semibold text-dusk m-0 leading-snug">First time on nook?</p>
-            <button
-              type="button"
-              onClick={dismissWelcome}
-              className="shrink-0 bg-transparent border-0 p-0 w-6 h-6 flex items-center justify-center text-dusk/40 hover:text-dusk text-base leading-none cursor-pointer"
-              aria-label="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-          <p className="text-xs text-dusk/80 m-0 leading-snug">
-            The fastest way in: plan a trip. The AI knows the corners.
-          </p>
-          <button
-            type="button"
-            onClick={() => { dismissWelcome(); setItineraryModalOpen(true); }}
-            className="self-start px-4 py-1.5 rounded-xl bg-brand-700 text-white text-sm font-semibold active:scale-[0.98] transition-transform"
-            style={{ fontFamily: "'DM Sans', sans-serif" }}
-          >
-            Find your nook
-          </button>
-        </div>
+      {/* First-run tour (first visit), then the popular-pins strip */}
+      {showWelcome ? (
+        <FirstRunTour
+          onOpenMap={onOpenMap}
+          onPlanTrip={() => setItineraryModalOpen(true)}
+          onDone={() => setShowWelcome(false)}
+        />
+      ) : (
+        <PopularStrip />
       )}
 
       {/* Action Buttons */}

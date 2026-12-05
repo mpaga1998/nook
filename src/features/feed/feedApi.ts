@@ -283,3 +283,36 @@ export async function fetchDiscovery(): Promise<Discovery> {
     suggestions,
   };
 }
+
+/**
+ * Home's "Popular near you" strip: the most saved pins around the user's
+ * saved places, or the most saved anywhere when they have none (or none
+ * nearby). `nearby` says which one it is, for the heading.
+ */
+export async function fetchPopularNear(limit = 8): Promise<{ pins: FeedPin[]; nearby: boolean }> {
+  const { data: userData } = await supabase.auth.getUser();
+  const centre = userData.user ? await savedPlacesCentre() : null;
+
+  const query = () =>
+    supabase
+      .from('pins')
+      .select(SELECT)
+      .eq('is_hidden', false)
+      .order('bookmark_count', { ascending: false })
+      .order('comment_count', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+  if (centre) {
+    const { data, error } = await query()
+      .gte('lat', centre.lat - NEAR_DEGREES)
+      .lte('lat', centre.lat + NEAR_DEGREES)
+      .gte('lng', centre.lng - NEAR_DEGREES)
+      .lte('lng', centre.lng + NEAR_DEGREES);
+    if (error) throw error;
+    if (data && data.length > 0) return { pins: (data as DbFeedPinRow[]).map(toFeedPin), nearby: true };
+  }
+  const { data, error } = await query();
+  if (error) throw error;
+  return { pins: ((data ?? []) as DbFeedPinRow[]).map(toFeedPin), nearby: false };
+}
