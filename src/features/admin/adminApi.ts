@@ -31,9 +31,43 @@ export interface AdminPin {
   recentReports: AdminPinReport[];
 }
 
+export interface AdminContentReport {
+  id: string;
+  targetType: 'comment' | 'profile';
+  reason: string;
+  createdAt: string;
+  reporterLabel: string;
+  commentId: string | null;
+  commentBody: string | null;
+  pinId: string | null;
+  pinTitle: string | null;
+  targetUserId: string | null;
+  targetUserLabel: string;
+}
+
+export type ReportAction = 'dismiss' | 'delete_comment' | 'hide_user_pins';
+
+export interface AdminHostelApplication {
+  id: string;
+  userId: string;
+  applicantLabel: string;
+  hostelName: string;
+  city: string;
+  websiteUrl: string;
+  bookingUrl: string | null;
+  message: string | null;
+  createdAt: string;
+}
+
+export type HostelDecision = 'approve' | 'reject';
+
 export interface AdminPinsResponse {
   reported: AdminPin[];
   hidden: AdminPin[];
+  /** Open reports on comments and profiles. */
+  reports: AdminContentReport[];
+  /** Pending hostel applications, oldest first. */
+  hostelApplications: AdminHostelApplication[];
 }
 
 export type AdminAction = 'hide' | 'restore' | 'delete';
@@ -62,8 +96,18 @@ export async function fetchAdminPins(): Promise<AdminPinsResponse> {
     (err as Error & { status?: number }).status = res.status;
     throw err;
   }
-  const data = (await res.json()) as { reported: AdminPin[]; hidden: AdminPin[] };
-  return { reported: data.reported, hidden: data.hidden };
+  const data = (await res.json()) as {
+    reported: AdminPin[];
+    hidden: AdminPin[];
+    reports?: AdminContentReport[];
+    hostelApplications?: AdminHostelApplication[];
+  };
+  return {
+    reported: data.reported,
+    hidden: data.hidden,
+    reports: data.reports ?? [],
+    hostelApplications: data.hostelApplications ?? [],
+  };
 }
 
 /**
@@ -82,6 +126,44 @@ export async function applyAdminAction(
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ pinId, action }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error || `Action failed (${res.status})`);
+  }
+}
+
+/** Handle a report on a comment or profile. */
+export async function applyReportAction(reportId: string, action: ReportAction): Promise<void> {
+  const token = await getAccessToken();
+  const res = await fetch(`${API_BASE}/admin/action`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ reportId, action }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error || `Action failed (${res.status})`);
+  }
+}
+
+/** Approve or reject a hostel application; a reject note is shown to the applicant. */
+export async function decideHostelApplication(
+  applicationId: string,
+  action: HostelDecision,
+  note?: string,
+): Promise<void> {
+  const token = await getAccessToken();
+  const res = await fetch(`${API_BASE}/admin/action`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ applicationId, action, note }),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

@@ -60,7 +60,7 @@ describe('PinPopup', () => {
     renderPopup({ currentUserId: null });
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
     expect(promptSignIn).toHaveBeenCalledWith('report a pin');
-    expect(screen.queryByRole('dialog', { name: 'Report pin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Report this pin' })).not.toBeInTheDocument();
     await screen.findByText('No comments yet.');
   });
 
@@ -74,7 +74,7 @@ describe('PinPopup', () => {
 
   it('labels hostel pins as recommendations', async () => {
     renderPopup({ pin: makePin({ createdByType: 'hostel', createdByLabel: 'Sun Hostel' }) });
-    expect(screen.getByRole('button', { name: 'Recommended by Sun Hostel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '✓ Recommended by Sun Hostel (verified hostel)' })).toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });
 
@@ -110,7 +110,7 @@ describe('PinPopup', () => {
     renderPopup();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Report pin' });
+    const dialog = screen.getByRole('dialog', { name: 'Report this pin' });
     await userEvent.type(dialog.querySelector('textarea')!, '  spam  ');
     await userEvent.click(screen.getByRole('button', { name: 'Submit report' }));
     expect(reportPin).toHaveBeenCalledWith('pin-1', 'spam');
@@ -174,4 +174,24 @@ describe('PinPopup', () => {
     expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });
+
+  it('moves a saved place into a trip list, or a new one', async () => {
+    const onChange = vi.fn();
+    const onCreate = vi.fn();
+    renderPopup({
+      isSavedOnMyMap: true,
+      listPicker: { lists: [{ id: 'l1', name: 'Lisbon, March' }], currentListId: null, onChange, onCreate },
+    });
+    const select = screen.getByRole('combobox', { name: 'Trip list' });
+    await userEvent.selectOptions(select, 'l1');
+    expect(onChange).toHaveBeenCalledWith('l1');
+    await userEvent.selectOptions(select, '＋ New list…');
+    expect(onCreate).toHaveBeenCalled();
+  });
+
+  it('has no trip-list picker until the place is saved', () => {
+    renderPopup();
+    expect(screen.queryByRole('combobox', { name: 'Trip list' })).not.toBeInTheDocument();
+  });
 });
+

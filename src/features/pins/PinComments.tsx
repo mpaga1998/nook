@@ -8,6 +8,9 @@ import {
 } from './commentsApi';
 import { checkContent } from '../../lib/moderation';
 import { imgAvatar } from '../../lib/imageTransforms';
+import { toast } from 'sonner';
+import { ReportDialog } from '../../components/ReportDialog';
+import { reportComment, reportErrorMessage } from '../profile/safetyApi';
 
 /**
  * 5.5: Comments thread for a pin, rendered inside PinPopup.
@@ -39,6 +42,7 @@ export function PinComments({ pinId, currentUserId, onOpenProfile }: PinComments
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [reporting, setReporting] = useState<PinComment | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -156,10 +160,30 @@ export function PinComments({ pinId, currentUserId, onOpenProfile }: PinComments
               comment={c}
               isMine={c.authorId === currentUserId}
               onDelete={handleDelete}
+              onReport={currentUserId && c.authorId !== currentUserId ? setReporting : undefined}
               onOpenProfile={onOpenProfile}
             />
           ))}
         </ul>
+      )}
+
+      {reporting && (
+        <ReportDialog
+          title="Report this comment"
+          message="Tell us what's wrong with it. Admins review every report."
+          placeholder="e.g. Harassment, spam, hateful…"
+          requireReason
+          onCancel={() => setReporting(null)}
+          onSubmit={async (reason) => {
+            try {
+              await reportComment(reporting.id, reason);
+              setReporting(null);
+              toast.success('Report sent. Thanks for keeping nook kind.');
+            } catch (err) {
+              toast.error(reportErrorMessage(err));
+            }
+          }}
+        />
       )}
     </div>
   );
@@ -169,11 +193,14 @@ function CommentRow({
   comment,
   isMine,
   onDelete,
+  onReport,
   onOpenProfile,
 }: {
   comment: PinComment;
   isMine: boolean;
   onDelete: (id: string) => void;
+  /** Set for signed-in readers on other people's comments. */
+  onReport?: (comment: PinComment) => void;
   onOpenProfile?: (handle: string) => void;
 }) {
   const displayName =
@@ -222,6 +249,16 @@ function CommentRow({
               aria-label="Delete comment"
             >
               Delete
+            </button>
+          )}
+          {!isMine && onReport && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onReport(comment); }}
+              className="ml-auto text-[11px] text-gray-500 hover:text-red-600 bg-transparent border-none p-0 outline-none cursor-pointer"
+              aria-label={`Report comment by ${displayName}`}
+            >
+              Report
             </button>
           )}
         </div>

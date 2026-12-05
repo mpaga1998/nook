@@ -10,6 +10,9 @@ import {
   type PublicProfile,
 } from './publicProfileApi';
 import { followUser, isFollowing, unfollowUser } from './followApi';
+import { blockUser, isBlocked, reportErrorMessage, reportProfile, unblockUser } from './safetyApi';
+import { ReportDialog } from '../../components/ReportDialog';
+import { useConfirm } from '../../components/dialogContext';
 import { track } from '../../lib/analytics';
 import { supabase } from '../../lib/supabaseClient';
 import { imgAvatar, imgThumbnail } from '../../lib/imageTransforms';
@@ -53,6 +56,9 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [following, setFollowing] = useState<boolean | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const confirm = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,12 +73,14 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
 
       // Pins + itineraries can fetch in parallel — they're both anon reads.
       // The follow check needs the profile id, so it joins this batch too.
-      const [pinsData, itinData, viewerData, followingData] = await Promise.all([
+      const [pinsData, itinData, viewerData, followingData, blockedData] = await Promise.all([
         fetchPublicPinsByUserId(profileData.id),
         fetchPublicItinerariesByUserId(profileData.id),
         supabase.auth.getUser(),
         isFollowing(profileData.id),
+        isBlocked(profileData.id),
       ]);
+      setBlocked(blockedData);
       setPins(pinsData);
       setItineraries(itinData);
       setViewerId(viewerData.data.user?.id ?? null);
@@ -130,6 +138,33 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
     }
   }, [profile, viewerId, following, followBusy]);
 
+  const handleToggleBlock = useCallback(async () => {
+    if (!profile || !viewerId || viewerId === profile.id) return;
+    const name = `@${profile.handle}`;
+    if (!blocked) {
+      const ok = await confirm({
+        title: `Block ${name}?`,
+        message:
+          "You won't see their pins or comments, and you'll stop following each other. They can't follow you or comment on your pins. They aren't told.",
+        confirmLabel: 'Block',
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      if (blocked) {
+        await unblockUser(profile.id);
+        toast.success(`Unblocked ${name}`);
+      } else {
+        await blockUser(profile.id);
+        toast.success(`Blocked ${name}`);
+      }
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Something went wrong');
+    }
+  }, [profile, viewerId, blocked, confirm, load]);
+
   // Profile not-found takes over the whole page so the user lands on a clear
   // message instead of staring at an empty layout.
   if (!loading && !profile && !error) {
@@ -159,7 +194,17 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
               following={following}
               followBusy={followBusy}
               onToggleFollow={handleToggleFollow}
+              blocked={blocked}
             />
+
+            {viewerId && viewerId !== profile.id && (
+              <SafetyBar
+                handle={profile.handle}
+                blocked={blocked}
+                onToggleBlock={handleToggleBlock}
+                onReport={() => setReportOpen(true)}
+              />
+            )}
 
             <Section
               title="Pins"
@@ -197,6 +242,25 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
         ) : null}
       </main>
 
+      {reportOpen && profile && (
+        <ReportDialog
+          title={`Report @${profile.handle}`}
+          message="Tell us what's wrong with this profile. Admins review every report."
+          placeholder="e.g. Fake account, harassment, spam…"
+          requireReason
+          onCancel={() => setReportOpen(false)}
+          onSubmit={async (reason) => {
+            try {
+              await reportProfile(profile.id, reason);
+              setReportOpen(false);
+              toast.success('Report sent. Thanks for keeping nook kind.');
+            } catch (err) {
+              toast.error(reportErrorMessage(err));
+            }
+          }}
+        />
+      )}
+
       {openItinerary && (
         <ItineraryDetailModal itinerary={openItinerary} onClose={() => setOpenItinerary(null)} />
       )}
@@ -205,6 +269,42 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
 }
 
 // ───────────────────────────── Sub-components ─────────────────────────────
+
+function SafetyBar({
+  handle,
+  blocked,
+  onToggleBlock,
+  onReport,
+}: {
+  handle: string;
+  blocked: boolean;
+  onToggleBlock: () => void;
+  onReport: () => void;
+}) {
+  return (
+    <div className="-mt-4 mb-6 flex items-center gap-3 flex-wrap text-xs text-gray-500 px-1">
+      {blocked && (
+        <span className="text-gray-700">
+          You blocked @{handle}. You won't see their pins or comments.
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onToggleBlock}
+        className="underline hover:text-gray-900 bg-transparent border-none p-0 cursor-pointer"
+      >
+        {blocked ? 'Unblock' : 'Block'}
+      </button>
+      <button
+        type="button"
+        onClick={onReport}
+        className="underline hover:text-gray-900 bg-transparent border-none p-0 cursor-pointer"
+      >
+        Report profile
+      </button>
+    </div>
+  );
+}
 
 function Header({ onBack }: { onBack: () => void }) {
   return (
@@ -229,7 +329,9 @@ function ProfileHeader({
   following,
   followBusy,
   onToggleFollow,
+  blocked,
 }: {
+  blocked: boolean;
   profile: PublicProfile;
   pinCount: number;
   itineraryCount: number;
@@ -261,7 +363,7 @@ function ProfileHeader({
   //
   // Anonymous visitors still see the counts — they're public — they just
   // don't get an action surface.
-  const showFollowButton = viewerId !== null && viewerId !== profile.id;
+  const showFollowButton = viewerId !== null && viewerId !== profile.id && !blocked;
 
   return (
     <section className="bg-white rounded-2xl border border-black/[0.08] p-5 mb-6 shadow-sm">
@@ -288,8 +390,11 @@ function ProfileHeader({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xl font-bold truncate">{displayName}</h2>
                 {profile.role === 'hostel' && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
-                    Hostel
+                  <span
+                    className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold"
+                    title="nook checked that this account belongs to the hostel"
+                  >
+                    ✓ Verified hostel
                   </span>
                 )}
               </div>

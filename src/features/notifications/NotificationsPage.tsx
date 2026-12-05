@@ -11,6 +11,7 @@ import {
   type NotificationKind,
 } from './notificationsApi';
 import { imgAvatar } from '../../lib/imageTransforms';
+import { PushSettings } from './PushSettings';
 
 /**
  * 5.4: /notifications inbox.
@@ -155,6 +156,7 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
       </header>
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
+        <PushSettings />
         {error && items.length > 0 && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
             ❌ {error}

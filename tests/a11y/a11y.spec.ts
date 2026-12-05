@@ -50,6 +50,18 @@ test.describe('axe: signed out', () => {
     await page.getByRole('heading').first().waitFor();
     await expectNoSeriousViolations(page, 'privacy');
   });
+
+  test('measurement consent banner', async ({ page }) => {
+    await stubSupabase(page, false);
+    await page.addInitScript(() => localStorage.removeItem('nook_consent_v1'));
+    await page.goto('/');
+    const banner = page.getByRole('region', { name: 'Privacy choice' });
+    await banner.waitFor();
+    await expectNoSeriousViolations(page, 'consent banner');
+    await banner.getByRole('button', { name: 'No thanks' }).click();
+    await expect(banner).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('nook_consent_v1'))).toBe('essential');
+  });
 });
 
 test.describe('axe: signed in', () => {
@@ -102,6 +114,15 @@ test.describe('axe: signed in', () => {
     await expect(opener).toBeFocused();
   });
 
+  test('hostel application page', async ({ page }) => {
+    await stubSupabase(page, true);
+    await page.goto('/hostels/apply');
+    await page.getByRole('button', { name: 'Apply' }).waitFor();
+    await expectNoSeriousViolations(page, 'hostel apply');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText("Add the hostel's website, like hostelname.com.")).toBeVisible();
+  });
+
   test('feed (no follows)', async ({ page }) => {
     await stubSupabase(page, true);
     await page.goto('/feed');
@@ -136,6 +157,28 @@ test.describe('axe: signed in', () => {
     await expect(page).toHaveURL(/\/map$/);
     await expect(dialog.getByRole('button', { name: /Screenshot/ })).toBeVisible();
     await expectNoSeriousViolations(page, 'import dialog');
+  });
+
+  test('My Map trip lists', async ({ page }) => {
+    const user = '00000000-0000-4000-8000-000000000001';
+    await stubSupabase(page, true, {
+      trip_lists: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001', user_id: user, name: 'Lisbon, March', created_at: '2026-12-05T10:00:00Z' }],
+      saved_places: [{
+        id: 'bbbbbbbb-0000-4000-8000-000000000001', user_id: user, pin_id: null, title: 'Miradouro da Graça',
+        note: null, category: 'viewpoint', lat: 38.716, lng: -9.131, city: 'Lisbon', country: 'Portugal',
+        source: 'manual', source_url: null, source_author: null, visited: false,
+        created_at: '2026-12-05T10:00:00Z', list_id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      }],
+    });
+    await page.goto('/feed');
+    await page.getByRole('button', { name: 'Explore the map' }).click();
+    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('button', { name: /My Map/ }).first().click();
+    await page.keyboard.press('Escape');
+    const lists = page.getByRole('group', { name: 'Trip lists' });
+    await lists.getByRole('button', { name: /Lisbon, March · 1/ }).click();
+    await expect(page.getByRole('button', { name: 'Plan a trip from Lisbon, March' })).toBeEnabled();
+    await expectNoSeriousViolations(page, 'My Map trip lists');
   });
 
   test('map overlay', async ({ page }) => {

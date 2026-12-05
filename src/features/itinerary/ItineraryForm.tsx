@@ -87,15 +87,17 @@ export interface ItineraryFormProps {
   userRole?: 'traveler' | 'hostel' | null;
   /** C4.2: pre-fills the "places to visit" textarea, e.g. from My Map saved places. */
   initialAttractions?: string;
+  /** Batch 10: pre-fills "Where are you going?", e.g. the main city of a trip list. */
+  initialDestination?: string;
 }
 
-export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttractions }: ItineraryFormProps) {
+export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttractions, initialDestination }: ItineraryFormProps) {
   // Treat unknown / loading role as traveler so we don't make travelers
   // wait an extra render to see the wedge picker.
   const showTripType = userRole !== 'hostel';
   const [arrivalDate, setArrivalDate] = useState('');
   const [arrivalTime, setArrivalTime] = useState<'morning' | 'afternoon' | 'night' | ''>('');
-  const [arrivalLocation, setArrivalLocation] = useState('');
+  const [arrivalLocation, setArrivalLocation] = useState(initialDestination ?? '');
   const [departureDate, setDepartureDate] = useState('');
   const [departureTime, setDepartureTime] = useState<'morning' | 'afternoon' | 'night' | ''>('');
   const [departureLocation, setDepartureLocation] = useState('');

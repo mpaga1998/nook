@@ -6,10 +6,36 @@
 export function MapEmptyState({
   onPlanTrip,
   onDropPin,
+  hostels,
+  onApplyHostel,
 }: {
   onPlanTrip: () => void;
   onDropPin: () => void;
+  /** The 🏫 Hostels filter is on: invite hostels instead. */
+  hostels?: boolean;
+  onApplyHostel?: () => void;
 }) {
+  if (hostels) {
+    return (
+      <div className="absolute inset-x-0 bottom-24 flex justify-center px-4 pointer-events-none z-10">
+        <div className="pointer-events-auto w-full max-w-[340px] bg-white rounded-2xl shadow-md border border-black/[0.08] p-4 flex flex-col gap-3">
+          <div>
+            <p className="text-sm font-semibold text-ink">No hostel pins here yet.</p>
+            <p className="text-xs text-gray-600 mt-0.5">
+              Hostels pin the spots they send their guests to. Run a hostel? Get a verified hostel account, free.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onApplyHostel}
+            className="px-3 py-2 rounded-xl bg-brand-700 text-white text-sm font-medium hover:bg-brand-800 active:scale-[0.98] transition-transform"
+          >
+            🏫 Apply as a hostel
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     // Outer wrapper: pointer-events-none so the transparent gutter around
     // the card never swallows map touches. The card itself re-enables them.
