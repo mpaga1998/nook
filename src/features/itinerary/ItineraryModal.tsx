@@ -127,6 +127,20 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
     }
   };
 
+  const handleRegenerateDay = async (day: number) => {
+    const wish = await prompt({
+      title: `🔁 New plan for day ${day}`,
+      message: 'Want anything different? Leave it empty for a fresh mix of places.',
+      placeholder: 'e.g. more street food, a rainy-day plan',
+      confirmLabel: 'Rewrite day',
+      maxLength: 200,
+      allowEmpty: true,
+    });
+    if (wish === null) return;
+    const ok = await draft.regenerateDay(day, wish || undefined);
+    if (ok) toast.success(`Day ${day} rewritten`);
+  };
+
   const { step, markdown, error } = draft;
 
   return (
@@ -189,7 +203,13 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
           )}
 
           {(step === 'streaming' || step === 'result') && (
-            <ItineraryPreview markdown={markdown} isStreaming={step === 'streaming'} />
+            <ItineraryPreview
+              markdown={markdown}
+              isStreaming={step === 'streaming'}
+              onRegenerateDay={step === 'result' ? handleRegenerateDay : undefined}
+              regeneratingDay={draft.regeneratingDay}
+              dayError={draft.dayError}
+            />
           )}
         </div>
 
@@ -201,7 +221,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
             <>
               <button
                 onClick={handleSaveItinerary}
-                disabled={isSaving}
+                disabled={isSaving || draft.regeneratingDay !== null}
                 className={`flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] text-slate-900 font-semibold text-sm min-h-[44px] ${isSaving ? 'bg-gray-200 cursor-not-allowed opacity-60' : 'bg-white cursor-pointer'}`}
               >
                 {isSaving ? '💾 Saving...' : '📌 Save to Profile'}

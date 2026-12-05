@@ -69,6 +69,7 @@ function PromptDialog({
   confirmLabel = "OK",
   cancelLabel = "Cancel",
   maxLength,
+  allowEmpty = false,
   onSubmit,
   onCancel,
 }: PromptOptions & {
@@ -88,7 +89,7 @@ function PromptDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = value.trim();
-    if (!trimmed) {
+    if (!trimmed && !allowEmpty) {
       // Empty input = cancel. Matches window.prompt behavior when the user
       // clears the field and hits OK.
       onCancel();

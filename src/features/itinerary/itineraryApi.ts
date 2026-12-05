@@ -38,9 +38,18 @@ async function getAccessToken(): Promise<string> {
  */
 const STREAM_ERROR_MARKER = '__ITINERARY_ERROR__:';
 
+/** Ask the planner to rewrite one day of an existing itinerary. */
+export interface RegenerateDayBody {
+  day: number;
+  current: string;
+  otherPlaces: string[];
+  request?: string;
+}
+
 export async function generateItinerary(
   input: ItineraryInput,
-  onToken?: (delta: string, accumulated: string) => void
+  onToken?: (delta: string, accumulated: string) => void,
+  regenerateDay?: RegenerateDayBody,
 ): Promise<string> {
   console.log('Fetching from:', `${API_BASE}/itinerary`);
 
@@ -56,7 +65,7 @@ export async function generateItinerary(
           Accept: 'text/plain',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(input),
+        body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : input),
       });
 
       console.log('Response status (stream):', response.status);
@@ -111,7 +120,7 @@ export async function generateItinerary(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(input),
+      body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : input),
     });
 
     console.log('Response status:', response.status);

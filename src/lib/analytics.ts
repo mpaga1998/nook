@@ -15,6 +15,7 @@ export type AnalyticsEvent =
   | 'pin_created'
   | 'itinerary_generated'
   | 'itinerary_saved'
+  | 'itinerary_day_regenerated'
   | 'follow_added'
   | 'pin_reported'
   | 'pin_shared';

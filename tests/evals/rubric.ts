@@ -7,6 +7,8 @@
 
 import type { EvalCase } from './cases.js';
 import { BANNED_VOCAB } from '../../api/lib/itineraryStyle.js';
+import { maxItineraryChars, MAX_CHARS_PER_DAY, tripDays } from '../../api/lib/itineraryBudget.js';
+import { splitItinerary, venueNames } from '../../src/features/itinerary/itinerarySections.js';
 
 export interface CheckResult {
   name: string;
@@ -109,6 +111,64 @@ export function checkExpectedCities(output: string, cities: string[]): CheckResu
   };
 }
 
+/** Short enough to read on a phone: the prompt's LENGTH BUDGET. */
+export function checkLengthBudget(output: string, days: number): CheckResult {
+  const max = maxItineraryChars(days);
+  const perDay = Math.round(output.length / days);
+  return {
+    name: 'withinLengthBudget',
+    pass: output.length <= max,
+    detail: `${output.length} chars, ~${perDay}/day (max ${max})`,
+  };
+}
+
+/** One `## Day N` section per day, in order, then Smart tips — the preview folds on these. */
+export function checkDaySections(output: string, days: number): CheckResult {
+  const { sections } = splitItinerary(output);
+  const dayNums = sections.map((s) => s.day).filter((d): d is number => d !== null);
+  const expected = Array.from({ length: days }, (_, i) => i + 1);
+  const inOrder = dayNums.length === days && dayNums.every((d, i) => d === expected[i]);
+  const hasTips = sections.some((s) => /smart tips/i.test(s.heading));
+  return {
+    name: 'hasDaySections',
+    pass: inOrder && hasTips,
+    detail: `days [${dayNums.join(', ')}] of ${days}${hasTips ? ', Smart tips' : ', no Smart tips'}`,
+  };
+}
+
+/** A rewritten day: one `## Day N` section, short, linked, new places, clean words. */
+export function scoreRegeneratedDay(output: string, day: number, previous: string): CheckResult[] {
+  const { intro, sections } = splitItinerary(output);
+  const single = sections.length === 1 && sections[0].day === day && intro.trim() === '';
+  const links = venueNames(output);
+  const before = new Set(venueNames(previous));
+  const fresh = links.filter((n) => !before.has(n)).length;
+  const lower = output.toLowerCase();
+  const banned = BANNED_VOCAB.filter((w) => lower.includes(w));
+  return [
+    {
+      name: 'regen:singleDay',
+      pass: single,
+      detail: `${sections.length} section(s): ${sections.map((s) => s.heading).join(' | ')}${intro.trim() ? ' + text before the header' : ''}`,
+    },
+    {
+      name: 'regen:length',
+      pass: output.length <= MAX_CHARS_PER_DAY + 400,
+      detail: `${output.length} chars`,
+    },
+    {
+      name: 'regen:newPlaces',
+      pass: links.length >= 3 && fresh >= Math.ceil(links.length / 2),
+      detail: `${fresh} of ${links.length} places are new`,
+    },
+    {
+      name: 'regen:noBannedVocab',
+      pass: banned.length === 0,
+      detail: banned.length ? `Found: ${banned.join(', ')}` : undefined,
+    },
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // Aggregate scorer
 // ---------------------------------------------------------------------------
@@ -121,6 +181,8 @@ export function scoreOutput(output: string, evalCase: EvalCase): CheckResult[] {
     checkMinLength(output),
     checkArrivalDate(output, evalCase.input.arrival.date),
     checkExpectedCities(output, evalCase.expectedCities),
+    checkLengthBudget(output, tripDays(evalCase.input)),
+    checkDaySections(output, tripDays(evalCase.input)),
   ];
 
   if (evalCase.forbiddenStrings?.length) {

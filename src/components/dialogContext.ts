@@ -46,6 +46,8 @@ export type PromptOptions = {
   cancelLabel?: string;
   /** Max length enforced on the input. */
   maxLength?: number;
+  /** Submit an empty field as "" instead of treating it as cancel. */
+  allowEmpty?: boolean;
 };
 
 export type PromptFn = (opts: PromptOptions) => Promise<string | null>;
