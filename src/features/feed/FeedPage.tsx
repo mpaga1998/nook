@@ -115,7 +115,7 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
       </div>
 
       {tab === 'for_you' ? (
-        <ForYou />
+        <ForYou onOpenMap={onOpenMap} />
       ) : (
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
         {error && pins.length > 0 && (
@@ -166,7 +166,7 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
 
 // ───────────────────────────── For you ─────────────────────────────
 
-function ForYou() {
+function ForYou({ onOpenMap }: { onOpenMap: () => void }) {
   const [data, setData] = useState<Discovery | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -191,6 +191,8 @@ function ForYou() {
         <FeedSkeleton />
       ) : error && !data ? (
         <LoadError message={error} onRetry={load} />
+      ) : data && data.fresh.length === 0 && data.popular.length === 0 && data.suggestions.length === 0 ? (
+        <NoFollowsEmpty onOpenMap={onOpenMap} />
       ) : data ? (
         <>
           <PinStrip

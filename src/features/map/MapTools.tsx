@@ -213,10 +213,10 @@ export function PinListPanel({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={`List of pins in view (${visible.length})`}
+        title="List of pins in view"
         className="absolute right-4 bottom-[11.5rem] z-10 h-10 px-3 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.22)] border border-black/[0.08] flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:bg-gray-50 cursor-pointer"
       >
-        <span aria-hidden="true">☰</span> {visible.length}
+        <span aria-hidden="true">☰</span> List {visible.length}
       </button>
 
       {open && (

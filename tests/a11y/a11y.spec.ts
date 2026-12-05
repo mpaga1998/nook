@@ -106,7 +106,10 @@ test.describe('axe: signed in', () => {
     await stubSupabase(page, true);
     await page.goto('/feed');
     await page.getByText(/feed is waiting|Nothing new yet/).waitFor();
-    await expectNoSeriousViolations(page, 'feed');
+    await expectNoSeriousViolations(page, 'feed: for you');
+    await page.getByRole('tab', { name: 'Following' }).click();
+    await page.getByText(/feed is waiting|Nothing new yet/).waitFor();
+    await expectNoSeriousViolations(page, 'feed: following');
   });
 
   test('notifications (empty)', async ({ page }) => {
