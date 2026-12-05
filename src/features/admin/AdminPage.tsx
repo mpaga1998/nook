@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useConfirm } from '../../components/dialogContext';
+import { useConfirm, usePrompt } from '../../components/dialogContext';
 import { imgThumbnail } from '../../lib/imageTransforms';
 import {
   applyAdminAction,
   applyReportAction,
+  decideHostelApplication,
   fetchAdminPins,
   type AdminAction,
   type AdminContentReport,
+  type AdminHostelApplication,
+  type HostelDecision,
   type AdminPin,
   type AdminPinsResponse,
   type ReportAction,
@@ -34,6 +37,7 @@ interface AdminPageProps {
 
 export function AdminPage({ onBack }: AdminPageProps) {
   const confirm = useConfirm();
+  const prompt = usePrompt();
   const [data, setData] = useState<AdminPinsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +133,40 @@ export function AdminPage({ onBack }: AdminPageProps) {
     [confirm, reload],
   );
 
+  const handleHostel = useCallback(
+    async (app: AdminHostelApplication, decision: HostelDecision) => {
+      let note: string | undefined;
+      if (decision === 'approve') {
+        const ok = await confirm({
+          title: `Approve ${app.hostelName}?`,
+          message: `${app.applicantLabel} becomes a verified hostel. Their pins get the hostel badge right away.`,
+          confirmLabel: 'Approve',
+          destructive: false,
+        });
+        if (!ok) return;
+      } else {
+        const typed = await prompt({
+          title: `Reject ${app.hostelName}?`,
+          message: 'Tell them why. They see this note and can apply again.',
+          placeholder: "e.g. We couldn't reach the hostel through its website.",
+          confirmLabel: 'Reject',
+          maxLength: 500,
+          allowEmpty: true,
+        });
+        if (typed === null) return;
+        note = typed;
+      }
+      try {
+        await decideHostelApplication(app.id, decision, note);
+        toast.success(decision === 'approve' ? `${app.hostelName} is now a verified hostel` : 'Application rejected');
+        await reload();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Action failed');
+      }
+    },
+    [confirm, prompt, reload],
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 text-ink">
       <header className="sticky top-0 z-10 flex items-center gap-3 px-5 py-3 bg-white border-b border-black/[0.08]">
@@ -148,6 +186,8 @@ export function AdminPage({ onBack }: AdminPageProps) {
               <span>{data.hidden.length} hidden</span>
               <span>·</span>
               <span>{data.reports.length} other reports</span>
+              <span>·</span>
+              <span>{data.hostelApplications.length} hostel applications</span>
             </>
           )}
           <button
@@ -210,6 +250,12 @@ export function AdminPage({ onBack }: AdminPageProps) {
             )}
           />
         </div>
+
+        <HostelApplicationsSection
+          applications={data?.hostelApplications ?? []}
+          loading={loading && !data}
+          onDecide={handleHostel}
+        />
 
         <ReportsSection
           reports={data?.reports ?? []}
@@ -356,6 +402,68 @@ function ReportsSection({
                       Hide their pins
                     </button>
                   )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function HostelApplicationsSection({
+  applications,
+  loading,
+  onDecide,
+}: {
+  applications: AdminHostelApplication[];
+  loading: boolean;
+  onDecide: (app: AdminHostelApplication, decision: HostelDecision) => void;
+}) {
+  const btn = 'px-3 py-1.5 rounded-md text-xs font-semibold';
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-1">
+        Hostel applications {applications.length > 0 && <span>({applications.length})</span>}
+      </h2>
+      <p className="text-xs text-gray-500 mb-3">
+        Check the website is a real hostel in that city and that the applicant can be reached through it before approving.
+      </p>
+      {loading ? (
+        <div className="h-24 rounded-xl bg-gray-200 animate-pulse" />
+      ) : applications.length === 0 ? (
+        <p className="text-sm text-gray-500 italic">No hostel applications waiting.</p>
+      ) : (
+        <ul className="space-y-3">
+          {applications.map((a) => (
+            <li key={a.id} className="bg-white rounded-xl border border-black/[0.08] p-3 shadow-sm">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold m-0">
+                    {a.hostelName} · {a.city}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    by {a.applicantLabel} · {new Date(a.createdAt).toLocaleDateString()}
+                  </p>
+                  <p className="text-xs mt-1.5 break-all">
+                    <a href={a.websiteUrl} target="_blank" rel="noopener noreferrer" className="underline">{a.websiteUrl}</a>
+                    {a.bookingUrl && (
+                      <>
+                        {' · '}
+                        <a href={a.bookingUrl} target="_blank" rel="noopener noreferrer" className="underline">booking page</a>
+                      </>
+                    )}
+                  </p>
+                  {a.message && <p className="text-xs text-gray-700 mt-1.5 whitespace-pre-wrap">{a.message}</p>}
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <button type="button" onClick={() => onDecide(a, 'reject')} className={`${btn} border border-black/15 bg-white`}>
+                    Reject
+                  </button>
+                  <button type="button" onClick={() => onDecide(a, 'approve')} className={`${btn} bg-green-600 text-white hover:bg-green-700`}>
+                    Approve
+                  </button>
                 </div>
               </div>
             </li>

@@ -762,6 +762,11 @@ export function MapView({
 
           {!loading && !savedPlacesHook.loading && mapRef.current && displayPins.length === 0 && !emptyStateDismissed && (
             <MapEmptyState
+              hostels={mapType === 'hostels'}
+              onApplyHostel={() => {
+                if (isGuest) requireSignIn('apply as a hostel');
+                else navigate('/hostels/apply');
+              }}
               onPlanTrip={() => {
                 if (isGuest) requireSignIn('plan a trip');
                 else setItineraryModalOpen(true);

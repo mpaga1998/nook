@@ -60,6 +60,10 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             other person is never told who blocked or reported them.
           </li>
           <li>
+            <strong>Hostel applications:</strong> if you apply for a hostel account, the hostel's
+            name, city, website, booking page and your message, so an admin can check it.
+          </li>
+          <li>
             <strong>Notification settings:</strong> if you turn on push notifications, we store the
             push address your browser gives us for each device, and which notifications you want.
           </li>

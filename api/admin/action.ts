@@ -5,6 +5,7 @@ import { validateBodySize } from '../lib/validateBodySize.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
+import { cleanReviewNote, isHostelDecision, type HostelDecision } from '../lib/hostelApplications.js';
 import { isReportAction, isUuid, type ReportAction } from '../lib/contentReports.js';
 
 /**
@@ -27,6 +28,13 @@ import { isReportAction, isUuid, type ReportAction } from '../lib/contentReports
  * - dismiss:         mark the report resolved, nothing else changes.
  * - delete_comment:  delete the reported comment (its reports cascade away).
  * - hide_user_pins:  hide every pin by the reported person, resolve the report.
+ *
+ * Or, for hostel applications (batch 13):
+ * Body: { applicationId: string, action: 'approve' | 'reject', note?: string }
+ *
+ * - approve: the account becomes a verified hostel (role, hostel_name from
+ *            the application, hostel_verified_at) and the application closes.
+ * - reject:  the application closes with the note, shown to the applicant.
  *
  * Service-role client bypasses RLS — admin gate already authorized.
  */
@@ -55,7 +63,22 @@ export default async function handler(
 
   if (!validateBodySize(req, res)) return;
 
-  const body = (req.body ?? {}) as { pinId?: unknown; reportId?: unknown; action?: unknown };
+  const body = (req.body ?? {}) as {
+    pinId?: unknown;
+    reportId?: unknown;
+    applicationId?: unknown;
+    action?: unknown;
+    note?: unknown;
+  };
+
+  if (body.applicationId !== undefined) {
+    if (!isUuid(body.applicationId) || !isHostelDecision(body.action)) {
+      res.status(400).json({ success: false, error: 'applicationId and approve or reject are required' });
+      return;
+    }
+    await handleHostelDecision(req, res, admin.id, body.applicationId, body.action, cleanReviewNote(body.note));
+    return;
+  }
 
   if (body.reportId !== undefined) {
     if (!isUuid(body.reportId) || !isReportAction(body.action)) {
@@ -164,6 +187,60 @@ async function handleReportAction(
   } catch (err) {
     captureApiError(err);
     log.error({ err }, 'ADMIN: report action failed');
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Action failed',
+    });
+  }
+}
+
+async function handleHostelDecision(
+  req: VercelRequest,
+  res: VercelResponse,
+  adminId: string,
+  applicationId: string,
+  decision: HostelDecision,
+  note: string | null,
+): Promise<void> {
+  const log = createLogger(req);
+  try {
+    const supabase = initSupabase();
+    const { data: app, error: readErr } = await supabase
+      .from('hostel_applications')
+      .select('id, user_id, hostel_name, status')
+      .eq('id', applicationId)
+      .maybeSingle();
+    if (readErr) throw readErr;
+    if (!app) {
+      res.status(404).json({ success: false, error: 'Application not found' });
+      return;
+    }
+    if (app.status !== 'pending') {
+      res.status(409).json({ success: false, error: 'This application was already decided' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    if (decision === 'approve') {
+      const { error: profileErr } = await supabase
+        .from('profiles')
+        .update({ role: 'hostel', hostel_name: app.hostel_name.trim(), hostel_verified_at: now })
+        .eq('id', app.user_id);
+      if (profileErr) throw profileErr;
+    }
+
+    const { error: closeErr } = await supabase
+      .from('hostel_applications')
+      .update({ status: decision === 'approve' ? 'approved' : 'rejected', review_note: note, reviewed_at: now })
+      .eq('id', applicationId)
+      .eq('status', 'pending');
+    if (closeErr) throw closeErr;
+
+    log.info({ adminId, applicationId, decision }, 'ADMIN: Hostel application decided');
+    res.status(200).json({ success: true });
+  } catch (err) {
+    captureApiError(err);
+    log.error({ err }, 'ADMIN: hostel decision failed');
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : 'Action failed',

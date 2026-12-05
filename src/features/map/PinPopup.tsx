@@ -214,13 +214,13 @@ export function PinPopup({
               className="px-2 py-1 rounded-full bg-brand/10 text-xs cursor-pointer border-none hover:bg-brand/20 transition-colors"
             >
               {pin.createdByType === "hostel"
-                ? `Recommended by ${pin.createdByLabel}`
+                ? `✓ Recommended by ${pin.createdByLabel} (verified hostel)`
                 : `Pinned by ${pin.createdByLabel}`}
             </button>
           ) : (
             <span className="px-2 py-1 rounded-full bg-brand/10 text-xs">
               {pin.createdByType === "hostel"
-                ? `Recommended by ${pin.createdByLabel}`
+                ? `✓ Recommended by ${pin.createdByLabel} (verified hostel)`
                 : `Pinned by ${pin.createdByLabel}`}
             </span>
           )}

@@ -390,8 +390,11 @@ function ProfileHeader({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xl font-bold truncate">{displayName}</h2>
                 {profile.role === 'hostel' && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
-                    Hostel
+                  <span
+                    className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold"
+                    title="nook checked that this account belongs to the hostel"
+                  >
+                    ✓ Verified hostel
                   </span>
                 )}
               </div>

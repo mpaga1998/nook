@@ -550,6 +550,7 @@ export type Database = {
           following_count: number
           handle: string | null
           hostel_name: string | null
+          hostel_verified_at: string | null
           id: string
           is_admin: boolean
           last_name: string | null
@@ -570,6 +571,7 @@ export type Database = {
           following_count?: number
           handle?: string | null
           hostel_name?: string | null
+          hostel_verified_at?: string | null
           id: string
           is_admin?: boolean
           last_name?: string | null
@@ -590,6 +592,7 @@ export type Database = {
           following_count?: number
           handle?: string | null
           hostel_name?: string | null
+          hostel_verified_at?: string | null
           id?: string
           is_admin?: boolean
           last_name?: string | null
@@ -713,6 +716,56 @@ export type Database = {
         }
         Relationships: []
       }
+      hostel_applications: {
+        Row: {
+          booking_url: string | null
+          city: string
+          created_at: string
+          hostel_name: string
+          id: string
+          message: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          status: string
+          user_id: string
+          website_url: string
+        }
+        Insert: {
+          booking_url?: string | null
+          city: string
+          created_at?: string
+          hostel_name: string
+          id?: string
+          message?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+          user_id?: string
+          website_url: string
+        }
+        Update: {
+          booking_url?: string | null
+          city?: string
+          created_at?: string
+          hostel_name?: string
+          id?: string
+          message?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+          user_id?: string
+          website_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hostel_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_blocks: {
         Row: {
           blocked_id: string
@@ -825,6 +878,7 @@ export type Database = {
           following_count: number
           handle: string | null
           hostel_name: string | null
+          hostel_verified_at: string | null
           id: string
           is_admin: boolean
           last_name: string | null

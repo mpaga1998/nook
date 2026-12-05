@@ -114,6 +114,15 @@ test.describe('axe: signed in', () => {
     await expect(opener).toBeFocused();
   });
 
+  test('hostel application page', async ({ page }) => {
+    await stubSupabase(page, true);
+    await page.goto('/hostels/apply');
+    await page.getByRole('button', { name: 'Apply' }).waitFor();
+    await expectNoSeriousViolations(page, 'hostel apply');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText("Add the hostel's website, like hostelname.com.")).toBeVisible();
+  });
+
   test('feed (no follows)', async ({ page }) => {
     await stubSupabase(page, true);
     await page.goto('/feed');

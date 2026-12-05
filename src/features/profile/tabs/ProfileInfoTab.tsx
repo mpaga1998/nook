@@ -404,6 +404,15 @@ export function ProfileInfoTab({
           </Field>
         </div>
 
+        <Link
+          to="/hostels/apply"
+          className="mt-4 block px-3 py-2.5 rounded-lg border border-black/[0.08] bg-black/[0.02] text-[13px] text-ink no-underline hover:bg-black/[0.05]"
+        >
+          {profile.role === 'hostel'
+            ? `🏫 ${profile.hostel_name ?? 'Your hostel'} is a verified hostel →`
+            : '🏫 Run a hostel? Get a verified hostel account →'}
+        </Link>
+
         {err && <div className="mt-3 text-[crimson] text-[13px]">{err}</div>}
         {msg && <div className="mt-3 text-green-700 text-[13px]">{msg}</div>}
       </div>

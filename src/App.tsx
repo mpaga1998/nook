@@ -42,6 +42,8 @@ const NotificationsPage = lazy(() => import("./features/notifications/Notificati
   .then(m => ({ default: m.NotificationsPage })));
 const ItineraryMapPage  = lazy(() => import("./features/itinerary/ItineraryMapPage")
   .then(m => ({ default: m.ItineraryMapPage })));
+const HostelApplyPage   = lazy(() => import("./features/hostels/HostelApplyPage")
+  .then(m => ({ default: m.HostelApplyPage })));
 const MapLab            = lazy(() => import("./features/dev/MapLab")
   .then(m => ({ default: m.MapLab })));
 
@@ -55,7 +57,7 @@ const noop = () => {};
  * Routes (F24, React Router):
  *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id  /p/:id  /t/:id
  *               /signin?next=<path>  (sign-in page, then back to <path>)
- *   signed in   /  (home)  /feed  /notifications  /admin
+ *   signed in   /  (home)  /feed  /notifications  /admin  /hostels/apply
  *   anything else → 404
  * Signed-out visitors on a signed-in route see the sign-in page at that URL,
  * so a deep link still lands where it pointed once they sign in.
@@ -103,6 +105,7 @@ function AppRoutes() {
         <Route path="/feed" element={<FeedRoute />} />
         <Route path="/notifications" element={<NotificationsRoute />} />
         <Route path="/admin" element={<AdminRoute />} />
+        <Route path="/hostels/apply" element={<HostelApplyRoute />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
@@ -226,6 +229,16 @@ function FeedRoute() {
   return (
     <FeatureErrorBoundary featureName="Feed">
       <FeedPage onBack={goBack} onOpenMap={() => navigate("/map")} />
+    </FeatureErrorBoundary>
+  );
+}
+
+function HostelApplyRoute() {
+  const navigate = useNavigate();
+  const goBack = useGoBack();
+  return (
+    <FeatureErrorBoundary featureName="Hostel accounts">
+      <HostelApplyPage onBack={goBack} onOpenMap={() => navigate("/map")} />
     </FeatureErrorBoundary>
   );
 }

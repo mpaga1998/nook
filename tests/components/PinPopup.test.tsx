@@ -74,7 +74,7 @@ describe('PinPopup', () => {
 
   it('labels hostel pins as recommendations', async () => {
     renderPopup({ pin: makePin({ createdByType: 'hostel', createdByLabel: 'Sun Hostel' }) });
-    expect(screen.getByRole('button', { name: 'Recommended by Sun Hostel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '✓ Recommended by Sun Hostel (verified hostel)' })).toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });
 
