@@ -1,9 +1,15 @@
+// Keep in sync with PIN_CATEGORIES in ./categories.ts and the
+// pins_category_check constraint.
 export type PinCategory =
   | "food"
+  | "cafe"
   | "nightlife"
   | "sight"
-  | "shop"
+  | "viewpoint"
+  | "nature"
   | "beach"
+  | "shop"
+  | "stay"
   | "other";
 
 export type Pin = {
@@ -32,6 +38,10 @@ export type Pin = {
   // Attribution for the photo (e.g. Wikimedia Commons author + licence),
   // shown as a small line under the photo in the popup.
   photoCredit?: string | null;
+  /** Street address or how to find it, written by the author. */
+  address?: string | null;
+  /** When to go ("Sunset", "Weekday mornings"), written by the author. */
+  bestTime?: string | null;
   createdAt: string;
   // A1: attribution for pins created from social imports (B0.1 legal guardrail).
   // Null/absent for organic pins.

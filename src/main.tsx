@@ -4,6 +4,9 @@ import * as Sentry from '@sentry/react'
 import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './App.tsx'
+import { listenForInstallPrompt } from './lib/installHint'
+
+listenForInstallPrompt();
 
 const _sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 if (_sentryDsn) {

@@ -7,6 +7,8 @@ import { Skeleton } from '../../../components/Skeleton';
 import { errorMessage } from '../../../lib/errors';
 import { useNavigate } from 'react-router';
 import { tripPath } from '../../../lib/navigation';
+import { dropOffline, keepOffline, listOfflineTrips } from '../../itinerary/offlineTrips';
+import { supabase } from '../../../lib/supabaseClient';
 
 /** start_date/end_date are nullable in the schema. */
 function formatDay(iso: string | null): string {
@@ -46,6 +48,8 @@ export function SavedItinerariesTab() {
   const [selectedItinerary, setSelectedItinerary] = useState<SavedItinerary | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // True when the list below is the copy saved on this device.
+  const [offlineList, setOfflineList] = useState(false);
 
   useEffect(() => {
     setLoadingItineraries(true);
@@ -55,9 +59,26 @@ export function SavedItinerariesTab() {
         const itineraries = await getMyItineraries();
         console.log('✅ Saved itineraries fetched:', itineraries);
         setSavedItineraries(itineraries);
+        // Keep every trip readable offline.
+        keepOffline(itineraries);
       } catch (e) {
         console.error('❌ Failed to load itineraries:', e);
-        setSavedItineraries([]);
+        // No network: show the copies saved on this device.
+        const { data } = await supabase.auth.getSession();
+        const copies = listOfflineTrips(data.session?.user.id);
+        setOfflineList(copies.length > 0);
+        setSavedItineraries(
+          copies.map((t) => ({
+            ...t,
+            user_id: t.user_id ?? '',
+            created_at: null,
+            updated_at: null,
+            travel_pace: null,
+            budget: null,
+            interests: null,
+            trip_type: null,
+          })) as SavedItinerary[],
+        );
       } finally {
         setLoadingItineraries(false);
       }
@@ -112,6 +133,7 @@ export function SavedItinerariesTab() {
 
     try {
       await deleteItinerary(itineraryId);
+      dropOffline(itineraryId);
       setSavedItineraries(savedItineraries.filter((it) => it.id !== itineraryId));
       toast.success('Itinerary deleted');
       setMsg('Itinerary deleted.');
@@ -188,7 +210,7 @@ export function SavedItinerariesTab() {
 
           <div className="flex gap-2">
             <button onClick={() => navigate(tripPath(selectedItinerary.id))} className={mapBtnClass}>
-              🗺️ Map
+              📖 Open
             </button>
             <button
               onClick={() => {
@@ -222,6 +244,11 @@ export function SavedItinerariesTab() {
 
       {err && <div className="mb-3 text-[crimson] text-[13px]">{err}</div>}
       {msg && <div className="mb-3 text-green-600 text-[13px]">{msg}</div>}
+      {offlineList && (
+        <p role="status" className="m-0 mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
+          📴 You're offline. These are the trips saved on this device.
+        </p>
+      )}
 
       {loadingItineraries ? (
         <div className="flex flex-col gap-3">
@@ -302,7 +329,7 @@ export function SavedItinerariesTab() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <button onClick={() => navigate(tripPath(itinerary.id))} className={mapBtnClass}>
-                  🗺️ Map
+                  📖 Open
                 </button>
                 <button
                   onClick={() => {

@@ -15,8 +15,14 @@ export type AnalyticsEvent =
   | 'pin_created'
   | 'itinerary_generated'
   | 'itinerary_saved'
+  | 'itinerary_day_regenerated'
+  | 'trip_shared'
+  | 'trip_copied'
   | 'follow_added'
-  | 'pin_reported';
+  | 'pin_reported'
+  | 'pin_shared'
+  | 'app_install_prompt'
+  | 'places_imported';
 
 export function track(
   event: AnalyticsEvent,

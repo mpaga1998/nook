@@ -5,6 +5,7 @@ import { track } from '../../lib/analytics';
 import type { Pin, PinCategory } from "../pins/pinTypes";
 import {
   createPin,
+  updatePin,
   deletePin,
   toggleReaction,
   uploadPinImage,
@@ -27,6 +28,7 @@ import { PIN_INTERACTIVE_LAYERS } from "./pinLayerIds";
 import { FilterBar } from "./FilterBar";
 import { MapEmptyState } from "./MapEmptyState";
 import { CompassButton } from "./CompassButton";
+import { MapSearch, NearMeButton, PinListPanel } from "./MapTools";
 import { showImageLightbox } from "./lightbox";
 import { DraftModal, type DraftPin } from "./modals/DraftModal";
 import { MyMapDraftModal, type MyMapDraft } from "./modals/MyMapDraftModal";
@@ -38,6 +40,7 @@ import { useSavedPlaces } from "../savedPlaces/useSavedPlaces";
 import type { SavedPlace } from "../savedPlaces/savedPlacesApi";
 import { useNavigate } from "react-router";
 import { profilePath } from "../../lib/navigation";
+import { getPinLocation } from "../pins/pinApi";
 
 const ITINERARY_FEATURE_ENABLED = true;
 
@@ -70,6 +73,15 @@ type MapViewProps = {
   initialCenter?: { lng: number; lat: number } | null;
   /** Fly to the user's position once the map is ready (home's "Open map"). */
   locateUser?: boolean;
+  /** Open the map on this pin (a shared /p/:id link lands here). */
+  focusPinId?: string | null;
+  /**
+   * Batch 9: open the import dialog on arrival (/map?import=...): a shared
+   * link, "screenshot" for a shared image, or "" for an empty dialog.
+   */
+  importRequest?: string | null;
+  /** Called once the import request is taken, so the URL can drop it. */
+  onImportHandled?: () => void;
 };
 
 /** How long "Open map" waits for a position before staying on the default city. */
@@ -87,7 +99,14 @@ const LOCATE_TIMEOUT_MS = 8000;
  *   - Composes hooks (useMapPins, useSavedPlaces) and passes their slices to
  *     FilterBar and PinLayer.
  */
-export function MapView({ onBack, initialCenter, locateUser = false }: MapViewProps = {}) {
+export function MapView({
+  onBack,
+  initialCenter,
+  locateUser = false,
+  focusPinId = null,
+  importRequest = null,
+  onImportHandled,
+}: MapViewProps = {}) {
   const navigate = useNavigate();
   const mapRef = useRef<MapboxMap | null>(null);
   // Separate state so useMapPins can react when the map becomes available.
@@ -117,8 +136,8 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
     setMapType: setMapTypeRaw,
     activeCategory,
     setActiveCategory,
-    selectedAgeRanges,
-    setSelectedAgeRanges,
+    savedOnly,
+    setSavedOnly,
   } = useMapPins(mapInstance);
 
   const savedPlacesHook = useSavedPlaces(currentUserId);
@@ -156,6 +175,7 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
   const [myMapDraft, setMyMapDraft] = useState<MyMapDraft | null>(null);
   const [itineraryModalOpen, setItineraryModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importInitial, setImportInitial] = useState<string | null>(null);
   const [tipsViewerOpen, setTipsViewerOpen] = useState(false);
   const [viewerTips, setViewerTips] = useState<string[]>([]);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -210,6 +230,51 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
     return () => { cancelled = true; };
   }, [locateUser, initialCenter, mapInstance]);
 
+  // Batch 9: something was shared to nook (share sheet → /share → here).
+  // Guests sign in first; the sign-in page brings them back to this URL.
+  useEffect(() => {
+    if (importRequest === null || sessionLoading) return;
+    if (isGuest) {
+      requireSignIn('import places');
+      return;
+    }
+    setImportInitial(importRequest);
+    setImportModalOpen(true);
+    onImportHandled?.();
+  }, [importRequest, sessionLoading, isGuest, requireSignIn, onImportHandled]);
+
+  // Shared pin link (/map?pin=:id): fly to the pin, then open its popup as
+  // soon as the pins in view include it. Runs once per id.
+  const pendingFocusRef = useRef<string | null>(null);
+  const [focusArmed, setFocusArmed] = useState(false);
+  useEffect(() => {
+    if (!focusPinId || !mapInstance) return;
+    let cancelled = false;
+    getPinLocation(focusPinId)
+      .then((loc) => {
+        if (cancelled) return;
+        if (!loc) {
+          toast.error("That pin isn't on the map any more.");
+          return;
+        }
+        pendingFocusRef.current = focusPinId;
+        setFocusArmed(true);
+        mapInstance.jumpTo({ center: [loc.lng, loc.lat], zoom: 15 });
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Couldn't open that pin. Try again in a moment.");
+      });
+    return () => { cancelled = true; };
+  }, [focusPinId, mapInstance]);
+  useEffect(() => {
+    const id = pendingFocusRef.current;
+    if (!focusArmed || !id || mapType === 'my_map') return;
+    if (!displayPins.some((p) => p.id === id)) return;
+    pendingFocusRef.current = null;
+    setFocusArmed(false);
+    setSelectedPinId(id);
+  }, [focusArmed, displayPins, mapType]);
+
   const handleMapClick = useCallback(async (lngLat: mapboxgl.LngLat) => {
     // Clicking empty map: close popup first, then on a second empty click,
     // open the add-pin modal.
@@ -239,6 +304,8 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
       category: "other",
       tips: [],
       images: [],
+      address: "",
+      bestTime: "",
     });
   }, [requireSignIn]);
 
@@ -255,6 +322,30 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
       console.error("Reaction failed:", e);
     }
   }, [reload, requireSignIn]);
+
+  // Search result or list row: fly to the pin and open its popup.
+  const focusPin = useCallback((pin: Pin) => {
+    setDraft(null);
+    mapRef.current?.flyTo({ center: [pin.lng, pin.lat], zoom: Math.max(mapRef.current.getZoom(), 15), essential: true });
+    setSelectedPinId(pin.id);
+  }, []);
+
+  const handleRequestEdit = useCallback((pin: Pin) => {
+    setSelectedPinId(null);
+    setDraft({
+      lat: pin.lat,
+      lng: pin.lng,
+      title: pin.title,
+      description: pin.description,
+      category: pin.category,
+      tips: pin.tips && pin.tips.length > 0 ? [...pin.tips] : [],
+      images: [],
+      address: pin.address ?? "",
+      bestTime: pin.bestTime ?? "",
+      editingPinId: pin.id,
+      existingImageUrls: [...(pin.imageUrls ?? [])],
+    });
+  }, []);
 
   const handleRequestDelete = useCallback((pin: Pin) => {
     setDeleteConfirmPinId(pin.id);
@@ -277,18 +368,17 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
   // A1: the modal stays OPEN after selection so it can offer "share as a
   // public pin" — it closes itself via its Done button.
   const handlePlaceSelected = useCallback(
-    async (candidate: SocialCandidate, attribution: SocialAttribution) => {
+    async (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => {
       mapRef.current?.flyTo({
         center: [candidate.lng, candidate.lat],
         zoom: 15,
         duration: 900,
       });
       try {
-        const src = attribution.sourceUrl.includes('tiktok')
-          ? 'tiktok'
-          : attribution.sourceUrl.includes('pinterest')
-          ? 'pinterest'
-          : 'manual';
+        const src =
+          platform === 'tiktok' || platform === 'pinterest' || platform === 'instagram'
+            ? platform
+            : 'manual';
         await savedPlacesHook.add({
           title: candidate.name,
           lat: candidate.lat,
@@ -296,7 +386,7 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
           category: candidate.type,
           city: candidate.city,
           source: src,
-          sourceUrl: attribution.sourceUrl,
+          sourceUrl: attribution.sourceUrl || undefined,
           sourceAuthor: attribution.author,
         });
         toast.success(`⭐ ${candidate.name} saved to My Map!`);
@@ -326,6 +416,7 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
         sight: 'sight',
         nightlife: 'nightlife',
         shop: 'shop',
+        accommodation: 'stay',
       };
       const category = CATEGORY_MAP[candidate.type] ?? 'other';
       const sourcePlatform = (['tiktok', 'pinterest', 'instagram'] as const).find(
@@ -338,7 +429,7 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
         category,
         lat: candidate.lat,
         lng: candidate.lng,
-        sourceUrl: attribution.sourceUrl,
+        sourceUrl: attribution.sourceUrl || undefined,
         sourceAuthor: attribution.author,
         sourcePlatform,
       });
@@ -411,12 +502,33 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
       return;
     }
 
-    const imageUrls: string[] = [];
+    const imageUrls: string[] = [...(draft.existingImageUrls ?? [])];
     for (const file of draft.images) {
       // Client-side downscale before upload — same rationale as avatar.
       const compressed = await compressImage(file);
       const url = await uploadPinImage(compressed);
       imageUrls.push(url);
+    }
+
+    if (draft.editingPinId) {
+      try {
+        await updatePin(draft.editingPinId, {
+          title,
+          description: draft.description.trim(),
+          category: draft.category,
+          tips: draft.tips.filter((t) => t.trim()),
+          imageUrls,
+          address: draft.address,
+          bestTime: draft.bestTime,
+        });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn't save your changes.");
+        return;
+      }
+      toast.success('Pin updated');
+      setDraft(null);
+      await reload();
+      return;
     }
 
     await createPin({
@@ -427,6 +539,8 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
       lng: draft.lng,
       tips: draft.tips.filter((t) => t.trim()),
       imageUrls,
+      address: draft.address,
+      bestTime: draft.bestTime,
     });
     track('pin_created', { category: draft.category });
 
@@ -464,8 +578,8 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
           setMapType={setMapType}
           activeCategory={activeCategory}
           setActiveCategory={setActiveCategory}
-          selectedAgeRanges={selectedAgeRanges}
-          setSelectedAgeRanges={setSelectedAgeRanges}
+          savedOnly={savedOnly}
+          setSavedOnly={setSavedOnly}
         />
 
         {/* min-h-0 is required — without it a flex child refuses to shrink
@@ -490,6 +604,7 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
             onShowTips={(tips) => { setViewerTips(tips); setTipsViewerOpen(true); }}
             onShowImages={(urls) => showImageLightbox(urls)}
             onRequestDelete={handleRequestDelete}
+            onRequestEdit={handleRequestEdit}
             isMyMapMode={mapType === 'my_map'}
             visitedSavedIds={visitedSavedIds}
             savedPinIds={savedPlacesHook.savedPinIds}
@@ -498,6 +613,12 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
           />
 
           <CompassButton map={mapInstance} />
+
+          {mapType !== 'my_map' && (
+            <MapSearch map={mapInstance} pins={displayPins} onSelectPin={focusPin} />
+          )}
+          <NearMeButton map={mapInstance} />
+          <PinListPanel map={mapInstance} pins={displayPins} isMobile={isMobile} onSelectPin={focusPin} />
 
           {!loading && !savedPlacesHook.loading && mapRef.current && displayPins.length === 0 && !emptyStateDismissed && (
             <MapEmptyState
@@ -531,7 +652,7 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
 
           {!loading && limitReached && (
             <div
-              className={`absolute top-3 left-3 px-2.5 py-2 rounded-[10px] bg-white/90 border border-black/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${isMobile ? "text-[13px]" : "text-sm"} text-gray-600`}
+              className={`absolute top-16 left-3 px-2.5 py-2 rounded-[10px] bg-white/90 border border-black/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${isMobile ? "text-[13px]" : "text-sm"} text-gray-600`}
             >
               Showing 500 nearest pins — zoom in to see more
             </div>
@@ -569,7 +690,11 @@ export function MapView({ onBack, initialCenter, locateUser = false }: MapViewPr
           {importModalOpen && (
             <FeatureErrorBoundary featureName="Import">
               <ImportFromLinkModal
-                onClose={() => setImportModalOpen(false)}
+                initialRequest={importInitial}
+                onClose={() => {
+                  setImportModalOpen(false);
+                  setImportInitial(null);
+                }}
                 onPlaceSelected={handlePlaceSelected}
                 onShareAsPin={handleShareAsPin}
               />

@@ -42,7 +42,7 @@ export class PlatformUnavailableError extends Error {
 export class UnsupportedPlatformError extends Error {
   constructor(host: string) {
     super(
-      `"${host}" isn't a supported platform. Paste a TikTok or Pinterest URL.`
+      `"${host}" isn't a supported link. Paste a TikTok or Pinterest link, or use a screenshot.`
     );
     this.name = 'UnsupportedPlatformError';
   }
@@ -160,8 +160,8 @@ export async function fetchSocialMetadata(url: string): Promise<SocialMetadata> 
     case 'instagram':
       throw new PlatformUnavailableError(
         'instagram',
-        'Instagram requires a Meta API token that nook doesn\'t have yet. ' +
-        'Paste a TikTok or Pinterest link instead — Instagram support is coming.'
+        "Instagram doesn't let apps read its posts from a link. " +
+        'Take a screenshot of the post and use "Screenshot" instead.'
       );
 
     default:

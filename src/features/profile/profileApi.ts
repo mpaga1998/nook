@@ -187,3 +187,29 @@ export async function deleteItinerary(itineraryId: string): Promise<void> {
 
   if (deleteError) throw deleteError;
 }
+/**
+ * True when the signed-in account still has to confirm it is 18+ and accept
+ * the terms (Google sign-ins, which skip the signup form). A database that
+ * doesn't have the columns yet (migration not run) never blocks anyone.
+ */
+export async function needsAdultConfirmation(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("get_my_profile").maybeSingle();
+  if (error || !data) return false;
+  const row = data as Partial<Tables<"profiles">>;
+  if (!("adult_confirmed_at" in row)) return false;
+  return row.adult_confirmed_at == null || row.terms_accepted_at == null;
+}
+
+/** Record the 18+ confirmation and terms acceptance (the DB stamps the time). */
+export async function confirmAdultAndTerms(): Promise<void> {
+  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  if (userErr) throw userErr;
+  const user = userData.user;
+  if (!user) throw new Error("Not authenticated");
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ adult_confirmed_at: now, terms_accepted_at: now })
+    .eq("id", user.id);
+  if (error) throw error;
+}

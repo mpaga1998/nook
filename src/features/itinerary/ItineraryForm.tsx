@@ -106,6 +106,9 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
   const [budget, setBudget] = useState<'budget' | 'mid-range' | 'luxury'>('mid-range');
   const [notes, setNotes] = useState('');
   const [tripType, setTripType] = useState<TripType | ''>('');
+  // Only destination, dates and budget are shown up front; the rest waits
+  // behind "More options". Opened already when My Map pre-filled places.
+  const [showMore, setShowMore] = useState(Boolean(initialAttractions));
 
   // Location autocomplete
   const [arrivalSuggestions, setArrivalSuggestions] = useState<LocationSuggestion[]>([]);
@@ -254,7 +257,9 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
       },
       departure: {
         date: departureDate,
-        location: departureLocation,
+        // Most trips start and end in the same place, so the departure city
+        // is optional and falls back to the destination.
+        location: departureLocation.trim() || arrivalLocation,
         time: departureTime || undefined,
       },
       stops: stops.length > 0 ? stops : undefined,
@@ -299,6 +304,22 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
   const twoColGrid = `grid gap-3 ${isMobile ? 'grid-cols-1' : 'grid-cols-2'}`;
   const threeColGrid = `grid gap-2 ${isMobile ? 'grid-cols-1' : 'grid-cols-3'}`;
 
+  const timePills = (value: string, set: (t: 'morning' | 'afternoon' | 'night') => void, group: string) => (
+    <div className="flex gap-1.5" role="group" aria-label={group}>
+      {(['morning', 'afternoon', 'night'] as const).map((time) => (
+        <button
+          key={time}
+          type="button"
+          onClick={() => set(time)}
+          aria-pressed={value === time}
+          className={timePillClass(value === time)}
+        >
+          {time.charAt(0).toUpperCase() + time.slice(1)}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error && (
@@ -307,112 +328,121 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
         </div>
       )}
 
-      {/* What's the vibe? — backpacker-coded options, hidden for hostel
-          accounts since they don't fit the Solo wanderer / Hostel-hop frame.
-          Hostel-mode trip types could be a follow-up if hostels start using
-          the planner regularly (planning recommendations for guests, etc.). */}
-      {showTripType && (
-        <div>
-          <p className={sectionLabelClass}>🎒 What's the vibe?</p>
-          <div className={threeColGrid}>
-            {TRIP_TYPE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setTripType((prev) => (prev === opt.value ? '' : opt.value))}
-                aria-pressed={tripType === opt.value}
-                className={optionPillClass(tripType === opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* 1. Where */}
+      <div className="relative" ref={arrivalRef}>
+        <label className={sectionLabelClass} htmlFor="itin-arrival-location">📍 Where are you going?</label>
+        <input
+          id="itin-arrival-location"
+          type="text"
+          value={arrivalLocation}
+          onChange={(e) => setArrivalLocation(e.target.value)}
+          onFocus={() => { setIsArrivalFocused(true); if (arrivalLocation.trim()) setShowArrivalSuggestions(true); }}
+          onBlur={() => setIsArrivalFocused(false)}
+          placeholder="e.g., Lisbon, Portugal"
+          required
+          className={inputClass}
+        />
+        {showArrivalSuggestions && arrivalSuggestions.length > 0 && isArrivalFocused && (
+          <SuggestionDropdown
+            suggestions={arrivalSuggestions}
+            onSelect={(name) => { setArrivalLocation(name); setShowArrivalSuggestions(false); setIsArrivalFocused(false); }}
+          />
+        )}
+      </div>
 
-      {/* When are you traveling? */}
-      <div>
-        <p className={sectionLabelClass}>📅 When are you traveling?</p>
-        <div className={twoColGrid}>
-          {/* Arrival date + time */}
-          <div>
-            <label className={subLabelClass} htmlFor="itin-arrival-date">Arrival Date</label>
-            <input
-              id="itin-arrival-date"
-              type="date"
-              value={arrivalDate}
-              onChange={(e) => setArrivalDate(e.target.value)}
-              required
-              className={`${inputClass} mb-2 [color-scheme:light]`}
-            />
-            <div className="flex gap-1.5">
-              {(['morning', 'afternoon', 'night'] as const).map((time) => (
-                <button
-                  key={time}
-                  type="button"
-                  onClick={() => setArrivalTime(time)}
-                  className={timePillClass(arrivalTime === time)}
-                >
-                  {time.charAt(0).toUpperCase() + time.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* Departure date + time */}
-          <div>
-            <label className={subLabelClass} htmlFor="itin-departure-date">Departure Date</label>
-            <input
-              id="itin-departure-date"
-              type="date"
-              value={departureDate}
-              onChange={(e) => setDepartureDate(e.target.value)}
-              required
-              className={`${inputClass} mb-2 [color-scheme:light]`}
-            />
-            <div className="flex gap-1.5">
-              {(['morning', 'afternoon', 'night'] as const).map((time) => (
-                <button
-                  key={time}
-                  type="button"
-                  onClick={() => setDepartureTime(time)}
-                  className={timePillClass(departureTime === time)}
-                >
-                  {time.charAt(0).toUpperCase() + time.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* 2 + 3. When */}
+      <div className={twoColGrid}>
+        <div>
+          <label className={sectionLabelClass} htmlFor="itin-arrival-date">📅 First day</label>
+          <input
+            id="itin-arrival-date"
+            type="date"
+            value={arrivalDate}
+            onChange={(e) => setArrivalDate(e.target.value)}
+            required
+            className={`${inputClass} [color-scheme:light]`}
+          />
+        </div>
+        <div>
+          <label className={sectionLabelClass} htmlFor="itin-departure-date">🏁 Last day</label>
+          <input
+            id="itin-departure-date"
+            type="date"
+            value={departureDate}
+            min={arrivalDate || undefined}
+            onChange={(e) => setDepartureDate(e.target.value)}
+            required
+            className={`${inputClass} [color-scheme:light]`}
+          />
         </div>
       </div>
 
-      {/* Where are you going? */}
+      {/* 4. Budget */}
       <div>
-        <p className={sectionLabelClass}>📍 Where are you going?</p>
-        <div className={twoColGrid}>
-          {/* Arrival location */}
-          <div className="relative" ref={arrivalRef}>
-            <label className={subLabelClass} htmlFor="itin-arrival-location">Arrival Location</label>
-            <input
-              id="itin-arrival-location"
-              type="text"
-              value={arrivalLocation}
-              onChange={(e) => setArrivalLocation(e.target.value)}
-              onFocus={() => { setIsArrivalFocused(true); if (arrivalLocation.trim()) setShowArrivalSuggestions(true); }}
-              onBlur={() => setIsArrivalFocused(false)}
-              placeholder="e.g., Barcelona, Spain"
-              required
-              className={inputClass}
-            />
-            {showArrivalSuggestions && arrivalSuggestions.length > 0 && isArrivalFocused && (
-              <SuggestionDropdown
-                suggestions={arrivalSuggestions}
-                onSelect={(name) => { setArrivalLocation(name); setShowArrivalSuggestions(false); setIsArrivalFocused(false); }}
-              />
-            )}
+        <p className={sectionLabelClass}>💰 Budget</p>
+        <div className={threeColGrid}>
+          {BUDGET_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setBudget(option.value)}
+              aria-pressed={budget === option.value}
+              className={optionPillClass(budget === option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setShowMore((v) => !v)}
+        aria-expanded={showMore}
+        aria-controls="itin-more-options"
+        className="self-start px-0 py-2 border-none bg-transparent text-brand-700 font-semibold text-[13px] cursor-pointer min-h-[44px]"
+      >
+        {showMore ? '▾ Fewer options' : '▸ More options'}
+      </button>
+
+      {showMore && (
+        <div id="itin-more-options" className="flex flex-col gap-4 border-t border-black/[0.08] pt-4">
+          {/* What's the vibe? — backpacker-coded options, hidden for hostel
+              accounts since they don't fit the Solo wanderer / Hostel-hop frame. */}
+          {showTripType && (
+            <div>
+              <p className={sectionLabelClass}>🎒 What's the vibe?</p>
+              <div className={threeColGrid}>
+                {TRIP_TYPE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTripType((prev) => (prev === opt.value ? '' : opt.value))}
+                    aria-pressed={tripType === opt.value}
+                    className={optionPillClass(tripType === opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Arrival / departure times */}
+          <div className={twoColGrid}>
+            <div>
+              <p className={subLabelClass}>Arriving in the</p>
+              {timePills(arrivalTime, setArrivalTime, 'Arrival time')}
+            </div>
+            <div>
+              <p className={subLabelClass}>Leaving in the</p>
+              {timePills(departureTime, setDepartureTime, 'Departure time')}
+            </div>
           </div>
+
           {/* Departure location */}
           <div className="relative" ref={departureRef}>
-            <label className={subLabelClass} htmlFor="itin-departure-location">Departure Location</label>
+            <label className={subLabelClass} htmlFor="itin-departure-location">Leaving from</label>
             <input
               id="itin-departure-location"
               type="text"
@@ -420,8 +450,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
               onChange={(e) => setDepartureLocation(e.target.value)}
               onFocus={() => { setIsDepartureFocused(true); if (departureLocation.trim()) setShowDepartureSuggestions(true); }}
               onBlur={() => setIsDepartureFocused(false)}
-              placeholder="e.g., Barcelona, Spain"
-              required
+              placeholder={arrivalLocation ? `Same as ${arrivalLocation.split(',')[0]}` : 'Same as where you arrive'}
               className={inputClass}
             />
             {showDepartureSuggestions && departureSuggestions.length > 0 && isDepartureFocused && (
@@ -431,193 +460,175 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
               />
             )}
           </div>
-        </div>
-      </div>
 
-      {/* Stops */}
-      <div>
-        <p className={sectionLabelClass}>🛑 Stops Along the Way (optional)</p>
-        <div className="flex flex-col gap-2">
-          <div className="relative" ref={stopRef}>
+          {/* Stops */}
+          <div>
+            <p className={sectionLabelClass}>🛑 Stops along the way</p>
+            <div className="flex flex-col gap-2">
+              <div className="relative" ref={stopRef}>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    aria-label="Add a stop"
+                    value={currentStop}
+                    onChange={(e) => setCurrentStop(e.target.value)}
+                    onFocus={() => { setIsStopFocused(true); if (currentStop.trim()) setShowStopSuggestions(true); }}
+                    onBlur={() => setIsStopFocused(false)}
+                    placeholder="e.g., Sintra, Portugal"
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (currentStop.trim()) {
+                        setStops((prev) => [...prev, currentStop.trim()]);
+                        setCurrentStop('');
+                        setShowStopSuggestions(false);
+                      }
+                    }}
+                    className="px-3 py-2.5 rounded-[10px] border-none bg-brand-700 text-white cursor-pointer text-[13px] font-semibold min-h-[44px] min-w-[44px] shrink-0"
+                  >
+                    +
+                  </button>
+                </div>
+                {showStopSuggestions && stopSuggestions.length > 0 && isStopFocused && (
+                  <SuggestionDropdown
+                    suggestions={stopSuggestions}
+                    onSelect={(name) => { setCurrentStop(name); setShowStopSuggestions(false); setIsStopFocused(false); }}
+                  />
+                )}
+              </div>
+              {stops.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  {stops.map((stop, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between px-3 py-2.5 bg-gray-100 rounded-lg border border-black/10"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-muted">#{index + 1}</span>
+                        <span className="text-[13px] text-ink">🌍 {stop}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setStops((prev) => prev.filter((_, i) => i !== index))}
+                        className="px-2 py-1 rounded-md border-none bg-transparent hover:bg-red-100 text-red-600 cursor-pointer text-xs font-semibold outline-none transition-colors"
+                      >
+                        ✕ Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Attractions */}
+          <div>
+            <label className={sectionLabelClass} htmlFor="itin-attractions">🎯 Places to visit</label>
+            <textarea
+              id="itin-attractions"
+              value={attractions}
+              onChange={(e) => setAttractions(e.target.value)}
+              placeholder="e.g., Belém Tower, LX Factory, Alfama (separate by comma)"
+              rows={3}
+              className={`${subtleInputClass} resize-y min-h-[80px] bg-white text-ink`}
+            />
+          </div>
+
+          {/* Travel Pace */}
+          <div>
+            <p className={sectionLabelClass}>⚡ Travel pace</p>
+            <div className={threeColGrid}>
+              {TRAVEL_PACE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setTravelPace(option.value)}
+                  aria-pressed={travelPace === option.value}
+                  className={optionPillClass(travelPace === option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Interests */}
+          <div>
+            <p className={sectionLabelClass}>❤️ Interests</p>
+            <div className="flex gap-2 flex-wrap mb-3">
+              {INTEREST_OPTIONS.map((interest) => (
+                <button
+                  key={interest}
+                  type="button"
+                  onClick={() =>
+                    setSelectedInterests((prev) =>
+                      prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest]
+                    )
+                  }
+                  aria-pressed={selectedInterests.includes(interest)}
+                  className={chipClass(selectedInterests.includes(interest))}
+                >
+                  {interest}
+                </button>
+              ))}
+              {selectedInterests.filter((i) => !(INTEREST_OPTIONS as readonly string[]).includes(i)).map((interest) => (
+                <button
+                  key={interest}
+                  type="button"
+                  onClick={() => handleRemoveInterest(interest)}
+                  aria-label={`Remove ${interest}`}
+                  className={chipClass(true, 'flex items-center gap-1.5')}
+                >
+                  {interest}
+                  <span className="text-sm font-bold ml-0.5">×</span>
+                </button>
+              ))}
+            </div>
             <div className="flex gap-2">
               <input
                 type="text"
-                aria-label="Add a stop"
-                value={currentStop}
-                onChange={(e) => setCurrentStop(e.target.value)}
-                onFocus={() => { setIsStopFocused(true); if (currentStop.trim()) setShowStopSuggestions(true); }}
-                onBlur={() => setIsStopFocused(false)}
-                placeholder="e.g., Valencia, Spain"
-                className={inputClass}
+                aria-label="Add another interest"
+                value={customInterestInput}
+                onChange={(e) => setCustomInterestInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); handleAddCustomInterest(); }
+                }}
+                placeholder="Add other interests..."
+                className={`${subtleInputClass} flex-1 text-[13px]`}
               />
               <button
                 type="button"
-                onClick={() => {
-                  if (currentStop.trim()) {
-                    setStops((prev) => [...prev, currentStop.trim()]);
-                    setCurrentStop('');
-                    setShowStopSuggestions(false);
-                  }
-                }}
-                className="px-3 py-2.5 rounded-[10px] border-none bg-brand-700 text-white cursor-pointer text-[13px] font-semibold min-h-[44px] min-w-[44px] shrink-0"
+                onClick={handleAddCustomInterest}
+                className="px-4 py-2.5 rounded-[10px] border border-black/[0.18] bg-gray-100 cursor-pointer text-[13px] font-medium text-ink"
               >
-                +
+                Add
               </button>
             </div>
-            {showStopSuggestions && stopSuggestions.length > 0 && isStopFocused && (
-              <SuggestionDropdown
-                suggestions={stopSuggestions}
-                onSelect={(name) => { setCurrentStop(name); setShowStopSuggestions(false); setIsStopFocused(false); }}
-              />
-            )}
           </div>
-          {stops.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              {stops.map((stop, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between px-3 py-2.5 bg-gray-100 rounded-lg border border-black/10"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-muted">#{index + 1}</span>
-                    <span className="text-[13px] text-ink">🌍 {stop}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStops((prev) => prev.filter((_, i) => i !== index))}
-                    className="px-2 py-1 rounded-md border-none bg-transparent hover:bg-red-100 text-red-600 cursor-pointer text-xs font-semibold outline-none transition-colors"
-                  >
-                    ✕ Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
 
-      {/* Attractions */}
-      <div>
-        <label className={sectionLabelClass} htmlFor="itin-attractions">🎯 Places to visit (optional)</label>
-        <textarea
-          id="itin-attractions"
-          value={attractions}
-          onChange={(e) => setAttractions(e.target.value)}
-          placeholder="e.g., Sagrada Familia, Park Güell, Gothic Quarter (separate by comma)"
-          rows={3}
-          className={`${subtleInputClass} resize-y min-h-[80px] bg-white text-ink`}
-        />
-      </div>
-
-      {/* Travel Pace */}
-      <div>
-        <p className={sectionLabelClass}>⚡ Travel Pace</p>
-        <div className={threeColGrid}>
-          {TRAVEL_PACE_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setTravelPace(option.value)}
-              aria-pressed={travelPace === option.value}
-                className={optionPillClass(travelPace === option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
+          {/* Notes */}
+          <div>
+            <label className={sectionLabelClass} htmlFor="itin-notes">📝 Anything else?</label>
+            <textarea
+              id="itin-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g., vegetarian, prefer walkable areas, traveling with a friend..."
+              rows={2}
+              className={`${subtleInputClass} resize-y min-h-[60px] bg-white text-ink`}
+            />
+          </div>
         </div>
-      </div>
-
-      {/* Budget */}
-      <div>
-        <p className={sectionLabelClass}>💰 Budget Level</p>
-        <div className={threeColGrid}>
-          {BUDGET_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setBudget(option.value)}
-              aria-pressed={budget === option.value}
-                className={optionPillClass(budget === option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Interests */}
-      <div>
-        <p className={sectionLabelClass}>❤️ Interests (optional)</p>
-        <div className="flex gap-2 flex-wrap mb-3">
-          {INTEREST_OPTIONS.map((interest) => (
-            <button
-              key={interest}
-              type="button"
-              onClick={() =>
-                setSelectedInterests((prev) =>
-                  prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest]
-                )
-              }
-              aria-pressed={selectedInterests.includes(interest)}
-              className={chipClass(selectedInterests.includes(interest))}
-            >
-              {interest}
-            </button>
-          ))}
-          {selectedInterests.filter((i) => !(INTEREST_OPTIONS as readonly string[]).includes(i)).map((interest) => (
-            <button
-              key={interest}
-              type="button"
-              onClick={() => handleRemoveInterest(interest)}
-              aria-label={`Remove ${interest}`}
-              className={chipClass(true, 'flex items-center gap-1.5')}
-            >
-              {interest}
-              <span className="text-sm font-bold ml-0.5">×</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            aria-label="Add another interest"
-            value={customInterestInput}
-            onChange={(e) => setCustomInterestInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); handleAddCustomInterest(); }
-            }}
-            placeholder="Add other interests..."
-            className={`${subtleInputClass} flex-1 text-[13px]`}
-          />
-          <button
-            type="button"
-            onClick={handleAddCustomInterest}
-            className="px-4 py-2.5 rounded-[10px] border border-black/[0.18] bg-gray-100 cursor-pointer text-[13px] font-medium text-ink"
-          >
-            Add
-          </button>
-        </div>
-      </div>
-
-      {/* Notes */}
-      <div>
-        <label className={sectionLabelClass} htmlFor="itin-notes">📝 Additional Notes (optional)</label>
-        <textarea
-          id="itin-notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="e.g., traveling with family, prefer walkable areas, budget constraints..."
-          rows={2}
-          className={`${subtleInputClass} resize-y min-h-[60px] bg-white text-ink`}
-        />
-      </div>
+      )}
 
       {/* Submit */}
       <button
         type="submit"
         className="px-4 py-3 rounded-xl border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-bold text-base mt-2 min-h-[48px]"
       >
-        Generate Itinerary ✨
+        Plan my trip ✨
       </button>
     </form>
   );

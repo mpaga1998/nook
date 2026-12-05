@@ -23,9 +23,17 @@ import {
   SOCIAL_EXTRACT_RATE_LIMIT,
 } from '../lib/rateLimit.js';
 import {
+  moderateImage,
   moderateText,
   MODERATION_REJECTION_MESSAGE,
 } from '../lib/moderation.js';
+import { MAX_BODY_BYTES } from '../lib/validateBodySize.js';
+import {
+  isValidImageDataUrl,
+  profileUrl,
+  readScreenshot,
+  SCREENSHOT_MAX_BODY_BYTES,
+} from '../lib/screenshotRead.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { createLogger } from '../lib/log.js';
 import {
@@ -74,14 +82,20 @@ export default async function handler(
   const user = await requireAuth(req, res);
   if (!user) return;
 
-  // 📦 Body size guard
-  if (!validateBodySize(req, res)) return;
+  // 📦 Body size guard: screenshots get a bigger cap, everything else the usual 100 KB.
+  const hasImage = typeof (req.body as { image?: unknown } | undefined)?.image === 'string';
+  if (!validateBodySize(req, res, hasImage ? SCREENSHOT_MAX_BODY_BYTES : MAX_BODY_BYTES)) return;
 
   // 🚦 Rate limit (lower cap than itinerary — 20/hr)
   if (!(await enforceRateLimit(user.id, res, SOCIAL_EXTRACT_RATE_LIMIT))) return;
 
   // ── Parse + validate body ─────────────────────────────────────────────────
-  const { url } = (req.body ?? {}) as { url?: unknown };
+  const { url, image } = (req.body ?? {}) as { url?: unknown; image?: unknown };
+
+  if (image !== undefined) {
+    await handleScreenshot(image, user.id, res, log);
+    return;
+  }
 
   if (!url || typeof url !== 'string') {
     res.status(400).json({
@@ -194,6 +208,59 @@ export default async function handler(
     res.status(500).json({
       success: false,
       error: 'Failed to extract places from this link. The post may be private or the platform may be temporarily unavailable.',
+    } satisfies SocialExtractResponse);
+  }
+}
+
+/**
+ * Batch 9: { image: dataUrl } — read a screenshot (Instagram post, Story,
+ * Reel, any app), then run its text through the caption extractor.
+ * The image is never stored.
+ */
+async function handleScreenshot(
+  image: unknown,
+  userId: string,
+  res: VercelResponse,
+  log: ReturnType<typeof createLogger>,
+): Promise<void> {
+  if (!isValidImageDataUrl(image)) {
+    res.status(400).json({
+      success: false,
+      error: 'That image could not be read. Try a JPEG or PNG screenshot.',
+    } satisfies SocialExtractResponse);
+    return;
+  }
+
+  try {
+    const moderation = await moderateImage(image);
+    if (moderation.flagged) {
+      log.warn({ userId, categories: moderation.categories }, 'SOCIAL_EXTRACT: Screenshot rejected by moderation');
+      res.status(400).json({ success: false, error: MODERATION_REJECTION_MESSAGE } satisfies SocialExtractResponse);
+      return;
+    }
+
+    const reading = await readScreenshot(image);
+    log.info({ app: reading.app, textLen: reading.text.length }, 'SOCIAL_EXTRACT: Screenshot read');
+    const attribution = { sourceUrl: profileUrl(reading.app, reading.author), author: reading.author };
+    const platform = reading.app === 'other' ? 'screenshot' : reading.app;
+
+    if (reading.text) {
+      const textCheck = await moderateText(reading.text);
+      if (textCheck.flagged) {
+        res.status(400).json({ success: false, error: MODERATION_REJECTION_MESSAGE } satisfies SocialExtractResponse);
+        return;
+      }
+    }
+
+    const candidates = reading.text ? await extractAndGeocodeSocialPlaces(reading.text) : [];
+    log.info({ count: candidates.length, platform }, 'SOCIAL_EXTRACT: Screenshot done');
+    res.status(200).json({ success: true, candidates, platform, attribution } satisfies SocialExtractResponse);
+  } catch (err) {
+    log.error({ err: err instanceof Error ? err.message : err }, 'SOCIAL_EXTRACT: Screenshot failed');
+    captureApiError(err, { userId });
+    res.status(500).json({
+      success: false,
+      error: "Couldn't read that screenshot. Try again in a moment.",
     } satisfies SocialExtractResponse);
   }
 }

@@ -17,6 +17,8 @@ import { captureApiError } from './lib/sentryServer.js';
 import { applyCors } from './lib/cors.js';
 import { createLogger, logger } from './lib/log.js';
 import { buildTripKey, getCachedItinerary, setCachedItinerary } from './lib/itineraryCache.js';
+import { parseRegenerateDay } from './lib/regenerateDay.js';
+import { calculateNights } from './lib/inputValidation.js';
 
 // Load environment variables
 
@@ -94,7 +96,7 @@ export default async function handler(
       tripType: body.tripType,
     };
 
-    log.info({ userId: user.id, arrival: tripInput.arrival?.location, departure: tripInput.departure?.location, stops: tripInput.stops, pace: tripInput.travelPace, budget: tripInput.budget, tripType: tripInput.tripType ?? 'unspecified' }, 'ITINERARY: Request received');
+    log.info({ userId: user.id, regenerateDay: (req.body as { regenerateDay?: { day?: unknown } })?.regenerateDay?.day, arrival: tripInput.arrival?.location, departure: tripInput.departure?.location, stops: tripInput.stops, pace: tripInput.travelPace, budget: tripInput.budget, tripType: tripInput.tripType ?? 'unspecified' }, 'ITINERARY: Request received');
 
     // Validation
     if (!tripInput.arrival?.date || !tripInput.departure?.date) {
@@ -107,10 +109,23 @@ export default async function handler(
       return;
     }
 
+    // 🔁 "Regenerate this day": same trip input plus the day to rewrite.
+    const regenerate = parseRegenerateDay(
+      (req.body as { regenerateDay?: unknown } | undefined)?.regenerateDay,
+      Math.max(1, calculateNights(tripInput) + 1),
+    );
+    if (regenerate && 'error' in regenerate) {
+      const response: ItineraryResponse = { success: false, itinerary: '', error: regenerate.error };
+      res.status(400).json(response);
+      return;
+    }
+    const regenerateDay = regenerate ?? undefined;
+
     // ⚡ Itinerary cache check — if the same user submitted this exact trip
     // within the last 24 hours, serve the cached result and skip all I/O.
     const tripKey = buildTripKey(tripInput);
-    const cachedMarkdown = await getCachedItinerary(user.id, tripKey);
+    // A day rewrite must give a new answer each time, so it skips the cache.
+    const cachedMarkdown = regenerateDay ? null : await getCachedItinerary(user.id, tripKey);
     if (cachedMarkdown) {
       log.info({ tripKey: tripKey.slice(0, 8) }, 'ITINERARY: Serving from cache');
       const wantsCachedStream = (req.headers.accept ?? '').includes('text/plain');
@@ -137,6 +152,7 @@ export default async function handler(
     const userText = [
       tripInput.notes,
       ...(tripInput.desiredAttractions ?? []),
+      regenerateDay?.request,
     ]
       .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
       .join('\n');
@@ -248,6 +264,7 @@ export default async function handler(
         weatherContext,
         practicalContext,
         budgetContext,
+        regenerateDay,
         onToken: (delta) => {
           streamedMarkdown += delta;
           res.write(delta);
@@ -258,19 +275,20 @@ export default async function handler(
       log.info({ durationMs: generationTime }, 'ITINERARY: Stream complete');
       res.end();
 
-      // Write to cache after the response is sent (non-blocking).
-      void setCachedItinerary(user.id, tripKey, streamedMarkdown);
+      // Write to cache after the response is sent (non-blocking). A single
+      // rewritten day is not a whole itinerary, so it is never cached.
+      if (!regenerateDay) void setCachedItinerary(user.id, tripKey, streamedMarkdown);
       return;
     }
 
     // Legacy JSON path — buffer the full result, return one response.
     const firstName = await firstNamePromise;
     log.info('ITINERARY: Starting non-stream generation');
-    const itinerary = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext });
+    const itinerary = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay });
     const generationTime = Date.now() - routeStartTime;
     log.info({ durationMs: generationTime }, 'ITINERARY: Non-stream generation complete');
     // Cache the result (non-blocking).
-    void setCachedItinerary(user.id, tripKey, itinerary);
+    if (!regenerateDay) void setCachedItinerary(user.id, tripKey, itinerary);
 
     const response: ItineraryResponse = {
       success: true,

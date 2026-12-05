@@ -16,16 +16,19 @@ function mockGeocoding(names: string[]) {
   return fetchMock;
 }
 
-function setDate(label: string, value: string) {
+function setDate(label: RegExp, value: string) {
   // userEvent can't type into <input type="date"> reliably in jsdom.
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 async function fillRequired() {
-  setDate('Arrival Date', '2027-05-01');
-  setDate('Departure Date', '2027-05-04');
-  await userEvent.type(screen.getByLabelText('Arrival Location'), 'Lisbon');
-  await userEvent.type(screen.getByLabelText('Departure Location'), 'Porto');
+  setDate(/First day/, '2027-05-01');
+  setDate(/Last day/, '2027-05-04');
+  await userEvent.type(screen.getByLabelText(/Where are you going/), 'Lisbon');
+}
+
+async function openMore() {
+  await userEvent.click(screen.getByRole('button', { name: /More options/ }));
 }
 
 function submitted(onSubmit: ReturnType<typeof vi.fn>): ItineraryInput {
@@ -41,15 +44,26 @@ describe('ItineraryForm', () => {
     vi.unstubAllGlobals();
   });
 
-  it('submits the required fields with the default pace and budget', async () => {
+  it('asks only 4 things up front and keeps the rest behind More options', () => {
+    render(<ItineraryForm onSubmit={vi.fn()} error={null} isMobile={false} />);
+    expect(screen.getByLabelText(/Where are you going/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/First day/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Last day/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Budget-friendly/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Places to visit/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/What's the vibe/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /More options/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('submits the 4 fields with defaults, ending the trip where it starts', async () => {
     const onSubmit = vi.fn();
     render(<ItineraryForm onSubmit={onSubmit} error={null} isMobile={false} />);
     await fillRequired();
-    await userEvent.click(screen.getByRole('button', { name: /Generate Itinerary/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Plan my trip/ }));
 
     expect(submitted(onSubmit)).toEqual({
       arrival: { date: '2027-05-01', location: 'Lisbon', time: undefined },
-      departure: { date: '2027-05-04', location: 'Porto', time: undefined },
+      departure: { date: '2027-05-04', location: 'Lisbon', time: undefined },
       stops: undefined,
       desiredAttractions: undefined,
       travelPace: 'moderate',
@@ -64,6 +78,8 @@ describe('ItineraryForm', () => {
     const onSubmit = vi.fn();
     render(<ItineraryForm onSubmit={onSubmit} error={null} isMobile={false} />);
     await fillRequired();
+    await openMore();
+    await userEvent.type(screen.getByLabelText('Leaving from'), 'Porto');
     await userEvent.click(screen.getAllByRole('button', { name: 'Morning' })[0]);
     await userEvent.click(screen.getAllByRole('button', { name: 'Night' })[1]);
     await userEvent.click(screen.getByRole('button', { name: /Hostel-hop/ }));
@@ -73,10 +89,11 @@ describe('ItineraryForm', () => {
     await userEvent.type(screen.getByLabelText('Add another interest'), 'Surfing');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await userEvent.type(screen.getByLabelText(/Places to visit/), 'Belém Tower,  , LX Factory ');
-    await userEvent.type(screen.getByLabelText(/Additional Notes/), '  vegetarian  ');
-    await userEvent.click(screen.getByRole('button', { name: /Generate Itinerary/ }));
+    await userEvent.type(screen.getByLabelText(/Anything else/), '  vegetarian  ');
+    await userEvent.click(screen.getByRole('button', { name: /Plan my trip/ }));
 
     const input = submitted(onSubmit);
+    expect(input.departure.location).toBe('Porto');
     expect(input.arrival.time).toBe('morning');
     expect(input.departure.time).toBe('night');
     expect(input.tripType).toBe('hostel_hop');
@@ -91,6 +108,7 @@ describe('ItineraryForm', () => {
     const onSubmit = vi.fn();
     render(<ItineraryForm onSubmit={onSubmit} error={null} isMobile={false} />);
     await fillRequired();
+    await openMore();
     const stopInput = screen.getByLabelText('Add a stop');
     for (const stop of ['Sintra', 'Óbidos', 'Coimbra']) {
       await userEvent.type(stopInput, stop);
@@ -98,7 +116,7 @@ describe('ItineraryForm', () => {
     }
     const removes = screen.getAllByRole('button', { name: /Remove$/ });
     await userEvent.click(removes[1]); // Óbidos
-    await userEvent.click(screen.getByRole('button', { name: /Generate Itinerary/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Plan my trip/ }));
     expect(submitted(onSubmit).stops).toEqual(['Sintra', 'Coimbra']);
   });
 
@@ -106,6 +124,7 @@ describe('ItineraryForm', () => {
     const onSubmit = vi.fn();
     render(<ItineraryForm onSubmit={onSubmit} error={null} isMobile={false} />);
     await fillRequired();
+    await openMore();
     const chip = screen.getByRole('button', { name: 'History' });
     await userEvent.click(chip);
     expect(chip).toHaveAttribute('aria-pressed', 'true');
@@ -114,21 +133,22 @@ describe('ItineraryForm', () => {
     await userEvent.type(screen.getByLabelText('Add another interest'), 'Surfing');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove Surfing' }));
-    await userEvent.click(screen.getByRole('button', { name: /Generate Itinerary/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Plan my trip/ }));
     expect(submitted(onSubmit).interests).toBeUndefined();
   });
 
   it('suggests places from Mapbox and fills the picked one', async () => {
     const fetchMock = mockGeocoding(['Lisbon, Portugal', 'Lisbon, Ohio, United States']);
     render(<ItineraryForm onSubmit={vi.fn()} error={null} isMobile={false} />);
-    await userEvent.type(screen.getByLabelText('Arrival Location'), 'Lisb');
+    await userEvent.type(screen.getByLabelText(/Where are you going/), 'Lisb');
     await userEvent.click(await screen.findByRole('button', { name: /Lisbon, Portugal/ }, { timeout: 2000 }));
-    expect(screen.getByLabelText('Arrival Location')).toHaveValue('Lisbon, Portugal');
+    expect(screen.getByLabelText(/Where are you going/)).toHaveValue('Lisbon, Portugal');
     expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('mapbox.places/Lisb.json');
   });
 
-  it('hides the trip-type picker for hostel accounts', () => {
+  it('hides the trip-type picker for hostel accounts', async () => {
     render(<ItineraryForm onSubmit={vi.fn()} error={null} isMobile={false} userRole="hostel" />);
+    await openMore();
     expect(screen.queryByText(/What's the vibe/)).not.toBeInTheDocument();
   });
 
@@ -137,6 +157,7 @@ describe('ItineraryForm', () => {
       <ItineraryForm onSubmit={vi.fn()} error="Rate limit reached" isMobile initialAttractions="Time Out Market" />,
     );
     expect(screen.getByText(/Rate limit reached/)).toBeInTheDocument();
+    // Pre-filled places open More options so the traveler sees them.
     expect(screen.getByLabelText(/Places to visit/)).toHaveValue('Time Out Market');
   });
 });

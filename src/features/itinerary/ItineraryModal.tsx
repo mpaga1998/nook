@@ -7,6 +7,7 @@ import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { ItineraryPreview } from './ItineraryPreview';
+import { keepOffline } from './offlineTrips';
 import { usePrompt } from '../../components/dialogContext';
 import type { ItineraryInput } from './types';
 
@@ -99,7 +100,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
 
     setIsSaving(true);
     try {
-      await saveItineraryToProfile(
+      const saved = await saveItineraryToProfile(
         currentUserId,
         title,
         draft.markdown,
@@ -114,6 +115,17 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
           tripType: lastInput.tripType,
         }
       );
+      // Readable offline from now on.
+      keepOffline([{
+        id: saved.itineraryId,
+        user_id: currentUserId,
+        title,
+        markdown_content: draft.markdown,
+        arrival_location: lastInput.arrival.location,
+        departure_location: lastInput.departure.location,
+        start_date: lastInput.arrival.date,
+        end_date: lastInput.departure.date,
+      }]);
       track('itinerary_saved');
       toast.success('Itinerary saved to your profile');
       handleReset();
@@ -125,6 +137,20 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleRegenerateDay = async (day: number) => {
+    const wish = await prompt({
+      title: `🔁 New plan for day ${day}`,
+      message: 'Want anything different? Leave it empty for a fresh mix of places.',
+      placeholder: 'e.g. more street food, a rainy-day plan',
+      confirmLabel: 'Rewrite day',
+      maxLength: 200,
+      allowEmpty: true,
+    });
+    if (wish === null) return;
+    const ok = await draft.regenerateDay(day, wish || undefined);
+    if (ok) toast.success(`Day ${day} rewritten`);
   };
 
   const { step, markdown, error } = draft;
@@ -189,7 +215,13 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
           )}
 
           {(step === 'streaming' || step === 'result') && (
-            <ItineraryPreview markdown={markdown} isStreaming={step === 'streaming'} />
+            <ItineraryPreview
+              markdown={markdown}
+              isStreaming={step === 'streaming'}
+              onRegenerateDay={step === 'result' ? handleRegenerateDay : undefined}
+              regeneratingDay={draft.regeneratingDay}
+              dayError={draft.dayError}
+            />
           )}
         </div>
 
@@ -201,7 +233,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
             <>
               <button
                 onClick={handleSaveItinerary}
-                disabled={isSaving}
+                disabled={isSaving || draft.regeneratingDay !== null}
                 className={`flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] text-slate-900 font-semibold text-sm min-h-[44px] ${isSaving ? 'bg-gray-200 cursor-not-allowed opacity-60' : 'bg-white cursor-pointer'}`}
               >
                 {isSaving ? '💾 Saving...' : '📌 Save to Profile'}

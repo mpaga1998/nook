@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Toaster } from "sonner";
 
@@ -12,8 +12,10 @@ import { PromptDialogProvider } from "./components/PromptDialog";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { SessionProvider } from "./lib/SessionProvider";
 import { useSession } from "./lib/session";
-import { useGoBack, type MapRouteState } from "./lib/navigation";
+import { pinMapPath, tripPath, useGoBack, type MapRouteState } from "./lib/navigation";
 import { safeNextPath } from "./lib/guest";
+import { AdultGate } from "./features/auth/AdultGate";
+import { shareTargetDestination } from "./features/import/shareTarget";
 
 // adminApi is called in a useEffect (not render), so we import it statically.
 // The heavy AdminPage component itself is lazy.
@@ -51,7 +53,7 @@ const noop = () => {};
 
 /**
  * Routes (F24, React Router):
- *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id
+ *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id  /p/:id  /t/:id
  *               /signin?next=<path>  (sign-in page, then back to <path>)
  *   signed in   /  (home)  /feed  /notifications  /admin
  *   anything else → 404
@@ -68,6 +70,7 @@ export default function App() {
         <ConfirmDialogProvider>
           <PromptDialogProvider>
             <Toaster position="top-center" richColors closeButton />
+            <AdultGate />
             {/* Suspense catches lazy chunks while they load.
                 LoadingPage is eager so it renders instantly as the fallback. */}
             <Suspense fallback={<LoadingPage onLoadingComplete={noop} />}>
@@ -89,6 +92,9 @@ function AppRoutes() {
       <Route path="/u/:handle" element={<ProfileRoute />} />
       <Route path="/map" element={<MapRoute />} />
       <Route path="/trip/:id" element={<TripRoute />} />
+      <Route path="/p/:id" element={<SharedPinRoute />} />
+      <Route path="/t/:id" element={<SharedTripRoute />} />
+      <Route path="/share" element={<ShareTargetRoute />} />
       <Route path="/signin" element={<SignInRoute />} />
       {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
@@ -160,20 +166,55 @@ function HomeRoute() {
 function MapRoute() {
   const location = useLocation();
   const goBack = useGoBack();
+  const [params] = useSearchParams();
   const state = location.state as MapRouteState | null;
   const center = state?.center ?? null;
+  const focusPinId = params.get("pin");
+  const importRequest = params.get("import");
+  const navigate = useNavigate();
+  const clearImport = useCallback(() => {
+    navigate({ pathname: "/map", search: "" }, { replace: true, state: location.state });
+  }, [navigate, location.state]);
   return (
     <FeatureErrorBoundary featureName="Map">
-      <MapView onBack={goBack} initialCenter={center} locateUser={!!state?.locate} />
+      <MapView
+        onBack={goBack}
+        initialCenter={center}
+        locateUser={!!state?.locate}
+        focusPinId={focusPinId}
+        importRequest={importRequest}
+        onImportHandled={clearImport}
+      />
     </FeatureErrorBoundary>
   );
+}
+
+/**
+ * /p/:id and /t/:id are served by api/share/page on Vercel (link previews).
+ * These routes only run when the app shell answers instead (installed PWA,
+ * local dev).
+ */
+function SharedPinRoute() {
+  const { id = "" } = useParams();
+  return <Navigate to={pinMapPath(id)} replace />;
+}
+
+/** Batch 9: the share sheet lands here (manifest share_target → service worker). */
+function ShareTargetRoute() {
+  const [params] = useSearchParams();
+  return <Navigate to={shareTargetDestination(params)} replace />;
+}
+
+function SharedTripRoute() {
+  const { id = "" } = useParams();
+  return <Navigate to={tripPath(id)} replace />;
 }
 
 function TripRoute() {
   const { id = "" } = useParams();
   const goBack = useGoBack();
   return (
-    <FeatureErrorBoundary featureName="Trip map">
+    <FeatureErrorBoundary featureName="Trip">
       <ItineraryMapPage itineraryId={id} onBack={goBack} />
     </FeatureErrorBoundary>
   );

@@ -106,7 +106,10 @@ test.describe('axe: signed in', () => {
     await stubSupabase(page, true);
     await page.goto('/feed');
     await page.getByText(/feed is waiting|Nothing new yet/).waitFor();
-    await expectNoSeriousViolations(page, 'feed');
+    await expectNoSeriousViolations(page, 'feed: for you');
+    await page.getByRole('tab', { name: 'Following' }).click();
+    await page.getByText(/feed is waiting|Nothing new yet/).waitFor();
+    await expectNoSeriousViolations(page, 'feed: following');
   });
 
   test('notifications (empty)', async ({ page }) => {
@@ -123,6 +126,18 @@ test.describe('axe: signed in', () => {
     await expectNoSeriousViolations(page, 'public profile');
   });
 
+  test('import dialog from the share sheet', async ({ page }) => {
+    await stubSupabase(page, true);
+    // What Android's share sheet lands on when nothing usable was shared:
+    // /share → /map?import= → the import dialog, empty.
+    await page.goto('/share');
+    const dialog = page.getByRole('dialog', { name: 'Import places from a link or screenshot' });
+    await dialog.waitFor();
+    await expect(page).toHaveURL(/\/map$/);
+    await expect(dialog.getByRole('button', { name: /Screenshot/ })).toBeVisible();
+    await expectNoSeriousViolations(page, 'import dialog');
+  });
+
   test('map overlay', async ({ page }) => {
     await stubSupabase(page, true);
     // Home reaches the map through search (Mapbox geocoding, stubbed out
@@ -134,7 +149,7 @@ test.describe('axe: signed in', () => {
   });
 });
 
-test('axe: trip map', async ({ page }) => {
+test('axe: trip plan and map', async ({ page }) => {
   await stubSupabase(page, true);
   await page.route('https://a11y-stub.supabase.co/rest/v1/itineraries**', (r) =>
     r.fulfill({
@@ -151,6 +166,9 @@ test('axe: trip map', async ({ page }) => {
       body: JSON.stringify({ features: [{ center: [-9.14, 38.72], place_name: 'Lisbon', relevance: 1 }] }),
     }));
   await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
+  await page.getByRole('button', { name: /Day 1/ }).waitFor();
+  await expectNoSeriousViolations(page, 'trip plan');
+  await page.getByRole('tab', { name: /Map/ }).click();
   await page.getByRole('region', { name: 'Places' }).waitFor();
   await page.getByRole('button', { name: /Fábrica/ }).click();
   await expectNoSeriousViolations(page, 'trip map');

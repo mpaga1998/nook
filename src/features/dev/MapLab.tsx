@@ -4,6 +4,7 @@
 // MapCanvas + PinLayer with fixed sample pins around Lisbon, so screenshots
 // of the map style and pin mark are repeatable.
 
+import { PIN_CATEGORIES } from "../pins/categories";
 import { useEffect, useMemo, useState } from "react";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { MapCanvas } from "../map/MapCanvas";
@@ -11,7 +12,7 @@ import { PinLayer } from "../map/PinLayer";
 import { PIN_INTERACTIVE_LAYERS } from "../map/pinLayerIds";
 import type { Pin, PinCategory } from "../pins/pinTypes";
 
-const CATS: PinCategory[] = ["food", "nightlife", "sight", "shop", "beach", "other"];
+const CATS: PinCategory[] = PIN_CATEGORIES.map((c) => c.value);
 
 // Deterministic pseudo-random so every screenshot shows the same pins.
 function rng(seed: number) {

@@ -46,3 +46,38 @@ export async function getLocationNameFromCoordinates(
     return "";
   }
 }
+
+export type PlaceResult = { id: string; name: string; lng: number; lat: number };
+
+/**
+ * Forward geocode a free-text place ("Alfama", "Kreuzberg Berlin") with
+ * Mapbox. Biased toward `near` when given. Returns [] on any failure.
+ */
+export async function searchPlaces(
+  query: string,
+  near?: { lng: number; lat: number },
+  limit = 4
+): Promise<PlaceResult[]> {
+  const token = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
+  const q = query.trim();
+  if (!token || !q) return [];
+  const params = new URLSearchParams({ access_token: token, limit: String(limit) });
+  if (near) params.set("proximity", `${near.lng.toFixed(4)},${near.lat.toFixed(4)}`);
+  try {
+    const res = await fetch(
+      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?${params}`
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      features?: { id: string; place_name: string; center: [number, number] }[];
+    };
+    return (data.features ?? []).map((f) => ({
+      id: f.id,
+      name: f.place_name,
+      lng: f.center[0],
+      lat: f.center[1],
+    }));
+  } catch {
+    return [];
+  }
+}

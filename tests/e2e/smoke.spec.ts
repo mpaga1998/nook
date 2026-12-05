@@ -48,10 +48,10 @@ test.describe('public app shell', () => {
     // when in signin mode.
     await page.getByRole('button', { name: /create an account/i }).click();
 
-    await expect(page.getByPlaceholder('First name')).toBeVisible();
-    await expect(page.getByPlaceholder('Last name')).toBeVisible();
     await expect(page.getByPlaceholder('Username')).toBeVisible();
-    // The signup submit button stays disabled until ToS is checked.
+    await expect(page.getByLabel("I'm 18 or older")).toBeVisible();
+    await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible();
+    // The signup submit button stays disabled until 18+ and ToS are checked.
     await expect(page.getByRole('button', { name: /^sign up$/i })).toBeDisabled();
   });
 

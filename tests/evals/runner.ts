@@ -16,19 +16,23 @@
 import 'dotenv/config';
 import OpenAI from 'openai';
 import { EVAL_CASES, type EvalCase } from './cases.js';
-import { scoreOutput, type CheckResult } from './rubric.js';
+import { scoreOutput, scoreRegeneratedDay, type CheckResult } from './rubric.js';
 import { buildSystemPrompt, buildUserPrompt } from '../../api/lib/prompts.js';
 import { buildTravelContext } from '../../api/lib/travelContext.js';
 import { fixItineraryStyle } from '../../api/lib/itineraryStyle.js';
+import { computeMaxTokens, tripDays } from '../../api/lib/itineraryBudget.js';
+import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS } from '../../api/lib/regenerateDay.js';
+import { daySection, venueNames } from '../../src/features/itinerary/itinerarySections.js';
 
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
 
 const MODEL       = process.env.OPENAI_FALLBACK_MODEL ?? 'gpt-4o-mini';
-const MAX_TOKENS  = 3000; // enough for a 3–5 day itinerary; keep costs low
 const CONCURRENCY = 3;    // parallel API calls
-const TIMEOUT_MS  = 60_000;
+const TIMEOUT_MS  = 180_000; // a 15-day trip streams for about 2 minutes
+/** Cases (in list order) that also rewrite day 2, as "New plan for this day" does. */
+const REGEN_CASES = 4;
 
 // ---------------------------------------------------------------------------
 // CLI args
@@ -64,6 +68,34 @@ const dim    = (s: string) => `${C.dim}${s}${C.reset}`;
 // Types
 // ---------------------------------------------------------------------------
 
+async function complete(client: OpenAI, system: string, user: string, maxTokens: number): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let output = '';
+  try {
+    const stream = await client.chat.completions.create(
+      {
+        model: MODEL,
+        stream: true,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user',   content: user   },
+        ],
+        max_completion_tokens: maxTokens,
+        temperature: 0.7,
+      },
+      { signal: controller.signal as AbortSignal },
+    );
+    for await (const chunk of stream) {
+      output += chunk.choices[0]?.delta?.content ?? '';
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!output) throw new Error('Empty response from OpenAI');
+  return output;
+}
+
 interface CaseResult {
   id: string;
   description: string;
@@ -94,33 +126,7 @@ async function runCase(evalCase: EvalCase, client: OpenAI): Promise<CaseResult> 
     const systemPrompt = buildSystemPrompt();
     const userPrompt   = buildUserPrompt(input, undefined, travelContext);
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
-    let output = '';
-    try {
-      const stream = await client.chat.completions.create(
-        {
-          model: MODEL,
-          stream: true,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user',   content: userPrompt   },
-          ],
-          max_completion_tokens: MAX_TOKENS,
-          temperature: 0.7,
-        },
-        { signal: controller.signal as AbortSignal },
-      );
-
-      for await (const chunk of stream) {
-        output += chunk.choices[0]?.delta?.content ?? '';
-      }
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!output) throw new Error('Empty response from OpenAI');
+    const output = await complete(client, systemPrompt, userPrompt, computeMaxTokens(input));
 
     // Score what users see: production runs the same style post-check.
     const styled = fixItineraryStyle(output);
@@ -128,6 +134,20 @@ async function runCase(evalCase: EvalCase, client: OpenAI): Promise<CaseResult> 
       console.log(grey(`  [${evalCase.id}] post-check rewrote: ${styled.fixes.join(', ')}`));
     }
     const checks = scoreOutput(styled.text, evalCase);
+
+    // "New plan for this day": rewrite day 2 and score the single section.
+    const caseIndex = EVAL_CASES.indexOf(evalCase);
+    const current = daySection(styled.text, 2);
+    if (caseIndex < REGEN_CASES && tripDays(input) >= 3 && current) {
+      const regenPrompt = userPrompt + renderRegenerateDayBlock({
+        day: 2,
+        current,
+        otherPlaces: venueNames(styled.text, 2),
+      });
+      const regen = fixItineraryStyle(await complete(client, systemPrompt, regenPrompt, REGENERATE_MAX_TOKENS));
+      checks.push(...scoreRegeneratedDay(regen.text, 2, current));
+    }
+
     const pass   = checks.every((c) => c.pass);
 
     return { id: evalCase.id, description: evalCase.description, pass, checks, durationMs: Date.now() - start };
@@ -226,7 +246,7 @@ function printSummary(results: CaseResult[]) {
 
 async function main() {
   console.log(bold('\n🧪 nook AI Eval Harness'));
-  console.log(dim(`Model: ${MODEL} | Max tokens: ${MAX_TOKENS} | Concurrency: ${CONCURRENCY}\n`));
+  console.log(dim(`Model: ${MODEL} | Max tokens: sized per trip | Concurrency: ${CONCURRENCY}\n`));
 
   if (!process.env.OPENAI_API_KEY) {
     console.error(red('Error: OPENAI_API_KEY is not set. Add it to .env and retry.'));

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { LoadError } from '../../components/LoadError';
-import { profilePath } from '../../lib/navigation';
-import { fetchFeed, type FeedPin } from './feedApi';
-import { imgAvatar, imgPopup } from '../../lib/imageTransforms';
+import { pinMapPath, profilePath } from '../../lib/navigation';
+import { fetchDiscovery, fetchFeed, type Discovery, type FeedPin, type FollowSuggestion } from './feedApi';
+import { followUser } from '../profile/followApi';
+import { toast } from 'sonner';
+import { imgAvatar, imgPopup, imgThumbnail } from '../../lib/imageTransforms';
 import { categoryEmoji } from '../map/mapConstants';
 import type { PinCategory } from '../pins/pinTypes';
 
@@ -28,7 +30,10 @@ interface FeedPageProps {
   onOpenMap: () => void;
 }
 
+type FeedTab = 'for_you' | 'following';
+
 export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
+  const [tab, setTab] = useState<FeedTab>('for_you');
   const [pins, setPins] = useState<FeedPin[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,16 +85,38 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
           ← Back
         </button>
         <h1 className="text-base font-semibold text-gray-700">Feed</h1>
-        <button
-          type="button"
-          onClick={loadInitial}
-          disabled={loading}
-          className="ml-auto px-3 py-1.5 rounded-md border border-black/15 bg-white text-xs font-medium disabled:opacity-50"
-        >
-          {loading ? 'Loading…' : 'Refresh'}
-        </button>
+        {tab === 'following' && (
+          <button
+            type="button"
+            onClick={loadInitial}
+            disabled={loading}
+            className="ml-auto px-3 py-1.5 rounded-md border border-black/15 bg-white text-xs font-medium disabled:opacity-50"
+          >
+            {loading ? 'Loading…' : 'Refresh'}
+          </button>
+        )}
       </header>
 
+      <div role="tablist" aria-label="Feed" className="max-w-2xl mx-auto px-4 sm:px-6 pt-4 flex gap-2">
+        {(['for_you', 'following'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 rounded-full text-sm font-semibold border cursor-pointer ${
+              tab === t ? 'bg-ink text-white border-ink' : 'bg-white text-ink border-black/15 hover:bg-gray-50'
+            }`}
+          >
+            {t === 'for_you' ? 'For you' : 'Following'}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'for_you' ? (
+        <ForYou onOpenMap={onOpenMap} />
+      ) : (
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
         {error && pins.length > 0 && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
@@ -109,7 +136,7 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
           <>
             <div className="flex flex-col gap-4">
               {pins.map((pin) => (
-                <FeedCard key={pin.id} pin={pin} onOpenMap={onOpenMap} />
+                <FeedCard key={pin.id} pin={pin} />
               ))}
             </div>
 
@@ -132,13 +159,153 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
           </>
         )}
       </main>
+      )}
     </div>
+  );
+}
+
+// ───────────────────────────── For you ─────────────────────────────
+
+function ForYou({ onOpenMap }: { onOpenMap: () => void }) {
+  const [data, setData] = useState<Discovery | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await fetchDiscovery());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  return (
+    <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-7">
+      {loading && !data ? (
+        <FeedSkeleton />
+      ) : error && !data ? (
+        <LoadError message={error} onRetry={load} />
+      ) : data && data.fresh.length === 0 && data.popular.length === 0 && data.suggestions.length === 0 ? (
+        <NoFollowsEmpty onOpenMap={onOpenMap} />
+      ) : data ? (
+        <>
+          <PinStrip
+            title={data.freshIsNearby ? 'New near your saved places' : 'New on nook'}
+            pins={data.fresh}
+          />
+          <PinStrip title="Most saved" pins={data.popular} />
+          {data.suggestions.length > 0 && <FollowSuggestions people={data.suggestions} />}
+        </>
+      ) : null}
+    </main>
+  );
+}
+
+function PinStrip({ title, pins }: { title: string; pins: FeedPin[] }) {
+  const navigate = useNavigate();
+  if (pins.length === 0) return null;
+  return (
+    <section aria-label={title}>
+      <h2 className="m-0 mb-3 text-base font-bold text-ink">{title}</h2>
+      <ul className="m-0 p-0 list-none flex gap-3 overflow-x-auto pb-2 snap-x">
+        {pins.map((pin) => (
+          <li key={pin.id} className="snap-start shrink-0 w-[180px]">
+            <button
+              type="button"
+              onClick={() => navigate(pinMapPath(pin.id))}
+              className="w-full text-left p-0 border border-black/[0.08] rounded-2xl bg-white overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
+            >
+              {pin.imageUrls[0] ? (
+                <img src={imgThumbnail(pin.imageUrls[0]) ?? undefined} alt="" loading="lazy" decoding="async" className="w-full h-[120px] object-cover bg-gray-100 block" />
+              ) : (
+                <div aria-hidden="true" className="w-full h-[120px] bg-brand/10 flex items-center justify-center text-4xl">
+                  {categoryEmoji(pin.category as PinCategory)}
+                </div>
+              )}
+              <div className="px-3 py-2.5">
+                <div className="text-sm font-semibold text-ink truncate">
+                  {categoryEmoji(pin.category as PinCategory)} {pin.title}
+                </div>
+                <div className="text-xs text-gray-500 truncate">
+                  {pin.bookmarkCount > 0 ? `⭐ Saved by ${pin.bookmarkCount}` : `by ${pin.authorRole === 'hostel' ? pin.authorHostelName ?? pin.authorUsername : pin.authorUsername}`}
+                </div>
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function FollowSuggestions({ people }: { people: FollowSuggestion[] }) {
+  const navigate = useNavigate();
+  const [followed, setFollowed] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function follow(person: FollowSuggestion) {
+    setBusy(person.id);
+    try {
+      await followUser(person.id);
+      setFollowed((prev) => new Set(prev).add(person.id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't follow.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="Travelers to follow">
+      <h2 className="m-0 mb-3 text-base font-bold text-ink">Travelers to follow</h2>
+      <ul className="m-0 p-0 list-none bg-white rounded-2xl border border-black/[0.08] divide-y divide-black/[0.06]">
+        {people.map((p) => {
+          const name = p.role === 'hostel' ? p.hostelName ?? p.username : p.username;
+          const isFollowed = followed.has(p.id);
+          return (
+            <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => navigate(profilePath(p.handle))}
+                className="flex items-center gap-3 min-w-0 flex-1 text-left border-none bg-transparent p-0 cursor-pointer"
+              >
+                {p.avatarUrl ? (
+                  <img src={imgAvatar(p.avatarUrl) ?? undefined} alt="" className="w-9 h-9 rounded-full object-cover bg-gray-100 shrink-0" />
+                ) : (
+                  <span aria-hidden="true" className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center shrink-0">🙂</span>
+                )}
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-ink truncate">{name}</span>
+                  <span className="block text-xs text-gray-500">@{p.handle} · {p.pinCount} {p.pinCount === 1 ? 'pin' : 'pins'}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void follow(p)}
+                disabled={isFollowed || busy === p.id}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer disabled:cursor-default ${
+                  isFollowed ? 'bg-white text-gray-500 border-black/15' : 'bg-brand-700 text-white border-brand-700'
+                }`}
+              >
+                {isFollowed ? 'Following' : busy === p.id ? '…' : 'Follow'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
 // ───────────────────────────── Sub-components ─────────────────────────────
 
-function FeedCard({ pin, onOpenMap }: { pin: FeedPin; onOpenMap: () => void }) {
+function FeedCard({ pin }: { pin: FeedPin }) {
   const displayName =
     pin.authorRole === 'hostel' ? pin.authorHostelName ?? pin.authorUsername : pin.authorUsername;
   const heroImage = pin.imageUrls[0] ? imgPopup(pin.imageUrls[0]) : null;
@@ -224,7 +391,7 @@ function FeedCard({ pin, onOpenMap }: { pin: FeedPin; onOpenMap: () => void }) {
       <div className="flex items-center gap-2 px-4 py-3 border-t border-black/[0.06] bg-gray-50">
         <button
           type="button"
-          onClick={onOpenMap}
+          onClick={() => navigate(pinMapPath(pin.id))}
           className="ml-auto px-3 py-1.5 rounded-md border border-black/15 bg-white text-xs font-semibold hover:bg-gray-100"
         >
           🗺️ View on map

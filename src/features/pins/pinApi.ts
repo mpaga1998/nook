@@ -1,29 +1,22 @@
 import type { Pin, PinCategory } from "./pinTypes";
 import { supabase } from "../../lib/supabaseClient";
 import { toUserRole, type Tables } from "../../lib/dbRows";
+import { toPinCategory } from "./categories";
 
 type DbPinRow = Pick<
   Tables<'pins'>,
   | 'id' | 'title' | 'description' | 'category' | 'lat' | 'lng' | 'created_at'
   | 'created_by' | 'bookmark_count' | 'report_count' | 'comment_count' | 'tips'
   | 'image_urls' | 'photo_credit' | 'source_url' | 'source_author' | 'source_platform'
+  | 'address' | 'best_time'
 > & {
   profiles: Pick<Tables<'profiles'>, 'id' | 'username' | 'role' | 'hostel_name' | 'age' | 'handle'> | null;
   // The view embeds as an array (one row per pin at most).
   reaction_counts: Pick<Tables<'pin_reaction_counts'>, 'likes_count' | 'dislikes_count'>[] | null;
 };
 
-const ALLOWED_CATEGORIES: PinCategory[] = [
-  "food",
-  "nightlife",
-  "sight",
-  "shop",
-  "beach",
-  "other",
-];
-
 function safeCategory(raw: string): PinCategory {
-  return ALLOWED_CATEGORIES.includes(raw as PinCategory) ? (raw as PinCategory) : "other";
+  return toPinCategory(raw);
 }
 
 export type PinBounds = {
@@ -54,6 +47,7 @@ export type PinFilters = {
 const SELECT_DEFAULT = `
   id, title, description, category, lat, lng, created_at, created_by, bookmark_count,
   report_count, comment_count, tips, image_urls, photo_credit, source_url, source_author, source_platform,
+  address, best_time,
   profiles:created_by (id, username, role, hostel_name, age, handle),
   reaction_counts:pin_reaction_counts (likes_count, dislikes_count)
 `;
@@ -63,6 +57,7 @@ const SELECT_DEFAULT = `
 const SELECT_INNER = `
   id, title, description, category, lat, lng, created_at, created_by, bookmark_count,
   report_count, comment_count, tips, image_urls, photo_credit, source_url, source_author, source_platform,
+  address, best_time,
   profiles:created_by!inner (id, username, role, hostel_name, age, handle),
   reaction_counts:pin_reaction_counts (likes_count, dislikes_count)
 `;
@@ -126,6 +121,8 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
       tips: row.tips ?? [],
       imageUrls: row.image_urls ?? [],
       photoCredit: row.photo_credit ?? null,
+      address: row.address ?? null,
+      bestTime: row.best_time ?? null,
       sourceUrl: row.source_url ?? null,
       sourceAuthor: row.source_author ?? null,
       sourcePlatform: row.source_platform ?? null,
@@ -178,6 +175,8 @@ export async function createPin(input: {
   imageUrls?: string[];
   lat: number;
   lng: number;
+  address?: string;
+  bestTime?: string;
   /** A1: attribution when the pin comes from a social import (B0.1 guardrail). */
   sourceUrl?: string;
   sourceAuthor?: string;
@@ -201,12 +200,48 @@ export async function createPin(input: {
     source_url: input.sourceUrl ?? null,
     source_author: input.sourceAuthor ?? null,
     source_platform: input.sourcePlatform ?? null,
+    address: input.address?.trim() || null,
+    best_time: input.bestTime?.trim() || null,
   });
 
   if (error) {
     console.error("createPin failed:", error);
     throw error;
   }
+}
+
+/**
+ * Edit your own pin. RLS (pins_update_own) limits this to the author, and
+ * trg_pins_guard keeps the author, counters and visibility unchanged.
+ */
+export async function updatePin(
+  pinId: string,
+  patch: {
+    title: string;
+    description: string;
+    category: PinCategory;
+    tips: string[];
+    imageUrls: string[];
+    address?: string;
+    bestTime?: string;
+  }
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("pins")
+    .update({
+      title: patch.title,
+      description: patch.description,
+      category: patch.category,
+      tips: patch.tips,
+      image_urls: patch.imageUrls,
+      address: patch.address?.trim() || null,
+      best_time: patch.bestTime?.trim() || null,
+    })
+    .eq("id", pinId)
+    .select("id");
+  if (error) throw error;
+  // RLS turns an update of someone else's pin into "0 rows", not an error.
+  if (!data || data.length === 0) throw new Error("You can only edit your own pins.");
 }
 
 /**
@@ -291,4 +326,14 @@ export async function reportPin(pinId: string, reason: string): Promise<void> {
     .insert({ pin_id: pinId, reporter_id: user.id, reason });
 
   if (error) throw error;
+}
+/** Where a pin is, for opening the map on it from a shared link. Null if hidden or gone. */
+export async function getPinLocation(pinId: string): Promise<{ lat: number; lng: number } | null> {
+  const { data, error } = await supabase
+    .from("pins")
+    .select("lat, lng")
+    .eq("id", pinId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { lat: data.lat, lng: data.lng } : null;
 }

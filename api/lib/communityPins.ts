@@ -26,15 +26,17 @@ const MAX_TOTAL_PINS = 12;
 
 /** Map from user interest strings to pin category values. */
 const INTEREST_TO_CATEGORY: Record<string, string[]> = {
-  'food': ['food'],
-  'food & dining': ['food'],
+  'food': ['food', 'cafe'],
+  'food & dining': ['food', 'cafe'],
+  'coffee': ['cafe'],
   'nightlife': ['nightlife'],
   'sightseeing': ['sight'],
   'sights': ['sight'],
   'shopping': ['shop'],
   'beach': ['beach'],
-  'nature': ['other', 'sight'],
-  'adventure': ['other', 'sight'],
+  'nature': ['nature', 'viewpoint', 'other'],
+  'adventure': ['nature', 'viewpoint', 'other'],
+  'views': ['viewpoint'],
   'culture': ['sight', 'other'],
   'art': ['sight', 'other'],
   'history': ['sight', 'other'],

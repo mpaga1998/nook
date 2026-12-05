@@ -3,6 +3,19 @@ import { useLocation, useNavigate } from "react-router";
 import { supabase } from "../../lib/supabaseClient";
 import { track } from '../../lib/analytics';
 import { errorMessage } from '../../lib/errors';
+import { safeNextPath } from '../../lib/guest';
+
+/** Google's "G" mark, as their sign-in branding guidelines ask for. */
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+    </svg>
+  );
+}
 
 const inputClass =
   "px-3 py-2.5 rounded-[10px] border border-black/20 outline-none text-slate-900 bg-white";
@@ -22,9 +35,6 @@ export function AuthPage() {
   const location = useLocation();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [dob, setDob] = useState("");
   const [username, setUsername] = useState("");
 
   const [email, setEmail] = useState("");
@@ -34,8 +44,30 @@ export function AuthPage() {
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
-  // TODO: persist tos_accepted_at on profiles if legal asks.
+  // Both are stored on the profile (adult_confirmed_at, terms_accepted_at)
+  // by handle_new_user from the signup metadata.
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [isAdult, setIsAdult] = useState(false);
+  const signupReady = agreedToTerms && isAdult;
+
+  async function handleGoogle() {
+    setErr(null);
+    setMsg(null);
+    setBusy(true);
+    // Come back to where the visitor was (/signin?next=... or the current page).
+    const next = location.pathname === "/signin"
+      ? safeNextPath(new URLSearchParams(location.search).get("next"))
+      : `${location.pathname}${location.search}`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}${next}` },
+    });
+    if (error) {
+      setErr(errorMessage(error, "Couldn't start Google sign-in."));
+      setBusy(false);
+    }
+    // On success the browser leaves for Google; the 18+ check happens on return.
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -51,28 +83,12 @@ export function AuthPage() {
     }
 
     if (mode === "signup") {
-      if (!firstName.trim() || !lastName.trim()) {
-        setErr("First name and last name are required.");
-        return;
-      }
       if (!username.trim()) {
         setErr("Username is required.");
         return;
       }
-      if (!dob.trim()) {
-        setErr("Date of birth is required.");
-        return;
-      }
-      // Validate age is 18+
-      const birthDate = new Date(dob);
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-      }
-      if (age < 18) {
-        setErr("You must be at least 18 years old.");
+      if (!signupReady) {
+        setErr("Please confirm you're 18 or older and accept the terms.");
         return;
       }
     }
@@ -95,10 +111,9 @@ export function AuthPage() {
         options: {
           emailRedirectTo: `${window.location.origin}/`, // Redirect to home after email confirmation
           data: {
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
             username: username.trim(),
-            dob: dob,
+            adult_confirmed: true,
+            terms_accepted: true,
           },
         },
       });
@@ -126,35 +141,25 @@ export function AuthPage() {
     <div className="max-w-[min(420px,100vw-20px)] mx-auto my-10 p-4 bg-white rounded-xl border border-black/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.10)] text-slate-900">
       <h2 className="m-0">{mode === "signin" ? "Sign in" : "Create account"}</h2>
 
+      <button
+        type="button"
+        onClick={handleGoogle}
+        disabled={busy}
+        className={`${secondaryBtnClass} w-full mt-3 flex items-center justify-center gap-2`}
+      >
+        <GoogleMark />
+        Continue with Google
+      </button>
+
+      <div className="flex items-center gap-2 mt-3 text-xs text-slate-500" aria-hidden="true">
+        <span className="flex-1 h-px bg-black/10" />
+        or with email
+        <span className="flex-1 h-px bg-black/10" />
+      </div>
+
       <form onSubmit={handleSubmit} className="grid gap-2.5 mt-3">
         {mode === "signup" && (
           <>
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                placeholder="First name"
-                autoComplete="given-name"
-                className={inputClass}
-              />
-              <input
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="Last name"
-                autoComplete="family-name"
-                className={inputClass}
-              />
-            </div>
-
-            <input
-              type="date"
-              value={dob}
-              onChange={(e) => setDob(e.target.value)}
-              placeholder="Date of birth"
-              className={inputClass}
-              max={new Date().toISOString().split("T")[0]}
-            />
-
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -181,6 +186,18 @@ export function AuthPage() {
           autoComplete={mode === "signin" ? "current-password" : "new-password"}
           className={inputClass}
         />
+
+        {mode === "signup" && (
+          <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isAdult}
+              onChange={(e) => setIsAdult(e.target.checked)}
+              className="mt-0.5 shrink-0 cursor-pointer"
+            />
+            <span>I'm 18 or older</span>
+          </label>
+        )}
 
         {mode === "signup" && (
           <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
@@ -225,7 +242,7 @@ export function AuthPage() {
         {err && <div className="text-[crimson] text-[13px]">{err}</div>}
         {msg && <div className="text-green-700 text-[13px]">{msg}</div>}
 
-        <button type="submit" disabled={busy || (mode === 'signup' && !agreedToTerms)} className={primaryBtnClass(busy || (mode === 'signup' && !agreedToTerms))}>
+        <button type="submit" disabled={busy || (mode === 'signup' && !signupReady)} className={primaryBtnClass(busy || (mode === 'signup' && !signupReady))}>
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}
         </button>
 
@@ -236,7 +253,7 @@ export function AuthPage() {
             setMsg(null);
             setMode(mode === "signin" ? "signup" : "signin");
             setAgreedToTerms(false);
-            setDob("");
+            setIsAdult(false);
             setPassword("");
           }}
           className={secondaryBtnClass}

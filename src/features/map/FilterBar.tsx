@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PinCategory } from "../pins/pinTypes";
-import { AGE_RANGES, CATEGORIES, categoryEmoji, type MapType } from "./mapConstants";
+import { CATEGORIES, categoryEmoji, type MapType } from "./mapConstants";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { useFocusTrap } from "../../components/ui/useFocusTrap";
 
@@ -16,12 +16,13 @@ export type FilterBarProps = {
   activeCategory: PinCategory | "all";
   setActiveCategory: (c: PinCategory | "all") => void;
 
-  selectedAgeRanges: string[];
-  setSelectedAgeRanges: (r: string[]) => void;
+  /** "Saved by travelers": only pins someone saved to My Map. */
+  savedOnly: boolean;
+  setSavedOnly: (v: boolean) => void;
 };
 
-// Shared age-range pill class. Active state toggles color + border weight.
-function ageRangeBtnClass(active: boolean, extra = "") {
+// Toggle pill class. Active state toggles color + border weight.
+function toggleBtnClass(active: boolean, extra = "") {
   return `px-3 py-2 rounded-[10px] cursor-pointer text-[13px] min-h-[44px] whitespace-nowrap outline-none ${
     active
       ? "border-2 border-brand bg-brand-50 font-semibold text-brand-700"
@@ -44,19 +45,11 @@ export function FilterBar({
   setMapType,
   activeCategory,
   setActiveCategory,
-  selectedAgeRanges,
-  setSelectedAgeRanges,
+  savedOnly,
+  setSavedOnly,
 }: FilterBarProps) {
   const isMobile = useIsMobile();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const toggleAge = (value: string) => {
-    if (selectedAgeRanges.includes(value)) {
-      setSelectedAgeRanges(selectedAgeRanges.filter((r) => r !== value));
-    } else {
-      setSelectedAgeRanges([...selectedAgeRanges, value]);
-    }
-  };
 
   return (
     <div className="border-b border-black/[0.08] bg-white text-ink">
@@ -110,21 +103,15 @@ export function FilterBar({
           </div>
         )}
 
-        {!isMobile && mapType === "travelers" && (
-          <div className="flex gap-2">
-            {AGE_RANGES.map((range) => {
-              const active = selectedAgeRanges.includes(range.value);
-              return (
-                <button
-                  key={range.value}
-                  onClick={() => toggleAge(range.value)}
-                  className={ageRangeBtnClass(active)}
-                >
-                  {range.label}
-                </button>
-              );
-            })}
-          </div>
+        {!isMobile && mapType !== "my_map" && (
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={() => setSavedOnly(!savedOnly)}
+            className={toggleBtnClass(savedOnly)}
+          >
+            ⭐ Saved by travelers
+          </button>
         )}
 
         <div className="flex-1" />
@@ -133,7 +120,7 @@ export function FilterBar({
         {!isMobile && onImportLink && (
           <button
             onClick={onImportLink}
-            aria-label="Import place from link"
+            aria-label="Import places from a link or screenshot"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer hover:bg-gray-50 transition-colors"
           >
             🔗 Import
@@ -163,8 +150,8 @@ export function FilterBar({
             setActiveCategory(c);
             setMobileMenuOpen(false);
           }}
-          selectedAgeRanges={selectedAgeRanges}
-          toggleAge={toggleAge}
+          savedOnly={savedOnly}
+          setSavedOnly={setSavedOnly}
           onClose={() => setMobileMenuOpen(false)}
           onImportLink={onImportLink ? () => { setMobileMenuOpen(false); onImportLink(); } : undefined}
         />
@@ -216,8 +203,8 @@ function MobileFilterDrawer({
   setMapType,
   activeCategory,
   setActiveCategory,
-  selectedAgeRanges,
-  toggleAge,
+  savedOnly,
+  setSavedOnly,
   onClose,
   onImportLink,
 }: {
@@ -225,8 +212,8 @@ function MobileFilterDrawer({
   setMapType: (t: MapType) => void;
   activeCategory: PinCategory | "all";
   setActiveCategory: (c: PinCategory | "all") => void;
-  selectedAgeRanges: string[];
-  toggleAge: (v: string) => void;
+  savedOnly: boolean;
+  setSavedOnly: (v: boolean) => void;
   onClose: () => void;
   onImportLink?: () => void;
 }) {
@@ -268,7 +255,7 @@ function MobileFilterDrawer({
           </div>
         </div>
 
-        {mapType === "travelers" && (
+        {mapType !== "my_map" && (
           <div className="px-3 pb-3 flex flex-col gap-2.5">
             <select
               value={activeCategory}
@@ -283,20 +270,14 @@ function MobileFilterDrawer({
               ))}
             </select>
 
-            <div className="flex gap-2 flex-wrap">
-              {AGE_RANGES.map((range) => {
-                const active = selectedAgeRanges.includes(range.value);
-                return (
-                  <button
-                    key={range.value}
-                    onClick={() => toggleAge(range.value)}
-                    className={ageRangeBtnClass(active, "flex-[1_1_auto] min-w-[calc(50%-4px)]")}
-                  >
-                    {range.label}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              aria-pressed={savedOnly}
+              onClick={() => setSavedOnly(!savedOnly)}
+              className={toggleBtnClass(savedOnly, "w-full")}
+            >
+              ⭐ Saved by travelers
+            </button>
           </div>
         )}
 
@@ -307,7 +288,7 @@ function MobileFilterDrawer({
               onClick={onImportLink}
               className="w-full px-4 py-3 rounded-[10px] border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer text-left min-h-[44px]"
             >
-              🔗 Import place from link
+              🔗 Import from a link or screenshot
             </button>
           </div>
         )}

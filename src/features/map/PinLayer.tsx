@@ -33,6 +33,8 @@ export type PinLayerProps = {
   onShowTips: (tips: string[]) => void;
   onShowImages: (urls: string[]) => void;
   onRequestDelete: (pin: Pin) => void;
+  /** Own pins only: open the edit form. */
+  onRequestEdit?: (pin: Pin) => void;
 
   /** When true, all pins are My Map saved places — suppresses community UI. */
   isMyMapMode?: boolean;
@@ -71,6 +73,7 @@ export function PinLayer({
   onShowTips,
   onShowImages,
   onRequestDelete,
+  onRequestEdit,
   isMyMapMode = false,
   visitedSavedIds,
   savedPinIds,
@@ -435,6 +438,7 @@ export function PinLayer({
           onShowTips={onShowTips}
           onShowImages={onShowImages}
           onRequestDelete={() => onRequestDelete(pin)}
+          onRequestEdit={onRequestEdit ? () => onRequestEdit(pin) : undefined}
           isMyMapPin={isMyMapModeRef.current}
           isSavedOnMyMap={savedPinIds?.has(pin.id)}
           onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
@@ -463,6 +467,7 @@ export function PinLayer({
         onShowTips={onShowTips}
         onShowImages={onShowImages}
         onRequestDelete={() => onRequestDelete(selectedPin)}
+        onRequestEdit={onRequestEdit ? () => onRequestEdit(selectedPin) : undefined}
         isMyMapPin={isMyMapMode}
         isSavedOnMyMap={savedPinIds?.has(selectedPin.id)}
         onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(selectedPin) : undefined}

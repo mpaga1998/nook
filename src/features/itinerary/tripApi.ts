@@ -1,0 +1,68 @@
+import { supabase } from '../../lib/supabaseClient';
+import { getOfflineTrip, keepOffline, type OfflineTrip } from './offlineTrips';
+
+/** One trip as the trip page shows it. */
+export type Trip = Omit<OfflineTrip, 'savedAt'> & {
+  travel_pace: string | null;
+  budget: string | null;
+  interests: string[] | null;
+  trip_type: string | null;
+};
+
+const TRIP_COLUMNS =
+  'id, user_id, title, markdown_content, arrival_location, departure_location, start_date, end_date, is_public, travel_pace, budget, interests, trip_type';
+
+export type TripLoad =
+  | { status: 'ready'; trip: Trip; offline: boolean }
+  | { status: 'missing' }
+  | { status: 'error' };
+
+function fromOffline(copy: OfflineTrip): Trip {
+  return { ...copy, travel_pace: null, budget: null, interests: null, trip_type: null };
+}
+
+/**
+ * Load a trip (RLS: your own, or a public one). Every loaded trip is kept as
+ * an offline copy; when the network fails, that copy is shown instead.
+ */
+export async function loadTrip(id: string): Promise<TripLoad> {
+  try {
+    const { data, error } = await supabase.from('itineraries').select(TRIP_COLUMNS).eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) return { status: 'missing' };
+    const trip = data as Trip;
+    keepOffline([trip]);
+    return { status: 'ready', trip, offline: false };
+  } catch {
+    const copy = getOfflineTrip(id);
+    return copy ? { status: 'ready', trip: fromOffline(copy), offline: true } : { status: 'error' };
+  }
+}
+
+/** Copy someone's public trip into your own trips (private). Returns the new id. */
+export async function copyTrip(trip: Trip): Promise<string> {
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData.user?.id;
+  if (!userId) throw new Error('Sign in to save a copy.');
+  const { data, error } = await supabase
+    .from('itineraries')
+    .insert({
+      user_id: userId,
+      title: trip.title,
+      markdown_content: trip.markdown_content,
+      arrival_location: trip.arrival_location,
+      departure_location: trip.departure_location,
+      start_date: trip.start_date,
+      end_date: trip.end_date,
+      travel_pace: trip.travel_pace,
+      budget: trip.budget,
+      interests: trip.interests,
+      trip_type: trip.trip_type,
+      is_public: false,
+    })
+    .select(TRIP_COLUMNS)
+    .single();
+  if (error) throw error;
+  keepOffline([data as Trip]);
+  return data.id;
+}

@@ -5,9 +5,16 @@ import userEvent from '@testing-library/user-event';
 import type { SocialExtractResult } from '../../src/features/import/socialImportApi';
 
 const extractFromUrl = vi.fn();
+const extractFromScreenshot = vi.fn();
 vi.mock('../../src/features/import/socialImportApi', async (orig) => ({
   ...(await orig<typeof import('../../src/features/import/socialImportApi')>()),
   extractFromUrl: (...a: unknown[]) => extractFromUrl(...a),
+  extractFromScreenshot: (...a: unknown[]) => extractFromScreenshot(...a),
+}));
+const takeSharedImage = vi.fn();
+vi.mock('../../src/features/import/shareTarget', async (orig) => ({
+  ...(await orig<typeof import('../../src/features/import/shareTarget')>()),
+  takeSharedImage: () => takeSharedImage(),
 }));
 
 import { ImportFromLinkModal } from '../../src/features/import/ImportFromLinkModal';
@@ -24,11 +31,12 @@ const result: SocialExtractResult = {
   ],
 };
 
-function renderModal(withShare = true) {
+function renderModal(withShare = true, initialRequest: string | null = null) {
   const props = {
     onClose: vi.fn(),
     onPlaceSelected: vi.fn(),
     onShareAsPin: withShare ? vi.fn().mockResolvedValue(undefined) : undefined,
+    initialRequest,
   };
   render(<ImportFromLinkModal {...props} />);
   return props;
@@ -42,6 +50,8 @@ async function submitUrl() {
 describe('ImportFromLinkModal', () => {
   beforeEach(() => {
     extractFromUrl.mockReset();
+    extractFromScreenshot.mockReset();
+    takeSharedImage.mockReset();
   });
 
   it('keeps Find places disabled until a URL is entered', async () => {
@@ -69,7 +79,7 @@ describe('ImportFromLinkModal', () => {
     const props = renderModal();
     await submitUrl();
     await userEvent.click(await screen.findByRole('button', { name: /Alfama/ }));
-    expect(props.onPlaceSelected).toHaveBeenCalledWith(result.candidates[1], result.attribution);
+    expect(props.onPlaceSelected).toHaveBeenCalledWith(result.candidates[1], result.attribution, 'tiktok');
     expect(screen.getByText('Alfama saved to My Map')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Share publicly/ }));
@@ -120,5 +130,52 @@ describe('ImportFromLinkModal', () => {
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Close import modal' }));
     await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(2));
+  });
+
+  it('reads a picked screenshot and credits the profile', async () => {
+    const shot: SocialExtractResult = {
+      platform: 'instagram',
+      attribution: { sourceUrl: 'https://www.instagram.com/ana/', author: 'ana' },
+      candidates: [result.candidates[0]],
+    };
+    extractFromScreenshot.mockResolvedValue(shot);
+    renderModal();
+    await userEvent.click(screen.getByRole('button', { name: /Screenshot/ }));
+    const file = new File(['x'], 'shot.png', { type: 'image/png' });
+    await userEvent.upload(screen.getByTestId('screenshot-input'), file);
+    expect(extractFromScreenshot).toHaveBeenCalledWith(file);
+    expect(await screen.findByText(/Pastéis de Belém/)).toBeInTheDocument();
+    expect(screen.getByText('Instagram')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View their profile/ })).toHaveAttribute('href', 'https://www.instagram.com/ana/');
+  });
+
+  it('offers a screenshot when a link has no places or fails', async () => {
+    extractFromUrl.mockResolvedValue({ ...result, candidates: [] });
+    renderModal();
+    await submitUrl();
+    expect(await screen.findByText('No specific places found')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Screenshot/ })).toBeInTheDocument();
+  });
+
+  it('starts on a link that was shared to nook', async () => {
+    extractFromUrl.mockResolvedValue(result);
+    renderModal(true, URL_IN);
+    expect(await screen.findByText(/Pastéis de Belém/)).toBeInTheDocument();
+    expect(extractFromUrl).toHaveBeenCalledWith(URL_IN);
+  });
+
+  it('reads a screenshot that was shared to nook', async () => {
+    const blob = new Blob(['x'], { type: 'image/png' });
+    takeSharedImage.mockResolvedValue(blob);
+    extractFromScreenshot.mockResolvedValue(result);
+    renderModal(true, 'screenshot');
+    expect(await screen.findByText(/Pastéis de Belém/)).toBeInTheDocument();
+    expect(extractFromScreenshot).toHaveBeenCalledWith(blob);
+  });
+
+  it('says so when the shared image is gone', async () => {
+    takeSharedImage.mockResolvedValue(null);
+    renderModal(true, 'screenshot');
+    expect(await screen.findByText(/shared image didn't come through/)).toBeInTheDocument();
   });
 });

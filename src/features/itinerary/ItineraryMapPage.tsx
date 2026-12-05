@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapboxMap, GeoJSONSource, MapLayerMouseEvent } from "mapbox-gl";
 import mapboxgl from "mapbox-gl";
-import { ArrowLeft, MapPin, Star } from "@phosphor-icons/react";
+import { ArrowLeft, MapPin, ShareNetwork, Star } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
-import { supabase } from "../../lib/supabaseClient";
 import { useSession } from "../../lib/session";
 import { promptSignIn } from "../../lib/guest";
 import { geocodeVenueDetailed } from "../../lib/venueGeocoding";
@@ -15,25 +14,26 @@ import { dayColor } from "../map/mapTheme";
 import { addSavedPlace, listSavedPlaces } from "../savedPlaces/savedPlacesApi";
 import { distanceKm, parseTripPlaces, tripDays, type TripPlace } from "./itineraryPlaces";
 import { useNavigate } from "react-router";
+import { useConfirm } from "../../components/dialogContext";
+import { track } from "../../lib/analytics";
+import { shareLink } from "../../lib/shareLink";
+import { tripPath, tripShareUrl } from "../../lib/navigation";
+import { setItineraryPublic } from "../profile/publicProfileApi";
+import { ItineraryPreview } from "./ItineraryPreview";
+import { copyTrip, loadTrip, type Trip } from "./tripApi";
+import { keepOffline } from "./offlineTrips";
 
 /**
- * /trip/:id — one saved itinerary on a map, coloured by day, with
- * "Add all to My Map" (content review item 5).
+ * /trip/:id — one saved itinerary: the plan (days fold open) and the map,
+ * coloured by day, with "Add all to My Map" (content review item 5).
+ * Owners can make the trip public and share a link with a preview (/t/:id);
+ * other travelers can save a copy. The plan text is kept for offline reading.
  *
  * Venues come from the itinerary's own mapbox: links (itineraryPlaces.ts) and
  * are geocoded in the browser, biased to each link's city. Results are cached
  * in localStorage per itinerary, so a trip is geocoded once per device.
  * Works for the owner and, for public itineraries, for anyone with the link.
  */
-
-type Itinerary = {
-  id: string;
-  title: string;
-  markdown_content: string;
-  arrival_location: string | null;
-  start_date: string | null;
-  end_date: string | null;
-};
 
 type Located = TripPlace & { lat: number; lng: number };
 
@@ -110,8 +110,12 @@ function dayLabel(day: number): string {
 export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string; onBack: () => void }) {
   const navigate = useNavigate();
   const { session } = useSession();
-  const [itinerary, setItinerary] = useState<Itinerary | null>(null);
+  const confirm = useConfirm();
+  const [itinerary, setItinerary] = useState<Trip | null>(null);
+  const [offline, setOffline] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [tab, setTab] = useState<"plan" | "map">("plan");
+  const [busy, setBusy] = useState<"share" | "public" | "copy" | null>(null);
   const [located, setLocated] = useState<Located[]>([]);
   const [missed, setMissed] = useState<TripPlace[]>([]);
   const [geocoding, setGeocoding] = useState(false);
@@ -129,20 +133,14 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
       return;
     }
     setStatus("loading");
-    supabase
-      .from("itineraries")
-      .select("id, title, markdown_content, arrival_location, start_date, end_date")
-      .eq("id", itineraryId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) setStatus("error");
-        else if (!data) setStatus("missing");
-        else {
-          setItinerary(data);
-          setStatus("ready");
-        }
-      });
+    loadTrip(itineraryId).then((result) => {
+      if (cancelled) return;
+      if (result.status === "ready") {
+        setItinerary(result.trip);
+        setOffline(result.offline);
+      }
+      setStatus(result.status);
+    });
     return () => { cancelled = true; };
   }, [itineraryId, session?.user.id]);
 
@@ -282,6 +280,81 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
     map?.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14), duration: 600 });
   }, [map]);
 
+  // The map only exists on the Map tab; forget it when the tab closes.
+  const showTab = (next: "plan" | "map") => {
+    if (next !== "map") {
+      setMap(null);
+      setLayersReady(false);
+      setSelectedKey(null);
+    }
+    setTab(next);
+  };
+
+  const isOwner = Boolean(session && itinerary && itinerary.user_id === session.user.id);
+
+  // ── Share, public switch, save a copy ────────────────────────────────────
+  async function setPublic(next: boolean): Promise<boolean> {
+    if (!itinerary) return false;
+    setBusy("public");
+    try {
+      await setItineraryPublic(itinerary.id, next);
+      const updated = { ...itinerary, is_public: next };
+      setItinerary(updated);
+      keepOffline([updated]);
+      toast.success(next ? "Trip is public: anyone with the link can read it" : "Trip is private again");
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not change who can see this trip"));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function shareTrip() {
+    if (!itinerary) return;
+    if (!itinerary.is_public) {
+      if (!isOwner) return;
+      const ok = await confirm({
+        title: "Make this trip public to share it?",
+        message: "Anyone with the link can read the plan, and it shows on your profile. You can make it private again at any time.",
+        confirmLabel: "Make public and share",
+        cancelLabel: "Keep private",
+      });
+      if (!ok || !(await setPublic(true))) return;
+    }
+    setBusy("share");
+    try {
+      const method = await shareLink({
+        url: tripShareUrl(itinerary.id),
+        title: itinerary.title,
+        text: `${itinerary.title} on nook`,
+      });
+      if (method) track("trip_shared", { method, owner: isOwner });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveCopy() {
+    if (!itinerary) return;
+    if (!session) {
+      promptSignIn("save a copy of this trip", (path) => navigate(path));
+      return;
+    }
+    setBusy("copy");
+    try {
+      const id = await copyTrip(itinerary);
+      track("trip_copied");
+      toast.success("Saved to your trips. Change it as you like.");
+      navigate(tripPath(id));
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not save a copy"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   // ── Add all to My Map ────────────────────────────────────────────────────
   async function addAllToMyMap() {
     if (!session) {
@@ -356,6 +429,18 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             </p>
           )}
         </div>
+        {(itinerary?.is_public || isOwner) && !offline && (
+          <button
+            type="button"
+            onClick={shareTrip}
+            disabled={busy !== null}
+            aria-label="Share trip"
+            title="Share trip"
+            className="w-9 h-9 rounded-full border-none bg-dusk/10 hover:bg-dusk/15 flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            <ShareNetwork size={18} className="text-dusk" />
+          </button>
+        )}
         <button
           type="button"
           onClick={addAllToMyMap}
@@ -367,7 +452,72 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
         </button>
       </header>
 
-      {days.length > 1 && (
+      <div role="tablist" aria-label="Trip view" className="flex gap-1 px-4 pt-2 bg-white border-b border-black/[0.06] shrink-0">
+        {(["plan", "map"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            id={`trip-tab-${t}`}
+            aria-selected={tab === t}
+            aria-controls={`trip-panel-${t}`}
+            onClick={() => showTab(t)}
+            className={`px-4 py-2 min-h-[44px] text-sm font-semibold border-none bg-transparent cursor-pointer border-b-2 ${tab === t ? "text-dusk border-solid border-dusk" : "text-muted border-transparent"}`}
+          >
+            {t === "plan" ? "📝 Plan" : "🗺️ Map"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "plan" && (
+        <div id="trip-panel-plan" role="tabpanel" aria-labelledby="trip-tab-plan" className="flex-1 min-h-0 overflow-y-auto bg-white">
+          <div className="max-w-2xl mx-auto px-4 py-4">
+            {offline && (
+              <p role="status" className="m-0 mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
+                📴 You're offline. This is the copy saved on this device.
+              </p>
+            )}
+            {status === "loading" && <p role="status" className="m-0 text-sm text-muted">Loading trip…</p>}
+            {itinerary && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
+
+            {itinerary && !offline && (
+              <div className="flex flex-col gap-2 border-t border-black/[0.08] pt-4 pb-6">
+                {isOwner ? (
+                  <label className="flex items-start gap-3 px-3 py-3 rounded-xl bg-gray-50 border border-black/[0.06] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={itinerary.is_public}
+                      disabled={busy === "public"}
+                      onChange={(e) => setPublic(e.target.checked)}
+                      className="mt-0.5 w-5 h-5 cursor-pointer accent-brand-700"
+                    />
+                    <span className="flex-1 text-[13px]">
+                      <span className="font-semibold block">
+                        {itinerary.is_public ? "🌍 Public: anyone with the link can read it" : "🔒 Private: only you can see it"}
+                      </span>
+                      <span className="text-xs text-muted block mt-0.5">
+                        Public trips show on your profile and can be copied by other travelers.
+                      </span>
+                    </span>
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={saveCopy}
+                    disabled={busy !== null}
+                    className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm border-none cursor-pointer disabled:opacity-60"
+                  >
+                    {busy === "copy" ? "Saving…" : "📌 Save a copy to my trips"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "map" && days.length > 1 && (
         <nav aria-label="Filter by day" className="flex gap-2 px-4 py-2 overflow-x-auto bg-white border-b border-black/[0.06] shrink-0">
           <DayChip label="All days" active={activeDay === "all"} onClick={() => setActiveDay("all")} />
           {days.map((d) => (
@@ -382,7 +532,8 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
         </nav>
       )}
 
-      <div className="relative flex-1 min-h-0">
+      {tab === "map" && (
+      <div id="trip-panel-map" role="tabpanel" aria-labelledby="trip-tab-map" className="relative flex-1 min-h-0">
         <MapCanvas onMapReady={setMap} terrain={false} />
         {(status === "loading" || geocoding) && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-white/95 shadow text-[13px]" role="status">
@@ -427,8 +578,9 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
           </div>
         )}
       </div>
+      )}
 
-      {located.length > 0 && (
+      {tab === "map" && located.length > 0 && (
         <section aria-label="Places" className="max-h-[32vh] overflow-y-auto bg-white border-t border-black/[0.06] shrink-0">
           <ol className="m-0 p-0 list-none">
             {numbered

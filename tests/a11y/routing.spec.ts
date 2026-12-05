@@ -94,6 +94,12 @@ test.describe('routing: signed in', () => {
       }));
     await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
     await expect(page.getByRole('heading', { name: 'Lisbon weekend' })).toBeVisible();
+    // The plan opens first: day 1 unfolded, day 2 folded.
+    await expect(page.getByRole('button', { name: /Day 1 — Monday/ })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: /Day 2 — Tuesday/ })).toHaveAttribute('aria-expanded', 'false');
+    // Someone else's trip: they can save a copy, not flip it public.
+    await expect(page.getByRole('button', { name: /Save a copy/ })).toBeVisible();
+    await page.getByRole('tab', { name: /Map/ }).click();
     const places = page.getByRole('region', { name: 'Places' });
     await expect(places.getByRole('button', { name: /Fábrica/ })).toBeVisible();
     await expect(places.getByRole('button', { name: /Miradouro da Graça/ })).toBeVisible();

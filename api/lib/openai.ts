@@ -6,7 +6,8 @@
 import { logger } from './log.js';
 import { TripInput } from './types.js';
 import { streamCompletion } from './llm.js';
-import { validateTripInput, calculateNights } from './inputValidation.js';
+import { validateTripInput } from './inputValidation.js';
+import { computeMaxTokens } from './itineraryBudget.js';
 import { buildSystemPrompt, buildUserPrompt } from './prompts.js';
 import type { TravelContext } from './travelContext.js';
 import type { PlacesContext } from './placesContext.js';
@@ -15,32 +16,13 @@ import type { WeatherContext } from './weatherContext.js';
 import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
 import { createItineraryStyleFilter } from './itineraryStyle.js';
+import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
 export interface GenerationResult {
   markdown: string;
   suggestions: string[];
 }
 
-/**
- * Pick a max_tokens budget sized to the trip length.
- *
- * Measured reality (P1 usage logs, 2026-07-14): the nook prompt style writes
- * ~2,000–3,000 tokens per day — per-meal restaurant options, cost lines,
- * venue links, and tips add up fast. The old 1,100/day estimate truncated a
- * multi-day Mumbai itinerary at Day 2 morning. Budget generously: the cost
- * delta is ~1 cent at gpt-4o-mini output pricing, and undersizing burns the
- * FULL cost anyway while delivering a broken result.
- *
- * Cap at 16000 (gpt-4o-mini's output ceiling is 16,384). Note the Anthropic
- * fallback clamps to its own 8,192 limit inside llm.ts — fallback runs may
- * still truncate very long trips, which the finishReason log makes visible.
- */
-function computeMaxTokens(input: TripInput): number {
-  const nights = calculateNights(input);
-  const days = Math.max(1, nights + 1);
-  const estimated = 1500 + days * 2500;
-  return Math.min(16000, Math.max(4000, estimated));
-}
 
 /**
  * Text-based itinerary generation (PRIMARY) — streaming.
@@ -67,6 +49,8 @@ export async function generateItinerary(
     weatherContext?: WeatherContext;
     practicalContext?: PracticalContext;
     budgetContext?: BudgetContext;
+    /** Rewrite only this day; the output is a single `## Day N` section. */
+    regenerateDay?: RegenerateDayRequest;
   } = {}
 ): Promise<string> {
   logger.info({ location: input.arrival.location }, 'OPENAI: Generating itinerary');
@@ -87,7 +71,7 @@ export async function generateItinerary(
   // Provider is controlled by LLM_PROVIDER env var (default: openai).
   // Automatic cross-provider fallback on rate-limit / 5xx.
   try {
-    const maxTokens = computeMaxTokens(input);
+    const maxTokens = options.regenerateDay ? REGENERATE_MAX_TOKENS : computeMaxTokens(input);
     logger.info({ maxTokens }, 'OPENAI: Streaming itinerary');
 
     const messages = [
@@ -103,7 +87,7 @@ export async function generateItinerary(
           options.weatherContext,
           options.practicalContext,
           options.budgetContext,
-        ),
+        ) + (options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : ''),
       },
     ];
 

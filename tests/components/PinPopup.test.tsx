@@ -87,7 +87,7 @@ describe('PinPopup', () => {
   it('sends like and dislike reactions', async () => {
     const { onReact } = renderPopup();
     await userEvent.click(screen.getByRole('button', { name: /❤️/ }));
-    await userEvent.click(screen.getByRole('button', { name: /💔/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Not for me' }));
     expect(onReact.mock.calls).toEqual([['like'], ['dislike']]);
   });
 
@@ -141,5 +141,37 @@ describe('PinPopup', () => {
     expect(screen.queryByRole('button', { name: /❤️/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Comments/)).not.toBeInTheDocument();
+  });
+
+  it('shows how many travelers saved the pin and never the dislike count', async () => {
+    renderPopup({ pin: makePin({ bookmarkCount: 7, dislikesCount: 42 }) });
+    expect(screen.getByText('⭐ Saved by 7 travelers')).toBeInTheDocument();
+    expect(screen.queryByText('42')).not.toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
+  });
+
+  it('copies the pin link when the browser has no share sheet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderPopup();
+    await userEvent.click(screen.getByRole('button', { name: /Share/ }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${makePin().id}`));
+    expect(toast.success).toHaveBeenCalledWith('Link copied');
+  });
+
+  it('shows address and best time, and an Edit button only on your own pin', async () => {
+    const onRequestEdit = vi.fn();
+    const pin = makePin({ address: 'Rua da Rosa 12', bestTime: 'Sunset' });
+    renderPopup({ pin, currentUserId: pin.createdById, onRequestEdit });
+    expect(screen.getByText('📍 Rua da Rosa 12')).toBeInTheDocument();
+    expect(screen.getByText('🕒 Best time: Sunset')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
+    expect(onRequestEdit).toHaveBeenCalled();
+  });
+
+  it('has no Edit button on someone else\'s pin', async () => {
+    renderPopup({ onRequestEdit: vi.fn() });
+    expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
   });
 });
