@@ -4,10 +4,13 @@ import { useConfirm } from '../../components/dialogContext';
 import { imgThumbnail } from '../../lib/imageTransforms';
 import {
   applyAdminAction,
+  applyReportAction,
   fetchAdminPins,
   type AdminAction,
+  type AdminContentReport,
   type AdminPin,
   type AdminPinsResponse,
+  type ReportAction,
 } from './adminApi';
 
 /**
@@ -93,6 +96,39 @@ export function AdminPage({ onBack }: AdminPageProps) {
     [confirm, reload]
   );
 
+  const handleReport = useCallback(
+    async (report: AdminContentReport, action: ReportAction) => {
+      if (action !== 'dismiss') {
+        const ok = await confirm(
+          action === 'delete_comment'
+            ? {
+                title: 'Delete this comment?',
+                message: 'The comment and every report on it are removed. This cannot be undone.',
+                confirmLabel: 'Delete comment',
+                destructive: true,
+              }
+            : {
+                title: `Hide every pin by ${report.targetUserLabel}?`,
+                message: 'Their pins leave the map. You can restore them one by one from Hidden.',
+                confirmLabel: 'Hide pins',
+                destructive: true,
+              },
+        );
+        if (!ok) return;
+      }
+      try {
+        await applyReportAction(report.id, action);
+        toast.success(
+          action === 'dismiss' ? 'Report dismissed' : action === 'delete_comment' ? 'Comment deleted' : 'Pins hidden',
+        );
+        await reload();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Action failed');
+      }
+    },
+    [confirm, reload],
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 text-ink">
       <header className="sticky top-0 z-10 flex items-center gap-3 px-5 py-3 bg-white border-b border-black/[0.08]">
@@ -110,6 +146,8 @@ export function AdminPage({ onBack }: AdminPageProps) {
               <span>{data.reported.length} reported</span>
               <span>·</span>
               <span>{data.hidden.length} hidden</span>
+              <span>·</span>
+              <span>{data.reports.length} other reports</span>
             </>
           )}
           <button
@@ -172,6 +210,12 @@ export function AdminPage({ onBack }: AdminPageProps) {
             )}
           />
         </div>
+
+        <ReportsSection
+          reports={data?.reports ?? []}
+          loading={loading && !data}
+          onAction={handleReport}
+        />
       </main>
     </div>
   );
@@ -260,5 +304,64 @@ function PinCard({ pin, actions }: PinCardProps) {
         )}
       </div>
     </article>
+  );
+}
+
+function ReportsSection({
+  reports,
+  loading,
+  onAction,
+}: {
+  reports: AdminContentReport[];
+  loading: boolean;
+  onAction: (report: AdminContentReport, action: ReportAction) => void;
+}) {
+  const btn = 'px-3 py-1.5 rounded-md text-xs font-semibold';
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-3">
+        Comments and profiles {reports.length > 0 && <span>({reports.length})</span>}
+      </h2>
+      {loading ? (
+        <div className="h-24 rounded-xl bg-gray-200 animate-pulse" />
+      ) : reports.length === 0 ? (
+        <p className="text-sm text-gray-500 italic">No open reports on comments or profiles.</p>
+      ) : (
+        <ul className="space-y-3">
+          {reports.map((r) => (
+            <li key={r.id} className="bg-white rounded-xl border border-black/[0.08] p-3 shadow-sm">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-gray-500">
+                    {r.targetType === 'comment' ? 'Comment' : 'Profile'} by {r.targetUserLabel}
+                    {r.pinTitle && <> on “{r.pinTitle}”</>} · reported by {r.reporterLabel} ·{' '}
+                    {new Date(r.createdAt).toLocaleDateString()}
+                  </p>
+                  {r.commentBody && (
+                    <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap break-words">{r.commentBody}</p>
+                  )}
+                  <p className="text-xs text-gray-600 italic mt-1.5">— {r.reason}</p>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <button type="button" onClick={() => onAction(r, 'dismiss')} className={`${btn} border border-black/15 bg-white`}>
+                    Dismiss
+                  </button>
+                  {r.targetType === 'comment' && (
+                    <button type="button" onClick={() => onAction(r, 'delete_comment')} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
+                      Delete comment
+                    </button>
+                  )}
+                  {r.targetUserId && (
+                    <button type="button" onClick={() => onAction(r, 'hide_user_pins')} className={`${btn} bg-amber-500 text-white hover:bg-amber-600`}>
+                      Hide their pins
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

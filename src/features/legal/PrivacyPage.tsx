@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { getConsent, setConsent, type ConsentChoice } from '../../lib/consent';
+
 interface PrivacyPageProps {
   onBack: () => void;
 }
@@ -22,7 +25,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           Draft pending legal review.
         </div>
 
-        <p className="text-sm text-gray-500 mb-8">Last updated: June 5, 2026</p>
+        <p className="text-sm text-gray-500 mb-8">Last updated: December 5, 2026</p>
 
         <h1 className="text-2xl font-bold mb-6">Privacy Policy</h1>
 
@@ -43,11 +46,22 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
           <li>
             <strong>Account data:</strong> email address, username, optional first name and profile
-            picture — provided when you sign up.
+            picture — provided when you sign up. We also record when you confirmed you are 18 or
+            older and accepted the terms.
           </li>
           <li>
             <strong>Content you create:</strong> pins (title, description, category, photos, tips,
-            geographic coordinates), itineraries, reactions, and bookmarks.
+            geographic coordinates), itineraries, comments, reactions, bookmarks, saved places and
+            trip lists.
+          </li>
+          <li>
+            <strong>Safety data:</strong> the people you block, and reports you send about pins,
+            comments or profiles (with the reason you give). Blocks and reports are private: the
+            other person is never told who blocked or reported them.
+          </li>
+          <li>
+            <strong>Notification settings:</strong> if you turn on push notifications, we store the
+            push address your browser gives us for each device, and which notifications you want.
           </li>
           <li>
             <strong>Usage data:</strong> timestamps of actions (e.g. when a pin was created), your
@@ -58,10 +72,20 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             (destination, dates, preferences, notes). These are sent to OpenAI for processing — see
             Section 5.
           </li>
+          <li>
+            <strong>Imported links and screenshots:</strong> when you import places from a TikTok or
+            Instagram link or a screenshot, the post's text or the image is sent to OpenAI to find
+            the places in it. We don't store the image or the post; only the places you choose to
+            save are kept.
+          </li>
+          <li>
+            <strong>Measurement (only if you allow it):</strong> anonymous page visits and app
+            events (Vercel Web Analytics), and crash reports (Sentry). See Section 6.
+          </li>
         </ul>
         <p className="mb-4 leading-relaxed">
-          We do <strong>not</strong> collect payment information, precise device location, or
-          advertising identifiers.
+          We do <strong>not</strong> collect payment information or advertising identifiers. If you
+          let nook use your location, it is used on your device to centre the map and is not stored.
         </p>
 
         <h2 className="text-lg font-semibold mt-8 mb-3">3. Legal Basis for Processing</h2>
@@ -75,8 +99,9 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             prevention, and service improvement.
           </li>
           <li>
-            <strong>Consent (Art. 6(1)(a) GDPR):</strong> where we rely on consent (e.g. optional
-            marketing communications), you may withdraw it at any time.
+            <strong>Consent (Art. 6(1)(a) GDPR):</strong> analytics and crash reports, and push
+            notifications. You may withdraw consent at any time (Section 6, or the notification
+            settings).
           </li>
         </ul>
 
@@ -85,7 +110,9 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           <li>To create and manage your account.</li>
           <li>To display your pins and itineraries on the map and to other users.</li>
           <li>To generate AI-powered itineraries based on your trip inputs.</li>
-          <li>To enforce our Community Guidelines and Terms of Service.</li>
+          <li>To find places in links and screenshots you import.</li>
+          <li>To send the notifications you turned on.</li>
+          <li>To enforce our Community Guidelines and Terms of Service, including reviewing reports.</li>
           <li>To investigate security incidents and prevent abuse.</li>
         </ul>
 
@@ -101,8 +128,8 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             Mapbox. See <a href="https://www.mapbox.com/legal/privacy" target="_blank" rel="noopener noreferrer" className="underline">mapbox.com/legal/privacy</a>.
           </li>
           <li>
-            <strong>OpenAI</strong> (itinerary generation and content moderation) — your trip inputs
-            and pin text are sent to OpenAI's API. OpenAI does not use API data to train its models
+            <strong>OpenAI</strong> (itinerary generation, place import and content moderation) — your
+            trip inputs, pin and comment text, and imported links or screenshots are sent to OpenAI's API. OpenAI does not use API data to train its models
             by default. See <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noopener noreferrer" className="underline">openai.com/policies/privacy-policy</a>.
           </li>
           <li>
@@ -110,8 +137,17 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             addresses are retained per Vercel's data retention policy. See <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer" className="underline">vercel.com/legal/privacy-policy</a>.
           </li>
           <li>
-            <strong>Sentry</strong> (error tracking, optional) — error reports may include
-            anonymised request context. No personal data is intentionally sent to Sentry.
+            <strong>Sentry</strong> (crash reports, only if you allow measurement) — error reports
+            may include anonymised request context. No personal data is intentionally sent to Sentry.
+          </li>
+          <li>
+            <strong>Vercel Web Analytics</strong> (only if you allow measurement) — counts page
+            visits without cookies and without storing your IP address.
+          </li>
+          <li>
+            <strong>Your browser's push service</strong> (Google, Apple or Mozilla, depending on
+            your browser) — delivers push notifications if you turn them on. The message includes
+            a short text such as "Ana liked your pin".
           </li>
         </ul>
 
@@ -125,7 +161,12 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             your browser's local storage to keep you signed in. This is strictly necessary for the
             service to function and does not require consent under the ePrivacy Directive.
           </li>
+          <li>
+            <strong>App preferences</strong> in local storage: your measurement choice, trips saved
+            for offline use, and small UI hints. They never leave your device.
+          </li>
         </ul>
+        <MeasurementChoice />
         <p className="mb-4 leading-relaxed">
           You can clear this data at any time by signing out or clearing your browser storage.
         </p>
@@ -134,6 +175,8 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
           <li>Account and content data: retained until you delete your account.</li>
           <li>Server logs (IP addresses): deleted after 30 days.</li>
+          <li>Reports: kept while the reported content exists, so admins can see repeat problems.</li>
+          <li>Push device addresses: removed when you turn notifications off or the push service says the device is gone.</li>
           <li>Deleted content: removed from our database immediately; may persist in backups for up to 30 days.</li>
         </ul>
 
@@ -167,6 +210,41 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           Privacy questions? Contact us through the app.
         </p>
       </main>
+    </div>
+  );
+}
+
+function MeasurementChoice() {
+  const [choice, setChoice] = useState<ConsentChoice | null>(() => getConsent());
+  const pick = (c: ConsentChoice) => {
+    setConsent(c);
+    setChoice(c);
+  };
+  const label =
+    choice === 'all' ? 'You allowed analytics and crash reports.'
+      : choice === 'essential' ? 'You turned analytics and crash reports off.'
+        : "You haven't chosen yet.";
+  return (
+    <div className="mb-4 rounded-lg border border-gray-200 px-4 py-3 text-sm">
+      <p className="m-0 mb-2">{label}</p>
+      <div className="flex gap-2 flex-wrap">
+        <button
+          type="button"
+          onClick={() => pick('all')}
+          aria-pressed={choice === 'all'}
+          className="px-3 py-1.5 rounded-md border border-black/15 bg-white font-medium"
+        >
+          Allow
+        </button>
+        <button
+          type="button"
+          onClick={() => pick('essential')}
+          aria-pressed={choice === 'essential'}
+          className="px-3 py-1.5 rounded-md border border-black/15 bg-white font-medium"
+        >
+          Turn off
+        </button>
+      </div>
     </div>
   );
 }

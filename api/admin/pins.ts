@@ -5,6 +5,7 @@ import type { Tables } from '../../src/lib/database.types.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
+import { CONTENT_REPORT_SELECT, mapContentReport, type DbContentReportRow } from '../lib/contentReports.js';
 
 /**
  * GET /api/admin/pins
@@ -13,6 +14,8 @@ import { createLogger } from '../lib/log.js';
  *   - reported: pins with report_count > 0 AND is_hidden = false
  *   - hidden:   pins with is_hidden = true (regardless of report count —
  *               admins may have manually hidden pins below the threshold)
+ *
+ *   - reports:  open reports on comments and profiles (content_reports)
  *
  * Each pin carries author label + the 5 most recent report reasons. We use
  * the service-role client to bypass RLS on pins/profiles/pin_reports — the
@@ -129,15 +132,24 @@ export default async function handler(
       .order('created_at', { ascending: false })
       .limit(200);
 
-    const [reportedRes, hiddenRes] = await Promise.all([reportedQ, hiddenQ]);
+    const reportsQ = supabase
+      .from('content_reports')
+      .select(CONTENT_REPORT_SELECT)
+      .is('resolved_at', null)
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    const [reportedRes, hiddenRes, reportsRes] = await Promise.all([reportedQ, hiddenQ, reportsQ]);
 
     if (reportedRes.error) throw reportedRes.error;
     if (hiddenRes.error) throw hiddenRes.error;
+    if (reportsRes.error) throw reportsRes.error;
 
     const reported = (reportedRes.data ?? []).map(mapRow);
     const hidden = (hiddenRes.data ?? []).map(mapRow);
+    const reports = ((reportsRes.data ?? []) as unknown as DbContentReportRow[]).map(mapContentReport);
 
-    res.status(200).json({ success: true, reported, hidden });
+    res.status(200).json({ success: true, reported, hidden, reports });
   } catch (err) {
     captureApiError(err);
     createLogger(req).error({ err }, 'ADMIN: /api/admin/pins failed');

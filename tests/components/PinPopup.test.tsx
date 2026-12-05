@@ -60,7 +60,7 @@ describe('PinPopup', () => {
     renderPopup({ currentUserId: null });
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
     expect(promptSignIn).toHaveBeenCalledWith('report a pin');
-    expect(screen.queryByRole('dialog', { name: 'Report pin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Report this pin' })).not.toBeInTheDocument();
     await screen.findByText('No comments yet.');
   });
 
@@ -110,7 +110,7 @@ describe('PinPopup', () => {
     renderPopup();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Report pin' });
+    const dialog = screen.getByRole('dialog', { name: 'Report this pin' });
     await userEvent.type(dialog.querySelector('textarea')!, '  spam  ');
     await userEvent.click(screen.getByRole('button', { name: 'Submit report' }));
     expect(reportPin).toHaveBeenCalledWith('pin-1', 'spam');

@@ -28,6 +28,8 @@ export const USER_TABLES: ReadonlyArray<{ table: string; column: string; key: st
   { table: 'trip_lists', column: 'user_id', key: 'trip_lists' },
   { table: 'push_subscriptions', column: 'user_id', key: 'push_devices' },
   { table: 'notification_settings', column: 'user_id', key: 'notification_settings' },
+  { table: 'user_blocks', column: 'blocker_id', key: 'blocked_people' },
+  { table: 'content_reports', column: 'reporter_id', key: 'reports_on_comments_and_profiles' },
   { table: 'notifications', column: 'recipient_id', key: 'notifications' },
   { table: 'itinerary_cache', column: 'user_id', key: 'itinerary_cache' },
 ];

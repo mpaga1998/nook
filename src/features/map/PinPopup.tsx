@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-import { useFocusTrap } from "../../components/ui/useFocusTrap";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
 import { reportPin } from "../pins/pinApi";
@@ -10,6 +9,7 @@ import { getMapsUrl } from "../../lib/mapsUtils";
 import { imgPopup } from "../../lib/imageTransforms";
 import { promptSignIn } from "../../lib/guest";
 import { sharePin } from "../pins/sharePin";
+import { ReportDialog } from "../../components/ReportDialog";
 
 export type PinPopupProps = {
   pin: Pin;
@@ -392,75 +392,6 @@ export function PinPopup({
           }}
         />
       )}
-    </div>
-  );
-}
-
-// ─── ReportDialog ────────────────────────────────────────────────────────────
-// Self-contained modal rendered inside PinPopup's isolated React tree
-// (PinPopup is mounted via createRoot in PinLayer — no Context providers from
-// the main app tree are available here).
-
-function ReportDialog({
-  onSubmit,
-  onCancel,
-}: {
-  onSubmit: (reason: string) => void | Promise<void>;
-  onCancel: () => void;
-}) {
-  const [reason, setReason] = useState("");
-  // F21: keep Tab inside the report form (Escape is handled on the overlay).
-  const formRef = useRef<HTMLFormElement>(null);
-  useFocusTrap(formRef);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit(reason.trim());
-  };
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Report pin"
-      onClick={onCancel}
-      onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
-      className="fixed inset-0 flex items-center justify-center z-[9999] p-4"
-    >
-      <form
-        ref={formRef}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={handleSubmit}
-        className="bg-white rounded-2xl shadow-[0_18px_48px_rgba(0,0,0,0.22)] max-w-md w-full p-5 flex flex-col gap-3"
-      >
-        <h3 className="text-lg font-bold text-slate-900 m-0">Report this pin</h3>
-        <p className="text-sm text-slate-600 m-0">
-          Tell us what's wrong — this helps keep the map safe for everyone.
-        </p>
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="e.g. Spam, inaccurate location, inappropriate content…"
-          maxLength={500}
-          rows={3}
-          className="px-3 py-2 rounded-lg border border-black/[0.18] text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 resize-none"
-        />
-        <div className="flex gap-2 justify-end mt-1">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-2 rounded-lg border border-black/[0.18] bg-white hover:bg-gray-100 text-slate-900 font-semibold text-sm min-h-[40px] cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-peach-700 hover:bg-peach-800 text-white font-semibold text-sm min-h-[40px] cursor-pointer border-none"
-          >
-            Submit report
-          </button>
-        </div>
-      </form>
     </div>
   );
 }

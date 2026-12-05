@@ -5,6 +5,7 @@ import { validateBodySize } from '../lib/validateBodySize.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
+import { isReportAction, isUuid, type ReportAction } from '../lib/contentReports.js';
 
 /**
  * POST /api/admin/action
@@ -19,6 +20,13 @@ import { createLogger } from '../lib/log.js';
  *             re-flagged by the auto-hide trigger if more reports come in.
  * - delete:   permanent. Cascades to pin_reports + pin_reactions +
  *             pin_bookmarks via existing FK ON DELETE CASCADE.
+ *
+ * Or, for reports on comments and profiles (content_reports):
+ * Body: { reportId: string, action: 'dismiss' | 'delete_comment' | 'hide_user_pins' }
+ *
+ * - dismiss:         mark the report resolved, nothing else changes.
+ * - delete_comment:  delete the reported comment (its reports cascade away).
+ * - hide_user_pins:  hide every pin by the reported person, resolve the report.
  *
  * Service-role client bypasses RLS — admin gate already authorized.
  */
@@ -47,7 +55,17 @@ export default async function handler(
 
   if (!validateBodySize(req, res)) return;
 
-  const body = (req.body ?? {}) as { pinId?: unknown; action?: unknown };
+  const body = (req.body ?? {}) as { pinId?: unknown; reportId?: unknown; action?: unknown };
+
+  if (body.reportId !== undefined) {
+    if (!isUuid(body.reportId) || !isReportAction(body.action)) {
+      res.status(400).json({ success: false, error: 'reportId and a valid action are required' });
+      return;
+    }
+    await handleReportAction(req, res, admin.id, body.reportId, body.action);
+    return;
+  }
+
   const pinId = typeof body.pinId === 'string' ? body.pinId : '';
   const action = typeof body.action === 'string' ? (body.action as AdminAction) : '';
 
@@ -87,6 +105,65 @@ export default async function handler(
   } catch (err) {
     captureApiError(err);
     log.error({ err }, 'ADMIN: /api/admin/action failed');
+    res.status(500).json({
+      success: false,
+      error: err instanceof Error ? err.message : 'Action failed',
+    });
+  }
+}
+
+async function handleReportAction(
+  req: VercelRequest,
+  res: VercelResponse,
+  adminId: string,
+  reportId: string,
+  action: ReportAction,
+): Promise<void> {
+  const log = createLogger(req);
+  try {
+    const supabase = initSupabase();
+    const { data: report, error: readErr } = await supabase
+      .from('content_reports')
+      .select('id, target_type, comment_id, profile_id, comment:pin_comments!comment_id(user_id)')
+      .eq('id', reportId)
+      .maybeSingle();
+    if (readErr) throw readErr;
+    if (!report) {
+      res.status(404).json({ success: false, error: 'Report not found' });
+      return;
+    }
+
+    if (action === 'delete_comment') {
+      if (!report.comment_id) {
+        res.status(400).json({ success: false, error: 'This report is not about a comment' });
+        return;
+      }
+      const { error } = await supabase.from('pin_comments').delete().eq('id', report.comment_id);
+      if (error) throw error;
+    } else if (action === 'hide_user_pins') {
+      const comment = report.comment as { user_id: string } | null;
+      const userId = report.profile_id ?? comment?.user_id ?? null;
+      if (!userId) {
+        res.status(400).json({ success: false, error: 'No person to act on' });
+        return;
+      }
+      const { error } = await supabase.from('pins').update({ is_hidden: true }).eq('created_by', userId);
+      if (error) throw error;
+    }
+
+    // delete_comment removes the report with the comment (cascade); the
+    // update is then a no-op.
+    const { error: resolveErr } = await supabase
+      .from('content_reports')
+      .update({ resolved_at: new Date().toISOString() })
+      .eq('id', reportId);
+    if (resolveErr) throw resolveErr;
+
+    log.info({ adminId, reportId, action }, 'ADMIN: Report handled');
+    res.status(200).json({ success: true });
+  } catch (err) {
+    captureApiError(err);
+    log.error({ err }, 'ADMIN: report action failed');
     res.status(500).json({
       success: false,
       error: err instanceof Error ? err.message : 'Action failed',

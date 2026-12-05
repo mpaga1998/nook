@@ -1,15 +1,25 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
-import { Analytics } from '@vercel/analytics/react'
 import './index.css'
 import App from './App.tsx'
 import { listenForInstallPrompt } from './lib/installHint'
+import { ConsentBanner } from './components/ConsentBanner'
+import { onConsentChange } from './lib/consent'
 
 listenForInstallPrompt();
 
+// Sentry starts only after the visitor allows measurement (ConsentBanner,
+// batch 12). Choosing "No thanks" later closes it for the rest of the visit.
 const _sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
-if (_sentryDsn) {
+let _sentryStarted = false;
+function startSentry(): void {
+  if (_sentryStarted) return;
+  if (!_sentryDsn) {
+    console.info('[Sentry] VITE_SENTRY_DSN not set — error tracking disabled.');
+    return;
+  }
+  _sentryStarted = true;
   Sentry.init({
     dsn: _sentryDsn,
     environment: import.meta.env.MODE,
@@ -49,9 +59,13 @@ if (_sentryDsn) {
       /Lock broken by another request with the 'steal' option/,
     ],
   });
-} else {
-  console.info('[Sentry] VITE_SENTRY_DSN not set — error tracking disabled.');
 }
+onConsentChange((choice) => {
+  if (choice !== 'all' && _sentryStarted) {
+    void Sentry.getClient()?.close();
+    _sentryStarted = false;
+  }
+});
 
 // After a deploy, a tab (or the PWA's cached shell) can still run the old
 // build and ask for code chunks the new deploy no longer has. Vite fires
@@ -71,6 +85,6 @@ window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 10_000);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-    <Analytics />
+    <ConsentBanner onAllow={startSentry} />
   </StrictMode>,
 )

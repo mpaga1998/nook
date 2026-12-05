@@ -39,6 +39,8 @@ const profile = {
  * empty), e.g. { trip_lists: [...] } for the My Map check.
  */
 export async function stubSupabase(page: Page, signedIn: boolean, tables: Record<string, unknown[]> = {}) {
+  // Answer the measurement banner up front; the consent test clears it again.
+  await page.addInitScript(() => localStorage.setItem('nook_consent_v1', 'essential'));
   if (signedIn) {
     await page.addInitScript(
       ([key, session]) => localStorage.setItem(key, session),

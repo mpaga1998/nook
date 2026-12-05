@@ -50,6 +50,18 @@ test.describe('axe: signed out', () => {
     await page.getByRole('heading').first().waitFor();
     await expectNoSeriousViolations(page, 'privacy');
   });
+
+  test('measurement consent banner', async ({ page }) => {
+    await stubSupabase(page, false);
+    await page.addInitScript(() => localStorage.removeItem('nook_consent_v1'));
+    await page.goto('/');
+    const banner = page.getByRole('region', { name: 'Privacy choice' });
+    await banner.waitFor();
+    await expectNoSeriousViolations(page, 'consent banner');
+    await banner.getByRole('button', { name: 'No thanks' }).click();
+    await expect(banner).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('nook_consent_v1'))).toBe('essential');
+  });
 });
 
 test.describe('axe: signed in', () => {
