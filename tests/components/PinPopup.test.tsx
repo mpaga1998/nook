@@ -158,4 +158,20 @@ describe('PinPopup', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/${makePin().id}`));
     expect(toast.success).toHaveBeenCalledWith('Link copied');
   });
+
+  it('shows address and best time, and an Edit button only on your own pin', async () => {
+    const onRequestEdit = vi.fn();
+    const pin = makePin({ address: 'Rua da Rosa 12', bestTime: 'Sunset' });
+    renderPopup({ pin, currentUserId: pin.createdById, onRequestEdit });
+    expect(screen.getByText('📍 Rua da Rosa 12')).toBeInTheDocument();
+    expect(screen.getByText('🕒 Best time: Sunset')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
+    expect(onRequestEdit).toHaveBeenCalled();
+  });
+
+  it('has no Edit button on someone else\'s pin', async () => {
+    renderPopup({ onRequestEdit: vi.fn() });
+    expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
+    await screen.findByText('Be the first to comment.');
+  });
 });

@@ -22,6 +22,8 @@ export type PinPopupProps = {
   onShowImages: (urls: string[]) => void;
   /** Fired on Delete (only rendered when pin belongs to current user). */
   onRequestDelete?: () => void;
+  /** Fired on Edit (only rendered when pin belongs to current user). */
+  onRequestEdit?: () => void;
   /**
    * When true, shows a "From your itinerary" badge and hides social/bookmark/delete
    * actions. The pin is ephemeral — no server round-trips are needed.
@@ -69,6 +71,7 @@ export function PinPopup({
   onShowTips,
   onShowImages,
   onRequestDelete,
+  onRequestEdit,
   isItineraryPin = false,
   isMyMapPin = false,
   isSavedOnMyMap = false,
@@ -137,6 +140,13 @@ export function PinPopup({
             <i className="opacity-70">No description</i>
           )}
         </div>
+
+        {(pin.address || pin.bestTime) && (
+          <div className="grid gap-1 mb-2.5 text-xs text-slate-700">
+            {pin.address && <div>📍 {pin.address}</div>}
+            {pin.bestTime && <div>🕒 Best time: {pin.bestTime}</div>}
+          </div>
+        )}
 
         {!isItineraryPin && !isMyMapPin && pin.bookmarkCount > 0 && (
           <p className="m-0 mb-2.5 text-xs font-semibold text-brand-700">
@@ -265,6 +275,16 @@ export function PinPopup({
               className={pillBtnClass()}
             >
               🔗 Share
+            </button>
+          )}
+
+          {!isItineraryPin && !isMyMapPin && isOwnPin && onRequestEdit && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onRequestEdit(); }}
+              className={pillBtnClass()}
+            >
+              ✏️ Edit
             </button>
           )}
 

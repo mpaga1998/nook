@@ -401,6 +401,8 @@ export type Database = {
       }
       pins: {
         Row: {
+          address: string | null
+          best_time: string | null
           bookmark_count: number | null
           category: string
           comment_count: number
@@ -422,6 +424,8 @@ export type Database = {
           title: string
         }
         Insert: {
+          address?: string | null
+          best_time?: string | null
           bookmark_count?: number | null
           category: string
           comment_count?: number
@@ -443,6 +447,8 @@ export type Database = {
           title: string
         }
         Update: {
+          address?: string | null
+          best_time?: string | null
           bookmark_count?: number | null
           category?: string
           comment_count?: number

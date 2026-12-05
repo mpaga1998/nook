@@ -14,9 +14,17 @@ export type DraftPin = {
   category: PinCategory;
   tips: string[];
   images: File[];
+  address: string;
+  bestTime: string;
+  /** Set when editing an existing pin instead of creating one. */
+  editingPinId?: string;
+  /** Photos already on the pin being edited (kept unless removed). */
+  existingImageUrls?: string[];
 };
 
-/** Draft form for creating a public community pin. */
+const MAX_IMAGES = 5;
+
+/** Draft form for creating or editing a public community pin. */
 export function DraftModal({
   draft,
   isMobile,
@@ -30,17 +38,22 @@ export function DraftModal({
 }) {
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => { titleInputRef.current?.focus(); }, []);
+  const isEdit = !!draft.editingPinId;
+  const heading = isEdit ? "Edit pin" : "Add a pin";
+  const existing = draft.existingImageUrls ?? [];
+  const imageCount = existing.length + draft.images.length;
+  const hasTip = draft.tips.some((t) => t.trim());
 
   return (
     <Modal
       onClose={() => setDraft(null)}
-      label="Add a pin"
+      label={heading}
       sheet={isMobile}
       backdropClassName="bg-black/25"
       panelClassName={isMobile ? "px-4 pt-4 pb-20" : "w-[min(520px,100%)] p-4 overflow-visible"}
     >
         <div className="flex justify-between gap-3">
-          <div className="font-bold text-base">Add a pin</div>
+          <div className="font-bold text-base">{heading}</div>
           <button
             onClick={() => setDraft(null)}
             aria-label="Close"
@@ -75,8 +88,30 @@ export function DraftModal({
             className={`${draftInputClass} resize-y font-[inherit] min-h-[100px]`}
           />
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              value={draft.address}
+              onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+              placeholder="Address or how to find it"
+              maxLength={200}
+              className={draftInputClass}
+            />
+            <input
+              value={draft.bestTime}
+              onChange={(e) => setDraft({ ...draft, bestTime: e.target.value })}
+              placeholder="Best time to go (e.g. sunset)"
+              maxLength={120}
+              className={draftInputClass}
+            />
+          </div>
+
           <div>
             <div className="text-xs opacity-80 mb-2">💡 Tips (Max 5)</div>
+            {!hasTip && (
+              <p className="m-0 mb-2 text-xs text-amber-800">
+                Pins with a tip get saved more. What should someone order, avoid or know before going?
+              </p>
+            )}
             {draft.tips.map((tip, idx) => (
               <div key={idx} className="flex gap-2 mb-2 items-start">
                 <textarea
@@ -115,7 +150,7 @@ export function DraftModal({
 
           <div>
             <label className="flex items-center justify-center px-3.5 py-3 rounded-xl border border-black/[0.18] bg-gray-200 cursor-pointer font-semibold select-none text-ink text-sm w-full box-border min-h-[44px]">
-              📷 Add pictures ({draft.images.length}/5)
+              📷 Add pictures ({imageCount}/{MAX_IMAGES})
               <input
                 type="file"
                 accept="image/*"
@@ -131,7 +166,8 @@ export function DraftModal({
                       valid.push(f);
                     }
                   }
-                  const combined = [...draft.images, ...valid].slice(-5);
+                  const room = Math.max(0, MAX_IMAGES - existing.length);
+                  const combined = [...draft.images, ...valid].slice(-room);
                   setDraft({ ...draft, images: combined });
                   // Reset so picking the same file again still fires onChange.
                   e.target.value = '';
@@ -140,8 +176,24 @@ export function DraftModal({
               />
             </label>
 
-            {draft.images.length > 0 && (
+            {imageCount === 0 && (
+              <p className="m-0 mt-2 text-xs text-slate-600">A photo helps people recognise the place when they get there.</p>
+            )}
+
+            {imageCount > 0 && (
               <div className="flex gap-2 mt-2.5 overflow-hidden">
+                {existing.map((url, idx) => (
+                  <div key={url} className="relative w-20 h-20 rounded-lg overflow-hidden shrink-0">
+                    <img src={url} alt={`photo-${idx}`} className="w-full h-full object-cover" />
+                    <button
+                      onClick={() => setDraft({ ...draft, existingImageUrls: existing.filter((u) => u !== url) })}
+                      aria-label={`Remove photo ${idx + 1}`}
+                      className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white border-none cursor-pointer p-0 flex items-center justify-center text-xs font-bold"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
                 {draft.images.map((file, idx) => (
                   <div key={idx} className="relative w-20 h-20 rounded-lg overflow-hidden shrink-0">
                     <img
@@ -187,7 +239,7 @@ export function DraftModal({
                 : "cursor-not-allowed bg-black/25"
             }`}
           >
-            Create pin
+            {isEdit ? "Save changes" : "Create pin"}
           </button>
         </div>
     </Modal>

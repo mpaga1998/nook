@@ -5,6 +5,7 @@ import { track } from '../../lib/analytics';
 import type { Pin, PinCategory } from "../pins/pinTypes";
 import {
   createPin,
+  updatePin,
   deletePin,
   toggleReaction,
   uploadPinImage,
@@ -274,6 +275,8 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
       category: "other",
       tips: [],
       images: [],
+      address: "",
+      bestTime: "",
     });
   }, [requireSignIn]);
 
@@ -290,6 +293,23 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
       console.error("Reaction failed:", e);
     }
   }, [reload, requireSignIn]);
+
+  const handleRequestEdit = useCallback((pin: Pin) => {
+    setSelectedPinId(null);
+    setDraft({
+      lat: pin.lat,
+      lng: pin.lng,
+      title: pin.title,
+      description: pin.description,
+      category: pin.category,
+      tips: pin.tips && pin.tips.length > 0 ? [...pin.tips] : [],
+      images: [],
+      address: pin.address ?? "",
+      bestTime: pin.bestTime ?? "",
+      editingPinId: pin.id,
+      existingImageUrls: [...(pin.imageUrls ?? [])],
+    });
+  }, []);
 
   const handleRequestDelete = useCallback((pin: Pin) => {
     setDeleteConfirmPinId(pin.id);
@@ -361,6 +381,7 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
         sight: 'sight',
         nightlife: 'nightlife',
         shop: 'shop',
+        accommodation: 'stay',
       };
       const category = CATEGORY_MAP[candidate.type] ?? 'other';
       const sourcePlatform = (['tiktok', 'pinterest', 'instagram'] as const).find(
@@ -446,12 +467,33 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
       return;
     }
 
-    const imageUrls: string[] = [];
+    const imageUrls: string[] = [...(draft.existingImageUrls ?? [])];
     for (const file of draft.images) {
       // Client-side downscale before upload — same rationale as avatar.
       const compressed = await compressImage(file);
       const url = await uploadPinImage(compressed);
       imageUrls.push(url);
+    }
+
+    if (draft.editingPinId) {
+      try {
+        await updatePin(draft.editingPinId, {
+          title,
+          description: draft.description.trim(),
+          category: draft.category,
+          tips: draft.tips.filter((t) => t.trim()),
+          imageUrls,
+          address: draft.address,
+          bestTime: draft.bestTime,
+        });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn't save your changes.");
+        return;
+      }
+      toast.success('Pin updated');
+      setDraft(null);
+      await reload();
+      return;
     }
 
     await createPin({
@@ -462,6 +504,8 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
       lng: draft.lng,
       tips: draft.tips.filter((t) => t.trim()),
       imageUrls,
+      address: draft.address,
+      bestTime: draft.bestTime,
     });
     track('pin_created', { category: draft.category });
 
@@ -525,6 +569,7 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
             onShowTips={(tips) => { setViewerTips(tips); setTipsViewerOpen(true); }}
             onShowImages={(urls) => showImageLightbox(urls)}
             onRequestDelete={handleRequestDelete}
+            onRequestEdit={handleRequestEdit}
             isMyMapMode={mapType === 'my_map'}
             visitedSavedIds={visitedSavedIds}
             savedPinIds={savedPlacesHook.savedPinIds}

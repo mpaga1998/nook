@@ -8,6 +8,7 @@
 
 import type { Map as MapboxMap } from "mapbox-gl";
 import { PIN_COLORS } from "./mapTheme";
+import { PIN_CATEGORIES } from "../pins/categories";
 
 // nook logo mark, viewBox 0 0 400 500 (tip at the bottom centre).
 const LOGO_PATHS = [
@@ -19,15 +20,9 @@ export type PinTone = keyof Omit<typeof PIN_COLORS, "outline">;
 
 export const PIN_TONES: PinTone[] = ["traveler", "hostel", "myMap", "myMapVisited"];
 
-// Keep in sync with PinCategory in pins/pinTypes.ts.
-export const PIN_CATEGORY_EMOJI: Record<string, string> = {
-  food: "🍽️",
-  nightlife: "🍻",
-  sight: "📸",
-  shop: "🛍️",
-  beach: "🏖️",
-  other: "📍",
-};
+export const PIN_CATEGORY_EMOJI: Record<string, string> = Object.fromEntries(
+  PIN_CATEGORIES.map((c) => [c.value, c.emoji])
+);
 
 /** Category key used in the image id; unknown categories fall back to "other". */
 export function pinCategoryKey(category: string): string {
