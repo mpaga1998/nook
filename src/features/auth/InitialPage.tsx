@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { DialogPanel } from "../../components/ui/DialogPanel";
 import { FirstRunTour } from "../home/FirstRunTour";
 import { PopularStrip } from "../home/PopularStrip";
+import { InstallHint } from "../home/InstallHint";
 import { shouldShowTour } from "../home/tour";
 import { supabase } from "../../lib/supabaseClient";
 import { getMyProfile } from "../profile/profileApi";
@@ -289,7 +290,10 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
           onDone={() => setShowWelcome(false)}
         />
       ) : (
-        <PopularStrip />
+        <>
+          <PopularStrip />
+          <InstallHint />
+        </>
       )}
 
       {/* Action Buttons */}

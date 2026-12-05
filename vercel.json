@@ -25,6 +25,10 @@
       "destination": "/api/share/page?type=trip&id=:id"
     },
     {
+      "source": "/share-target",
+      "destination": "/api/share/page?type=target"
+    },
+    {
       "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }

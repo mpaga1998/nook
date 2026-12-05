@@ -14,13 +14,17 @@
  * optionally publish the place as an attributed community pin via onShareAsPin.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import type { SocialCandidate, SocialAttribution } from './socialImportApi';
 import {
+  extractFromScreenshot,
   extractFromUrl,
   PlatformUnavailableError,
+  type SocialExtractResult,
 } from './socialImportApi';
+import { SCREENSHOT_IMPORT, takeSharedImage } from './shareTarget';
+import { track } from '../../lib/analytics';
 
 // ── Type emoji helpers ────────────────────────────────────────────────────────
 
@@ -44,9 +48,9 @@ const CONFIDENCE_STYLE: Record<string, { bg: string; text: string; label: string
 
 type ModalStep =
   | { step: 'input' }
-  | { step: 'loading' }
-  | { step: 'results'; candidates: SocialCandidate[]; attribution: SocialAttribution; platform: string }
-  | { step: 'empty';   attribution: SocialAttribution; platform: string }
+  | { step: 'loading'; what: 'link' | 'screenshot' }
+  | { step: 'results'; candidates: SocialCandidate[]; attribution: SocialAttribution; platform: string; what: 'link' | 'screenshot' }
+  | { step: 'empty';   attribution: SocialAttribution; platform: string; what: 'link' | 'screenshot' }
   | { step: 'error';   message: string; platformUnavailable?: boolean }
   // A1: post-save step — the place is on My Map; offer to also publish it
   // as a public community pin (with attribution, per the B0.1 guardrail).
@@ -63,7 +67,12 @@ type ModalStep =
 interface ImportFromLinkModalProps {
   onClose: () => void;
   /** Called when the user confirms a candidate. Parent pans map + saves to My Map. */
-  onPlaceSelected: (candidate: SocialCandidate, attribution: SocialAttribution) => void;
+  onPlaceSelected: (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => void;
+  /**
+   * Batch 9: what the share sheet handed over. A link starts the scan right
+   * away; "screenshot" reads the shared image from the share-target cache.
+   */
+  initialRequest?: string | null;
   /**
    * A1: called when the user opts to also publish the saved place as a public
    * community pin. Parent handles moderation + createPin + reload. When
@@ -82,8 +91,12 @@ export function ImportFromLinkModal({
   onClose,
   onPlaceSelected,
   onShareAsPin,
+  initialRequest = null,
 }: ImportFromLinkModalProps) {
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(
+    initialRequest && initialRequest !== SCREENSHOT_IMPORT ? initialRequest : ''
+  );
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [state, setState] = useState<ModalStep>({ step: 'input' });
   const inputRef = useRef<HTMLInputElement | null>(null);
   // F21: keep Tab inside the dialog (Escape is handled by handleKeyDown).
@@ -94,21 +107,20 @@ export function ImportFromLinkModal({
 
   // ── Handlers ────────────────────────────────────────────────────────────────
 
-  const handleExtract = async () => {
-    const trimmed = url.trim();
-    if (!trimmed) return;
-    setState({ step: 'loading' });
-
+  const runExtraction = async (what: 'link' | 'screenshot', work: () => Promise<SocialExtractResult>) => {
+    setState({ step: 'loading', what });
     try {
-      const result = await extractFromUrl(trimmed);
+      const result = await work();
+      track('places_imported', { via: what, found: result.candidates.length, platform: result.platform });
       if (result.candidates.length === 0) {
-        setState({ step: 'empty', attribution: result.attribution, platform: result.platform });
+        setState({ step: 'empty', attribution: result.attribution, platform: result.platform, what });
       } else {
         setState({
           step: 'results',
           candidates: result.candidates,
           attribution: result.attribution,
           platform: result.platform,
+          what,
         });
       }
     } catch (err) {
@@ -120,6 +132,34 @@ export function ImportFromLinkModal({
       });
     }
   };
+
+  const handleExtract = async (value = url) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    await runExtraction('link', () => extractFromUrl(trimmed));
+  };
+
+  const handleScreenshot = async (file: Blob) => {
+    await runExtraction('screenshot', () => extractFromScreenshot(file));
+  };
+
+  const pickScreenshot = () => fileRef.current?.click();
+
+  // Batch 9: start straight away on what the share sheet sent.
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current || !initialRequest) return;
+    startedRef.current = true;
+    if (initialRequest === SCREENSHOT_IMPORT) {
+      void takeSharedImage().then((image) => {
+        if (image) void handleScreenshot(image);
+        else setState({ step: 'error', message: "The shared image didn't come through. Pick the screenshot again with 📷 Screenshot." });
+      });
+    } else {
+      void handleExtract(initialRequest);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the shared item
+  }, [initialRequest]);
 
   const handleReset = () => {
     setUrl('');
@@ -143,7 +183,7 @@ export function ImportFromLinkModal({
 
   // A1: candidate tap — save to My Map (parent) and move to the share offer.
   const handleSelect = (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => {
-    onPlaceSelected(candidate, attribution);
+    onPlaceSelected(candidate, attribution, platform);
     setState({ step: 'saved', candidate, attribution, platform, shareState: 'offer' });
   };
 
@@ -163,7 +203,11 @@ export function ImportFromLinkModal({
   // ── Platform label ───────────────────────────────────────────────────────────
 
   const platformLabel = (p: string) =>
-    p === 'tiktok' ? 'TikTok' : p === 'pinterest' ? 'Pinterest' : p;
+    p === 'tiktok' ? 'TikTok'
+      : p === 'pinterest' ? 'Pinterest'
+      : p === 'instagram' ? 'Instagram'
+      : p === 'screenshot' ? 'Screenshot'
+      : p;
 
   // ── Render ───────────────────────────────────────────────────────────────────
 
@@ -171,7 +215,7 @@ export function ImportFromLinkModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Import place from link"
+      aria-label="Import places from a link or screenshot"
       onClick={onClose}
       onKeyDown={handleKeyDown}
       tabIndex={-1}
@@ -195,7 +239,7 @@ export function ImportFromLinkModal({
           }`}
         >
           <h2 className={`m-0 font-bold text-slate-900 ${isMobile ? 'text-lg' : 'text-xl'}`}>
-            🔗 Import from link
+            🔗 Import places
           </h2>
           <button
             onClick={onClose}
@@ -208,12 +252,26 @@ export function ImportFromLinkModal({
 
         {/* Content */}
         <div className={`flex-1 overflow-auto ${isMobile ? 'p-4' : 'p-5'}`}>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+            data-testid="screenshot-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void handleScreenshot(file);
+            }}
+          />
 
           {/* ── Input step ─────────────────────────────────────────────── */}
           {state.step === 'input' && (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-slate-600 m-0">
-                Paste a public post URL and nook will extract the places mentioned in it.
+                Paste a link to a public post, or use a screenshot, and nook finds the places in it.
               </p>
 
               {/* Platform support pills */}
@@ -224,8 +282,8 @@ export function ImportFromLinkModal({
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
                   ✅ Pinterest
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-gray-50 text-gray-500 text-xs font-semibold border border-gray-200">
-                  ⚠️ Instagram (coming soon)
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+                  ✅ Instagram (screenshot)
                 </span>
               </div>
 
@@ -253,8 +311,17 @@ export function ImportFromLinkModal({
                 </button>
               </div>
 
-              <p className="text-xs text-slate-400 m-0">
-                Only public posts work. The post caption is scanned — no video is downloaded.
+              <button
+                type="button"
+                onClick={pickScreenshot}
+                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-black/[0.25] bg-slate-50 text-slate-800 text-sm font-semibold cursor-pointer min-h-[44px] hover:bg-slate-100"
+              >
+                📷 Screenshot
+                <span className="font-normal text-slate-600">for Instagram posts, Stories and Reels</span>
+              </button>
+
+              <p className="text-xs text-slate-600 m-0">
+                Links: only public posts work, and only the caption is read. Screenshots are read once and not stored.
               </p>
             </div>
           )}
@@ -264,7 +331,7 @@ export function ImportFromLinkModal({
             <div className="flex flex-col items-center gap-4 py-10">
               <div className="w-10 h-10 border-4 border-gray-200 border-t-brand rounded-full animate-spin" />
               <p className="text-sm font-semibold text-slate-600 text-center">
-                Scanning link for places…
+                {state.what === 'screenshot' ? 'Reading your screenshot…' : 'Scanning link for places…'}
               </p>
             </div>
           )}
@@ -288,16 +355,20 @@ export function ImportFromLinkModal({
                   {state.attribution.author && (
                     <> · @{state.attribution.author}</>
                   )}
-                  <br />
-                  <a
-                    href={state.attribution.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-brand-700 underline-offset-2 hover:underline"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    View original post ↗
-                  </a>
+                  {state.attribution.sourceUrl && (
+                    <>
+                      <br />
+                      <a
+                        href={state.attribution.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-brand-700 underline-offset-2 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {state.what === 'screenshot' ? 'View their profile ↗' : 'View original post ↗'}
+                      </a>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -386,8 +457,9 @@ export function ImportFromLinkModal({
                 No specific places found
               </p>
               <p className="text-xs text-slate-500 m-0 max-w-[300px]">
-                The caption may be too vague. Try a post that names a specific
-                restaurant, landmark, or hotel.
+                Nothing in it names a specific restaurant, landmark or hotel. If the
+                place is only in the video, a screenshot of the frame that shows its
+                name often works. Or drop a pin yourself by tapping the map.
               </p>
               {state.attribution.sourceUrl && (
                 <a
@@ -447,6 +519,16 @@ export function ImportFromLinkModal({
                 Find places →
               </button>
             </>
+          )}
+
+          {(state.step === 'empty' || state.step === 'error') && (
+            <button
+              type="button"
+              onClick={pickScreenshot}
+              className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
+            >
+              📷 Screenshot
+            </button>
           )}
 
           {(state.step === 'results' || state.step === 'empty' || state.step === 'error') && (

@@ -120,7 +120,7 @@ export function FilterBar({
         {!isMobile && onImportLink && (
           <button
             onClick={onImportLink}
-            aria-label="Import place from link"
+            aria-label="Import places from a link or screenshot"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer hover:bg-gray-50 transition-colors"
           >
             🔗 Import
@@ -288,7 +288,7 @@ function MobileFilterDrawer({
               onClick={onImportLink}
               className="w-full px-4 py-3 rounded-[10px] border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer text-left min-h-[44px]"
             >
-              🔗 Import place from link
+              🔗 Import from a link or screenshot
             </button>
           </div>
         )}

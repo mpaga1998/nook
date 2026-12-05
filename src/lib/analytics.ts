@@ -20,7 +20,9 @@ export type AnalyticsEvent =
   | 'trip_copied'
   | 'follow_added'
   | 'pin_reported'
-  | 'pin_shared';
+  | 'pin_shared'
+  | 'app_install_prompt'
+  | 'places_imported';
 
 export function track(
   event: AnalyticsEvent,

@@ -167,3 +167,45 @@ export function renderTripSharePage(trip: SharedTrip | null, origin: string = SI
     linkText: `Open ${title}`,
   });
 }
+
+// ── Batch 9: share target fallback ───────────────────────────────────────────
+
+const SHARE_FIELDS = ['title', 'text', 'url'] as const;
+const MAX_SHARE_FIELD = 2000;
+
+/**
+ * Pull the text fields out of a multipart/form-data share-sheet POST.
+ * Files are ignored (the service worker handles images; this fallback runs
+ * only when it isn't installed yet). Exported for unit testing.
+ */
+export function parseShareForm(raw: string, contentType: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const boundary = /boundary="?([^";]+)"?/i.exec(contentType)?.[1];
+  if (boundary) {
+    for (const part of raw.split(`--${boundary}`)) {
+      const header = /^\r?\n([\s\S]*?)\r?\n\r?\n/.exec(part);
+      if (!header) continue;
+      const name = /name="([^"]+)"/i.exec(header[1])?.[1];
+      if (!name || /filename=/i.test(header[1])) continue;
+      if (!(SHARE_FIELDS as readonly string[]).includes(name)) continue;
+      const value = part.slice(header[0].length).replace(/\r?\n$/, '');
+      if (value) out[name] = Buffer.from(value, 'latin1').toString('utf8').slice(0, MAX_SHARE_FIELD);
+    }
+    return out;
+  }
+  // application/x-www-form-urlencoded
+  const params = new URLSearchParams(raw);
+  for (const name of SHARE_FIELDS) {
+    const value = params.get(name);
+    if (value) out[name] = value.slice(0, MAX_SHARE_FIELD);
+  }
+  return out;
+}
+
+/** /share?title=&text=&url= for the fields that were shared. */
+export function shareRedirectPath(fields: Record<string, string>): string {
+  const params = new URLSearchParams();
+  for (const name of SHARE_FIELDS) if (fields[name]) params.set(name, fields[name]);
+  const qs = params.toString();
+  return qs ? `/share?${qs}` : '/share';
+}

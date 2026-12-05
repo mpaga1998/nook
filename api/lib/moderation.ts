@@ -81,3 +81,31 @@ export async function moderateText(text: string): Promise<ModerationResult> {
     return { flagged: false };
   }
 }
+
+/**
+ * Batch 9: run an uploaded screenshot (data URL) through the same model.
+ * Same fail-open rules as moderateText.
+ */
+export async function moderateImage(dataUrl: string): Promise<ModerationResult> {
+  if (!dataUrl) return { flagged: false };
+  if (!process.env.OPENAI_API_KEY) {
+    logger.warn('MODERATION: OPENAI_API_KEY not set; skipping image moderation (fail open)');
+    return { flagged: false };
+  }
+  try {
+    const result = await openai.moderations.create({
+      model: 'omni-moderation-latest',
+      input: [{ type: 'image_url', image_url: { url: dataUrl } }],
+    });
+    const first = result.results?.[0];
+    if (!first?.flagged) return { flagged: false };
+    const categories = Object.entries(first.categories ?? {})
+      .filter(([, on]) => Boolean(on))
+      .map(([name]) => name);
+    logger.warn({ categories }, 'MODERATION: Image flagged');
+    return { flagged: true, categories };
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : err }, 'MODERATION: Image check failed (failing open)');
+    return { flagged: false };
+  }
+}

@@ -201,6 +201,12 @@ export function PinPopup({
               {pin.sourceAuthor ? ` · @${pin.sourceAuthor}` : ''}{' ↗'}
             </a>
           )}
+          {!pin.sourceUrl && pin.sourcePlatform && (
+            <span className="inline-block max-w-full truncate px-2 py-1 rounded-full bg-black/[0.05] text-xs text-slate-600">
+              via {SOCIAL_PLATFORM_LABEL[pin.sourcePlatform] ?? 'social'}
+              {pin.sourceAuthor ? ` · @${pin.sourceAuthor}` : ''}
+            </span>
+          )}
         </div>
 
         <div className="flex gap-1.5 flex-wrap mt-2">

@@ -126,6 +126,18 @@ test.describe('axe: signed in', () => {
     await expectNoSeriousViolations(page, 'public profile');
   });
 
+  test('import dialog from the share sheet', async ({ page }) => {
+    await stubSupabase(page, true);
+    // What Android's share sheet lands on when nothing usable was shared:
+    // /share → /map?import= → the import dialog, empty.
+    await page.goto('/share');
+    const dialog = page.getByRole('dialog', { name: 'Import places from a link or screenshot' });
+    await dialog.waitFor();
+    await expect(page).toHaveURL(/\/map$/);
+    await expect(dialog.getByRole('button', { name: /Screenshot/ })).toBeVisible();
+    await expectNoSeriousViolations(page, 'import dialog');
+  });
+
   test('map overlay', async ({ page }) => {
     await stubSupabase(page, true);
     // Home reaches the map through search (Mapbox geocoding, stubbed out

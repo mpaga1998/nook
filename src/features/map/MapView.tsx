@@ -75,6 +75,13 @@ type MapViewProps = {
   locateUser?: boolean;
   /** Open the map on this pin (a shared /p/:id link lands here). */
   focusPinId?: string | null;
+  /**
+   * Batch 9: open the import dialog on arrival (/map?import=...): a shared
+   * link, "screenshot" for a shared image, or "" for an empty dialog.
+   */
+  importRequest?: string | null;
+  /** Called once the import request is taken, so the URL can drop it. */
+  onImportHandled?: () => void;
 };
 
 /** How long "Open map" waits for a position before staying on the default city. */
@@ -92,7 +99,14 @@ const LOCATE_TIMEOUT_MS = 8000;
  *   - Composes hooks (useMapPins, useSavedPlaces) and passes their slices to
  *     FilterBar and PinLayer.
  */
-export function MapView({ onBack, initialCenter, locateUser = false, focusPinId = null }: MapViewProps = {}) {
+export function MapView({
+  onBack,
+  initialCenter,
+  locateUser = false,
+  focusPinId = null,
+  importRequest = null,
+  onImportHandled,
+}: MapViewProps = {}) {
   const navigate = useNavigate();
   const mapRef = useRef<MapboxMap | null>(null);
   // Separate state so useMapPins can react when the map becomes available.
@@ -161,6 +175,7 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
   const [myMapDraft, setMyMapDraft] = useState<MyMapDraft | null>(null);
   const [itineraryModalOpen, setItineraryModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importInitial, setImportInitial] = useState<string | null>(null);
   const [tipsViewerOpen, setTipsViewerOpen] = useState(false);
   const [viewerTips, setViewerTips] = useState<string[]>([]);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -214,6 +229,19 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
     );
     return () => { cancelled = true; };
   }, [locateUser, initialCenter, mapInstance]);
+
+  // Batch 9: something was shared to nook (share sheet → /share → here).
+  // Guests sign in first; the sign-in page brings them back to this URL.
+  useEffect(() => {
+    if (importRequest === null || sessionLoading) return;
+    if (isGuest) {
+      requireSignIn('import places');
+      return;
+    }
+    setImportInitial(importRequest);
+    setImportModalOpen(true);
+    onImportHandled?.();
+  }, [importRequest, sessionLoading, isGuest, requireSignIn, onImportHandled]);
 
   // Shared pin link (/map?pin=:id): fly to the pin, then open its popup as
   // soon as the pins in view include it. Runs once per id.
@@ -340,18 +368,17 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
   // A1: the modal stays OPEN after selection so it can offer "share as a
   // public pin" — it closes itself via its Done button.
   const handlePlaceSelected = useCallback(
-    async (candidate: SocialCandidate, attribution: SocialAttribution) => {
+    async (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => {
       mapRef.current?.flyTo({
         center: [candidate.lng, candidate.lat],
         zoom: 15,
         duration: 900,
       });
       try {
-        const src = attribution.sourceUrl.includes('tiktok')
-          ? 'tiktok'
-          : attribution.sourceUrl.includes('pinterest')
-          ? 'pinterest'
-          : 'manual';
+        const src =
+          platform === 'tiktok' || platform === 'pinterest' || platform === 'instagram'
+            ? platform
+            : 'manual';
         await savedPlacesHook.add({
           title: candidate.name,
           lat: candidate.lat,
@@ -359,7 +386,7 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
           category: candidate.type,
           city: candidate.city,
           source: src,
-          sourceUrl: attribution.sourceUrl,
+          sourceUrl: attribution.sourceUrl || undefined,
           sourceAuthor: attribution.author,
         });
         toast.success(`⭐ ${candidate.name} saved to My Map!`);
@@ -402,7 +429,7 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
         category,
         lat: candidate.lat,
         lng: candidate.lng,
-        sourceUrl: attribution.sourceUrl,
+        sourceUrl: attribution.sourceUrl || undefined,
         sourceAuthor: attribution.author,
         sourcePlatform,
       });
@@ -663,7 +690,11 @@ export function MapView({ onBack, initialCenter, locateUser = false, focusPinId 
           {importModalOpen && (
             <FeatureErrorBoundary featureName="Import">
               <ImportFromLinkModal
-                onClose={() => setImportModalOpen(false)}
+                initialRequest={importInitial}
+                onClose={() => {
+                  setImportModalOpen(false);
+                  setImportInitial(null);
+                }}
                 onPlaceSelected={handlePlaceSelected}
                 onShareAsPin={handleShareAsPin}
               />

@@ -6,6 +6,7 @@
  */
 
 import { supabase } from '../../lib/supabaseClient';
+import { imageToDataUrl } from './screenshotImage';
 
 // ── Types (mirrors api/lib/extractPlaces.ts — kept separate to avoid
 //    importing server-side code into the browser bundle) ──────────────────────
@@ -62,6 +63,22 @@ export class PlatformUnavailableError extends Error {
  * failures (network, rate limit, moderation rejection, etc.).
  */
 export async function extractFromUrl(url: string): Promise<SocialExtractResult> {
+  return postExtract({ url }, { sourceUrl: url });
+}
+
+/**
+ * Batch 9: extract places from a screenshot (Instagram post, Story, Reel...).
+ * The image is resized on the device first and is not stored anywhere.
+ */
+export async function extractFromScreenshot(image: Blob): Promise<SocialExtractResult> {
+  const dataUrl = await imageToDataUrl(image);
+  return postExtract({ image: dataUrl }, { sourceUrl: '' });
+}
+
+async function postExtract(
+  body: { url: string } | { image: string },
+  fallbackAttribution: SocialAttribution,
+): Promise<SocialExtractResult> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -74,10 +91,12 @@ export async function extractFromUrl(url: string): Promise<SocialExtractResult> 
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(body),
   });
 
-  const data = (await res.json()) as {
+  if (res.status === 413) throw new Error('That image is too big. Try a smaller screenshot.');
+
+  const data = (await res.json().catch(() => ({ success: false }))) as {
     success: boolean;
     candidates?: SocialCandidate[];
     platform?: string;
@@ -87,7 +106,7 @@ export async function extractFromUrl(url: string): Promise<SocialExtractResult> 
   };
 
   if (!res.ok || !data.success) {
-    const msg = data.error ?? 'Failed to extract places from this link.';
+    const msg = data.error ?? "Couldn't find places in that. Try again in a moment.";
     if (data.platformUnavailable) throw new PlatformUnavailableError(msg);
     throw new Error(msg);
   }
@@ -95,6 +114,6 @@ export async function extractFromUrl(url: string): Promise<SocialExtractResult> 
   return {
     candidates: data.candidates ?? [],
     platform: data.platform ?? 'unknown',
-    attribution: data.attribution ?? { sourceUrl: url },
+    attribution: data.attribution ?? fallbackAttribution,
   };
 }

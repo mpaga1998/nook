@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Toaster } from "sonner";
 
@@ -15,6 +15,7 @@ import { useSession } from "./lib/session";
 import { pinMapPath, tripPath, useGoBack, type MapRouteState } from "./lib/navigation";
 import { safeNextPath } from "./lib/guest";
 import { AdultGate } from "./features/auth/AdultGate";
+import { shareTargetDestination } from "./features/import/shareTarget";
 
 // adminApi is called in a useEffect (not render), so we import it statically.
 // The heavy AdminPage component itself is lazy.
@@ -93,6 +94,7 @@ function AppRoutes() {
       <Route path="/trip/:id" element={<TripRoute />} />
       <Route path="/p/:id" element={<SharedPinRoute />} />
       <Route path="/t/:id" element={<SharedTripRoute />} />
+      <Route path="/share" element={<ShareTargetRoute />} />
       <Route path="/signin" element={<SignInRoute />} />
       {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
@@ -168,9 +170,21 @@ function MapRoute() {
   const state = location.state as MapRouteState | null;
   const center = state?.center ?? null;
   const focusPinId = params.get("pin");
+  const importRequest = params.get("import");
+  const navigate = useNavigate();
+  const clearImport = useCallback(() => {
+    navigate({ pathname: "/map", search: "" }, { replace: true, state: location.state });
+  }, [navigate, location.state]);
   return (
     <FeatureErrorBoundary featureName="Map">
-      <MapView onBack={goBack} initialCenter={center} locateUser={!!state?.locate} focusPinId={focusPinId} />
+      <MapView
+        onBack={goBack}
+        initialCenter={center}
+        locateUser={!!state?.locate}
+        focusPinId={focusPinId}
+        importRequest={importRequest}
+        onImportHandled={clearImport}
+      />
     </FeatureErrorBoundary>
   );
 }
@@ -183,6 +197,12 @@ function MapRoute() {
 function SharedPinRoute() {
   const { id = "" } = useParams();
   return <Navigate to={pinMapPath(id)} replace />;
+}
+
+/** Batch 9: the share sheet lands here (manifest share_target → service worker). */
+function ShareTargetRoute() {
+  const [params] = useSearchParams();
+  return <Navigate to={shareTargetDestination(params)} replace />;
 }
 
 function SharedTripRoute() {
