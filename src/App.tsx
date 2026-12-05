@@ -12,7 +12,7 @@ import { PromptDialogProvider } from "./components/PromptDialog";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { SessionProvider } from "./lib/SessionProvider";
 import { useSession } from "./lib/session";
-import { pinMapPath, useGoBack, type MapRouteState } from "./lib/navigation";
+import { pinMapPath, tripPath, useGoBack, type MapRouteState } from "./lib/navigation";
 import { safeNextPath } from "./lib/guest";
 import { AdultGate } from "./features/auth/AdultGate";
 
@@ -52,7 +52,7 @@ const noop = () => {};
 
 /**
  * Routes (F24, React Router):
- *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id
+ *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id  /p/:id  /t/:id
  *               /signin?next=<path>  (sign-in page, then back to <path>)
  *   signed in   /  (home)  /feed  /notifications  /admin
  *   anything else → 404
@@ -92,6 +92,7 @@ function AppRoutes() {
       <Route path="/map" element={<MapRoute />} />
       <Route path="/trip/:id" element={<TripRoute />} />
       <Route path="/p/:id" element={<SharedPinRoute />} />
+      <Route path="/t/:id" element={<SharedTripRoute />} />
       <Route path="/signin" element={<SignInRoute />} />
       {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
@@ -175,19 +176,25 @@ function MapRoute() {
 }
 
 /**
- * /p/:id is served by api/share/pin on Vercel (link previews). This route only
- * runs when the app shell answers instead (installed PWA, local dev).
+ * /p/:id and /t/:id are served by api/share/page on Vercel (link previews).
+ * These routes only run when the app shell answers instead (installed PWA,
+ * local dev).
  */
 function SharedPinRoute() {
   const { id = "" } = useParams();
   return <Navigate to={pinMapPath(id)} replace />;
 }
 
+function SharedTripRoute() {
+  const { id = "" } = useParams();
+  return <Navigate to={tripPath(id)} replace />;
+}
+
 function TripRoute() {
   const { id = "" } = useParams();
   const goBack = useGoBack();
   return (
-    <FeatureErrorBoundary featureName="Trip map">
+    <FeatureErrorBoundary featureName="Trip">
       <ItineraryMapPage itineraryId={id} onBack={goBack} />
     </FeatureErrorBoundary>
   );

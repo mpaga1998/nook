@@ -7,6 +7,7 @@ import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { ItineraryPreview } from './ItineraryPreview';
+import { keepOffline } from './offlineTrips';
 import { usePrompt } from '../../components/dialogContext';
 import type { ItineraryInput } from './types';
 
@@ -99,7 +100,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
 
     setIsSaving(true);
     try {
-      await saveItineraryToProfile(
+      const saved = await saveItineraryToProfile(
         currentUserId,
         title,
         draft.markdown,
@@ -114,6 +115,17 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
           tripType: lastInput.tripType,
         }
       );
+      // Readable offline from now on.
+      keepOffline([{
+        id: saved.itineraryId,
+        user_id: currentUserId,
+        title,
+        markdown_content: draft.markdown,
+        arrival_location: lastInput.arrival.location,
+        departure_location: lastInput.departure.location,
+        start_date: lastInput.arrival.date,
+        end_date: lastInput.departure.date,
+      }]);
       track('itinerary_saved');
       toast.success('Itinerary saved to your profile');
       handleReset();

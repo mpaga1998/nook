@@ -1,7 +1,7 @@
 /**
- * HTML for a shared pin link (/p/:id). Chat apps and social sites read the
- * Open Graph tags for the link preview; people are sent straight on to the
- * pin on the map. Pure, so it is unit-tested without a server.
+ * HTML for shared links: a pin (/p/:id) or a public trip (/t/:id). Chat apps
+ * and social sites read the Open Graph tags for the link preview; people are
+ * sent straight on into the app. Pure, so it is unit-tested without a server.
  */
 
 export const SITE_ORIGIN = 'https://travel-buddy-ruddy.vercel.app';
@@ -41,20 +41,22 @@ function previewImage(urls: string[] | null): string {
   return first ?? DEFAULT_IMAGE;
 }
 
-export function renderPinSharePage(pin: SharedPin | null, origin: string = SITE_ORIGIN): string {
-  const target = pin ? pinMapPath(pin.id) : '/map';
-  const title = pin ? `${pin.title} · nook` : 'nook · hidden corners from real travelers';
-  const description = pin?.description?.trim()
-    ? shorten(pin.description, DESCRIPTION_MAX)
-    : 'Hidden corners, shared by travelers who actually went.';
-  const image = pin ? previewImage(pin.imageUrls) : DEFAULT_IMAGE;
-  const url = pin ? `${origin}/p/${encodeURIComponent(pin.id)}` : `${origin}/map`;
+interface SharePageParts {
+  title: string;
+  description: string;
+  image: string;
+  url: string;
+  /** In-app path the visitor is sent to (built from ids, never free text). */
+  target: string;
+  linkText: string;
+}
 
-  const t = escapeHtml(title);
-  const d = escapeHtml(description);
-  const i = escapeHtml(image);
-  const u = escapeHtml(url);
-  const to = escapeHtml(target);
+function renderSharePage(p: SharePageParts): string {
+  const t = escapeHtml(p.title);
+  const d = escapeHtml(p.description);
+  const i = escapeHtml(p.image);
+  const u = escapeHtml(p.url);
+  const to = escapeHtml(p.target);
 
   return `<!doctype html>
 <html lang="en">
@@ -77,8 +79,91 @@ export function renderPinSharePage(pin: SharedPin | null, origin: string = SITE_
 <meta http-equiv="refresh" content="0; url=${to}" />
 </head>
 <body>
-<p><a href="${to}">Open ${t} on the map</a></p>
-<script>location.replace(${JSON.stringify(target)});</script>
+<p><a href="${to}">${escapeHtml(p.linkText)}</a></p>
+<script>location.replace(${JSON.stringify(p.target)});</script>
 </body>
 </html>`;
+}
+
+export function renderPinSharePage(pin: SharedPin | null, origin: string = SITE_ORIGIN): string {
+  const title = pin ? `${pin.title} · nook` : 'nook · hidden corners from real travelers';
+  return renderSharePage({
+    title,
+    description: pin?.description?.trim()
+      ? shorten(pin.description, DESCRIPTION_MAX)
+      : 'Hidden corners, shared by travelers who actually went.',
+    image: pin ? previewImage(pin.imageUrls) : DEFAULT_IMAGE,
+    url: pin ? `${origin}/p/${encodeURIComponent(pin.id)}` : `${origin}/map`,
+    target: pin ? pinMapPath(pin.id) : '/map',
+    linkText: `Open ${title} on the map`,
+  });
+}
+
+// ── Trips ───────────────────────────────────────────────────────────────────
+
+export interface SharedTrip {
+  id: string;
+  title: string;
+  markdown: string;
+  arrivalLocation: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+/** Where a shared trip link sends people inside the app. */
+export function tripPagePath(tripId: string): string {
+  return `/trip/${encodeURIComponent(tripId)}`;
+}
+
+/** Markdown inline syntax to plain text: links keep their label. */
+function plainText(md: string): string {
+  return md
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>#|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The summary under the title, before the first `##` day. */
+export function tripSummary(markdown: string): string {
+  const intro: string[] = [];
+  for (const line of markdown.split('\n')) {
+    if (/^##(?!#)/.test(line)) break;
+    if (/^#\s/.test(line) || !line.trim()) continue;
+    intro.push(line);
+  }
+  return plainText(intro.join(' '));
+}
+
+export function tripDayCount(startDate: string | null, endDate: string | null): number | null {
+  if (!startDate || !endDate) return null;
+  const ms = Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`);
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+export function renderTripSharePage(trip: SharedTrip | null, origin: string = SITE_ORIGIN): string {
+  if (!trip) {
+    return renderSharePage({
+      title: 'nook · trip plans from real travelers',
+      description: 'Plan a trip around hidden corners other travelers loved.',
+      image: DEFAULT_IMAGE,
+      url: `${origin}/`,
+      target: '/',
+      linkText: 'Open nook',
+    });
+  }
+  const days = tripDayCount(trip.startDate, trip.endDate);
+  const city = trip.arrivalLocation?.split(',')[0]?.trim();
+  const lead = [days ? `${days}-day trip` : 'Trip', city ? `in ${city}` : ''].filter(Boolean).join(' ');
+  const summary = tripSummary(trip.markdown);
+  const title = `${trip.title} · nook`;
+  return renderSharePage({
+    title,
+    description: shorten(summary ? `${lead}. ${summary}` : `${lead}, planned on nook.`, DESCRIPTION_MAX),
+    image: DEFAULT_IMAGE,
+    url: `${origin}/t/${encodeURIComponent(trip.id)}`,
+    target: tripPagePath(trip.id),
+    linkText: `Open ${title}`,
+  });
 }

@@ -36,7 +36,7 @@ const pwa = VitePWA({
     // visit opens the map without downloading it again.
     maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
     navigateFallback: '/index.html',
-    navigateFallbackDenylist: [/^\/api\//, /^\/dev\//, /^\/p\//],
+    navigateFallbackDenylist: [/^\/api\//, /^\/dev\//, /^\/p\//, /^\/t\//],
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {

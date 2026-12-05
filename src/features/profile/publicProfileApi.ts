@@ -242,11 +242,14 @@ export async function setItineraryPublic(
   const userId = userData.user?.id;
   if (!userId) throw new Error('Not authenticated');
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('itineraries')
     .update({ is_public: isPublic, updated_at: new Date().toISOString() })
     .eq('id', itineraryId)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('id');
 
   if (error) throw error;
+  // RLS turns a refused update into 0 rows, not an error: say so.
+  if (!data || data.length === 0) throw new Error('You can only change your own trips.');
 }

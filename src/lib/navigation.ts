@@ -11,7 +11,7 @@ export type MapRouteState = {
   locate?: boolean;
 };
 
-/** Map page for one saved itinerary. */
+/** Page for one saved itinerary: the plan and its map. */
 export function tripPath(itineraryId: string): string {
   return `/trip/${encodeURIComponent(itineraryId)}`;
 }
@@ -43,4 +43,9 @@ export function pinMapPath(pinId: string): string {
 /** Shareable link for a pin; /p/:id serves a link preview, then opens the map. */
 export function pinShareUrl(pinId: string, origin: string = window.location.origin): string {
   return `${origin}/p/${encodeURIComponent(pinId)}`;
+}
+
+/** Shareable link for a public trip; /t/:id serves a link preview, then opens the trip. */
+export function tripShareUrl(itineraryId: string, origin: string = window.location.origin): string {
+  return `${origin}/t/${encodeURIComponent(itineraryId)}`;
 }

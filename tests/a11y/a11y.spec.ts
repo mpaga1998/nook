@@ -137,7 +137,7 @@ test.describe('axe: signed in', () => {
   });
 });
 
-test('axe: trip map', async ({ page }) => {
+test('axe: trip plan and map', async ({ page }) => {
   await stubSupabase(page, true);
   await page.route('https://a11y-stub.supabase.co/rest/v1/itineraries**', (r) =>
     r.fulfill({
@@ -154,6 +154,9 @@ test('axe: trip map', async ({ page }) => {
       body: JSON.stringify({ features: [{ center: [-9.14, 38.72], place_name: 'Lisbon', relevance: 1 }] }),
     }));
   await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
+  await page.getByRole('button', { name: /Day 1/ }).waitFor();
+  await expectNoSeriousViolations(page, 'trip plan');
+  await page.getByRole('tab', { name: /Map/ }).click();
   await page.getByRole('region', { name: 'Places' }).waitFor();
   await page.getByRole('button', { name: /Fábrica/ }).click();
   await expectNoSeriousViolations(page, 'trip map');
