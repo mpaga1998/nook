@@ -14,6 +14,7 @@ import { SessionProvider } from "./lib/SessionProvider";
 import { useSession } from "./lib/session";
 import { pinMapPath, useGoBack, type MapRouteState } from "./lib/navigation";
 import { safeNextPath } from "./lib/guest";
+import { AdultGate } from "./features/auth/AdultGate";
 
 // adminApi is called in a useEffect (not render), so we import it statically.
 // The heavy AdminPage component itself is lazy.
@@ -68,6 +69,7 @@ export default function App() {
         <ConfirmDialogProvider>
           <PromptDialogProvider>
             <Toaster position="top-center" richColors closeButton />
+            <AdultGate />
             {/* Suspense catches lazy chunks while they load.
                 LoadingPage is eager so it renders instantly as the fallback. */}
             <Suspense fallback={<LoadingPage onLoadingComplete={noop} />}>

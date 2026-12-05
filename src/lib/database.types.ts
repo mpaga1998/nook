@@ -475,6 +475,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          adult_confirmed_at: string | null
           age: number | null
           avatar_url: string | null
           bio: string | null
@@ -490,9 +491,11 @@ export type Database = {
           is_admin: boolean
           last_name: string | null
           role: string
+          terms_accepted_at: string | null
           username: string
         }
         Insert: {
+          adult_confirmed_at?: string | null
           age?: number | null
           avatar_url?: string | null
           bio?: string | null
@@ -508,9 +511,11 @@ export type Database = {
           is_admin?: boolean
           last_name?: string | null
           role?: string
+          terms_accepted_at?: string | null
           username: string
         }
         Update: {
+          adult_confirmed_at?: string | null
           age?: number | null
           avatar_url?: string | null
           bio?: string | null
@@ -526,6 +531,7 @@ export type Database = {
           is_admin?: boolean
           last_name?: string | null
           role?: string
+          terms_accepted_at?: string | null
           username?: string
         }
         Relationships: []
@@ -636,6 +642,7 @@ export type Database = {
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {
+          adult_confirmed_at: string | null
           age: number | null
           avatar_url: string | null
           bio: string | null
@@ -651,6 +658,7 @@ export type Database = {
           is_admin: boolean
           last_name: string | null
           role: string
+          terms_accepted_at: string | null
           username: string
         }[]
       }
