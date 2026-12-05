@@ -32,6 +32,32 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Lora:wght@600&display=swap" rel="stylesheet" />
+    <script>
+      // Recovery for stale builds: if a script or stylesheet from /assets/
+      // fails to load (an old cached page asking for files a newer deploy
+      // removed), drop the service worker and reload once to get the
+      // current build instead of a blank page. See also vite:preloadError
+      // in src/main.tsx.
+      (function () {
+        var KEY = 'nook_shell_reload';
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+          var url = t.src || t.href || '';
+          if (url.indexOf('/assets/') === -1) return;
+          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1'); } catch (err) { return; }
+          var reload = function () { location.reload(); };
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            navigator.serviceWorker.getRegistrations()
+              .then(function (regs) { return Promise.all(regs.map(function (r) { return r.unregister(); })); })
+              .then(reload, reload);
+          } else {
+            reload();
+          }
+        }, true);
+        setTimeout(function () { try { sessionStorage.removeItem(KEY); } catch (err) { /* ignore */ } }, 15000);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
