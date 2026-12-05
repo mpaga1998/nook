@@ -62,6 +62,27 @@ const SELECT = `
   profiles:created_by (username, handle, avatar_url, role, hostel_name)
 `;
 
+function toFeedPin(row: DbFeedPinRow): FeedPin {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? '',
+    category: row.category,
+    lat: row.lat,
+    lng: row.lng,
+    imageUrls: row.image_urls ?? [],
+    photoCredit: row.photo_credit ?? null,
+    bookmarkCount: row.bookmark_count ?? 0,
+    createdAt: row.created_at,
+    authorId: row.created_by,
+    authorUsername: row.profiles?.username ?? 'Traveler',
+    authorHandle: row.profiles?.handle ?? null,
+    authorAvatarUrl: row.profiles?.avatar_url ?? null,
+    authorRole: toUserRole(row.profiles?.role),
+    authorHostelName: row.profiles?.hostel_name ?? null,
+  };
+}
+
 /**
  * Fetch one page of feed items. Pass `before` as the previous page's
  * nextCursor to walk backwards in time.
@@ -110,28 +131,155 @@ export async function fetchFeed(before?: string): Promise<FeedPage> {
   }
 
   const rows: DbFeedPinRow[] = data ?? [];
-  const pins: FeedPin[] = rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    description: row.description ?? '',
-    category: row.category,
-    lat: row.lat,
-    lng: row.lng,
-    imageUrls: row.image_urls ?? [],
-    photoCredit: row.photo_credit ?? null,
-    bookmarkCount: row.bookmark_count ?? 0,
-    createdAt: row.created_at,
-    authorId: row.created_by,
-    authorUsername: row.profiles?.username ?? 'Traveler',
-    authorHandle: row.profiles?.handle ?? null,
-    authorAvatarUrl: row.profiles?.avatar_url ?? null,
-    authorRole: toUserRole(row.profiles?.role),
-    authorHostelName: row.profiles?.hostel_name ?? null,
-  }));
+  const pins: FeedPin[] = rows.map(toFeedPin);
 
   // Cursor advances only when we got a full page. A short page means we've
   // walked off the end of the timeline.
   const nextCursor = pins.length === PAGE_SIZE ? pins[pins.length - 1].createdAt : null;
 
   return { pins, nextCursor, noFollows: false };
+}
+
+// ───────────────────────────── Discovery ("For you") ─────────────────────────
+
+/** How far around the user's saved places counts as "near you" (degrees). */
+const NEAR_DEGREES = 0.3;
+const SECTION_SIZE = 10;
+const SUGGESTION_POOL = 300;
+const SUGGESTION_COUNT = 5;
+
+export interface FollowSuggestion {
+  id: string;
+  username: string;
+  handle: string;
+  avatarUrl: string | null;
+  role: UserRole;
+  hostelName: string | null;
+  pinCount: number;
+}
+
+export interface Discovery {
+  /** Newest pins around the user's saved places, or newest anywhere. */
+  fresh: FeedPin[];
+  /** True when `fresh` is local to the user's saved places. */
+  freshIsNearby: boolean;
+  /** Most saved pins (then most discussed), anywhere. */
+  popular: FeedPin[];
+  /** Active authors the user doesn't follow yet. */
+  suggestions: FollowSuggestion[];
+}
+
+/** Centre of the user's saved places, or null when they have none. */
+async function savedPlacesCentre(): Promise<{ lat: number; lng: number } | null> {
+  const { data, error } = await supabase
+    .from('saved_places')
+    .select('lat, lng')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error || !data || data.length === 0) return null;
+  const lat = data.reduce((sum, p) => sum + p.lat, 0) / data.length;
+  const lng = data.reduce((sum, p) => sum + p.lng, 0) / data.length;
+  return { lat, lng };
+}
+
+/** Rank authors by visible pin count, skipping me and people I follow. */
+export function pickSuggestions(
+  rows: { created_by: string; profiles: (ProfileChip & { id?: string }) | null }[],
+  exclude: Set<string>,
+  max = SUGGESTION_COUNT
+): FollowSuggestion[] {
+  const byAuthor = new Map<string, FollowSuggestion>();
+  for (const row of rows) {
+    const p = row.profiles;
+    if (!p?.handle || exclude.has(row.created_by)) continue;
+    const existing = byAuthor.get(row.created_by);
+    if (existing) existing.pinCount += 1;
+    else byAuthor.set(row.created_by, {
+      id: row.created_by,
+      username: p.username,
+      handle: p.handle,
+      avatarUrl: p.avatar_url ?? null,
+      role: toUserRole(p.role),
+      hostelName: p.hostel_name ?? null,
+      pinCount: 1,
+    });
+  }
+  return [...byAuthor.values()].sort((a, b) => b.pinCount - a.pinCount).slice(0, max);
+}
+
+/**
+ * The "For you" tab: works with zero follows, so the feed is never empty
+ * while the map has pins.
+ */
+export async function fetchDiscovery(): Promise<Discovery> {
+  const { data: userData } = await supabase.auth.getUser();
+  const me = userData.user?.id ?? null;
+
+  const centre = me ? await savedPlacesCentre() : null;
+
+  let freshQ = supabase
+    .from('pins')
+    .select(SELECT)
+    .eq('is_hidden', false)
+    .order('created_at', { ascending: false })
+    .limit(SECTION_SIZE);
+  if (centre) {
+    freshQ = freshQ
+      .gte('lat', centre.lat - NEAR_DEGREES)
+      .lte('lat', centre.lat + NEAR_DEGREES)
+      .gte('lng', centre.lng - NEAR_DEGREES)
+      .lte('lng', centre.lng + NEAR_DEGREES);
+  }
+
+  const popularQ = supabase
+    .from('pins')
+    .select(SELECT)
+    .eq('is_hidden', false)
+    .order('bookmark_count', { ascending: false })
+    .order('comment_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(SECTION_SIZE);
+
+  const authorsQ = supabase
+    .from('pins')
+    .select('created_by, profiles:created_by (username, handle, avatar_url, role, hostel_name)')
+    .eq('is_hidden', false)
+    .order('created_at', { ascending: false })
+    .limit(SUGGESTION_POOL);
+
+  const followsQ = me
+    ? supabase.from('follows').select('followee_id').eq('follower_id', me)
+    : Promise.resolve({ data: [] as { followee_id: string }[], error: null });
+
+  const [freshRes, popularRes, authorsRes, followsRes] = await Promise.all([freshQ, popularQ, authorsQ, followsQ]);
+  if (freshRes.error) throw freshRes.error;
+  if (popularRes.error) throw popularRes.error;
+
+  let fresh = ((freshRes.data ?? []) as DbFeedPinRow[]).map(toFeedPin);
+  let freshIsNearby = !!centre;
+  if (centre && fresh.length === 0) {
+    // Nothing new around their saved places: fall back to newest anywhere.
+    const { data, error } = await supabase
+      .from('pins')
+      .select(SELECT)
+      .eq('is_hidden', false)
+      .order('created_at', { ascending: false })
+      .limit(SECTION_SIZE);
+    if (error) throw error;
+    fresh = ((data ?? []) as DbFeedPinRow[]).map(toFeedPin);
+    freshIsNearby = false;
+  }
+
+  const exclude = new Set<string>((followsRes.data ?? []).map((f) => f.followee_id));
+  if (me) exclude.add(me);
+  const suggestions = authorsRes.error
+    ? []
+    : pickSuggestions((authorsRes.data ?? []) as { created_by: string; profiles: ProfileChip | null }[], exclude);
+
+  return {
+    fresh,
+    freshIsNearby,
+    popular: ((popularRes.data ?? []) as DbFeedPinRow[]).map(toFeedPin),
+    suggestions,
+  };
 }
