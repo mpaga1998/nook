@@ -174,4 +174,24 @@ describe('PinPopup', () => {
     expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });
+
+  it('moves a saved place into a trip list, or a new one', async () => {
+    const onChange = vi.fn();
+    const onCreate = vi.fn();
+    renderPopup({
+      isSavedOnMyMap: true,
+      listPicker: { lists: [{ id: 'l1', name: 'Lisbon, March' }], currentListId: null, onChange, onCreate },
+    });
+    const select = screen.getByRole('combobox', { name: 'Trip list' });
+    await userEvent.selectOptions(select, 'l1');
+    expect(onChange).toHaveBeenCalledWith('l1');
+    await userEvent.selectOptions(select, '＋ New list…');
+    expect(onCreate).toHaveBeenCalled();
+  });
+
+  it('has no trip-list picker until the place is saved', () => {
+    renderPopup();
+    expect(screen.queryByRole('combobox', { name: 'Trip list' })).not.toBeInTheDocument();
+  });
 });
+

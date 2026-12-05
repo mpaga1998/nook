@@ -40,7 +40,20 @@ export type PinPopupProps = {
   onSaveToMyMap?: () => void | Promise<void>;
   /** Open a public profile (the popup lives outside the router). */
   onOpenProfile?: (handle: string) => void;
+  /** Batch 10: put the saved place into a trip list. Shown once the place is on My Map. */
+  listPicker?: ListPicker;
 };
+
+export type ListPicker = {
+  lists: ReadonlyArray<{ id: string; name: string }>;
+  currentListId: string | null;
+  /** A list id, or null for "No list". */
+  onChange: (listId: string | null) => void | Promise<void>;
+  /** "+ New list…": the parent asks for a name, creates it and moves the place in. */
+  onCreate: () => void | Promise<void>;
+};
+
+const NEW_LIST = "__new__";
 
 // A1: display labels for social attribution platforms.
 const SOCIAL_PLATFORM_LABEL: Record<string, string> = {
@@ -77,6 +90,7 @@ export function PinPopup({
   isSavedOnMyMap = false,
   onSaveToMyMap,
   onOpenProfile,
+  listPicker,
 }: PinPopupProps) {
   const isMobile = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
 
@@ -152,6 +166,30 @@ export function PinPopup({
           <p className="m-0 mb-2.5 text-xs font-semibold text-brand-700">
             ⭐ Saved by {pin.bookmarkCount} {pin.bookmarkCount === 1 ? "traveler" : "travelers"}
           </p>
+        )}
+
+        {listPicker && !isItineraryPin && (
+          <label className="flex items-center gap-2 mb-2.5 text-xs font-semibold text-slate-700">
+            <span aria-hidden="true">🗂️</span>
+            <span className="sr-only">Trip list</span>
+            <select
+              aria-label="Trip list"
+              value={listPicker.currentListId ?? ""}
+              onChange={(e) => {
+                e.stopPropagation();
+                const value = e.target.value;
+                if (value === NEW_LIST) void listPicker.onCreate();
+                else void listPicker.onChange(value || null);
+              }}
+              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-black/[0.18] bg-white text-[13px] text-ink"
+            >
+              <option value="">No trip list</option>
+              {listPicker.lists.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+              <option value={NEW_LIST}>＋ New list…</option>
+            </select>
+          </label>
         )}
 
         <div className="flex gap-2 flex-wrap mb-2.5">

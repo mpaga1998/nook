@@ -138,6 +138,28 @@ test.describe('axe: signed in', () => {
     await expectNoSeriousViolations(page, 'import dialog');
   });
 
+  test('My Map trip lists', async ({ page }) => {
+    const user = '00000000-0000-4000-8000-000000000001';
+    await stubSupabase(page, true, {
+      trip_lists: [{ id: 'aaaaaaaa-0000-4000-8000-000000000001', user_id: user, name: 'Lisbon, March', created_at: '2026-12-05T10:00:00Z' }],
+      saved_places: [{
+        id: 'bbbbbbbb-0000-4000-8000-000000000001', user_id: user, pin_id: null, title: 'Miradouro da Graça',
+        note: null, category: 'viewpoint', lat: 38.716, lng: -9.131, city: 'Lisbon', country: 'Portugal',
+        source: 'manual', source_url: null, source_author: null, visited: false,
+        created_at: '2026-12-05T10:00:00Z', list_id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      }],
+    });
+    await page.goto('/feed');
+    await page.getByRole('button', { name: 'Explore the map' }).click();
+    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('button', { name: /My Map/ }).first().click();
+    await page.keyboard.press('Escape');
+    const lists = page.getByRole('group', { name: 'Trip lists' });
+    await lists.getByRole('button', { name: /Lisbon, March · 1/ }).click();
+    await expect(page.getByRole('button', { name: 'Plan a trip from Lisbon, March' })).toBeEnabled();
+    await expectNoSeriousViolations(page, 'My Map trip lists');
+  });
+
   test('map overlay', async ({ page }) => {
     await stubSupabase(page, true);
     // Home reaches the map through search (Mapbox geocoding, stubbed out

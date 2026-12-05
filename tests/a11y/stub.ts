@@ -34,7 +34,11 @@ const profile = {
   created_at: '2026-01-01T00:00:00Z',
 };
 
-export async function stubSupabase(page: Page, signedIn: boolean) {
+/**
+ * `tables` answers GET /rest/v1/<table> with fixed rows (everything else is
+ * empty), e.g. { trip_lists: [...] } for the My Map check.
+ */
+export async function stubSupabase(page: Page, signedIn: boolean, tables: Record<string, unknown[]> = {}) {
   if (signedIn) {
     await page.addInitScript(
       ([key, session]) => localStorage.setItem(key, session),
@@ -68,6 +72,8 @@ export async function stubSupabase(page: Page, signedIn: boolean) {
     if (url.pathname === '/rest/v1/rpc/is_admin') return json(false);
     if (url.pathname === '/rest/v1/rpc/get_my_profile') return json(single ? profile : [profile]);
     if (url.pathname === '/rest/v1/profiles') return json(single ? profile : [profile]);
+    const table = url.pathname.replace('/rest/v1/', '');
+    if (req.method() === 'GET' && tables[table]) return json(single ? tables[table][0] ?? null : tables[table]);
     if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { 'content-range': '*/0' } });
     return json(single ? null : []);
   });

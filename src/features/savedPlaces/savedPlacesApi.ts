@@ -28,6 +28,8 @@ export interface SavedPlace {
   sourceAuthor?: string | null;
   visited: boolean;
   createdAt: string;
+  /** Batch 10: the trip list this place is in, if any. */
+  listId: string | null;
 }
 
 export interface AddSavedPlaceInput {
@@ -42,6 +44,15 @@ export interface AddSavedPlaceInput {
   sourceUrl?: string;
   sourceAuthor?: string;
   pinId?: string;
+  listId?: string | null;
+}
+
+export interface SavedPlacePatch {
+  title?: string;
+  note?: string;
+  visited?: boolean;
+  category?: string;
+  listId?: string | null;
 }
 
 // ── Internal row type ─────────────────────────────────────────────────────────
@@ -74,6 +85,7 @@ function toSavedPlace(row: DbRow): SavedPlace {
     sourceAuthor: row.source_author,
     visited: row.visited,
     createdAt: row.created_at,
+    listId: row.list_id ?? null,
   };
 }
 
@@ -135,6 +147,7 @@ export async function addSavedPlace(input: AddSavedPlaceInput): Promise<SavedPla
       source: input.source,
       source_url: input.sourceUrl ?? null,
       source_author: input.sourceAuthor ?? null,
+      list_id: input.listId ?? null,
     })
     .select()
     .single();
@@ -145,13 +158,14 @@ export async function addSavedPlace(input: AddSavedPlaceInput): Promise<SavedPla
 
 export async function updateSavedPlace(
   id: string,
-  patch: { title?: string; note?: string; visited?: boolean; category?: string }
+  patch: SavedPlacePatch
 ): Promise<void> {
   const dbPatch: Record<string, unknown> = {};
   if (patch.title !== undefined) dbPatch.title = patch.title;
   if (patch.note !== undefined) dbPatch.note = patch.note;
   if (patch.visited !== undefined) dbPatch.visited = patch.visited;
   if (patch.category !== undefined) dbPatch.category = patch.category;
+  if (patch.listId !== undefined) dbPatch.list_id = patch.listId;
 
   const { error } = await supabase.from('saved_places').update(dbPatch).eq('id', id);
   if (error) throw error;

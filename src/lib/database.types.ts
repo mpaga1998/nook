@@ -571,6 +571,7 @@ export type Database = {
           created_at: string
           id: string
           lat: number
+          list_id: string | null
           lng: number
           note: string | null
           pin_id: string | null
@@ -588,6 +589,7 @@ export type Database = {
           created_at?: string
           id?: string
           lat: number
+          list_id?: string | null
           lng: number
           note?: string | null
           pin_id?: string | null
@@ -605,6 +607,7 @@ export type Database = {
           created_at?: string
           id?: string
           lat?: number
+          list_id?: string | null
           lng?: number
           note?: string | null
           pin_id?: string | null
@@ -617,6 +620,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "saved_places_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "trip_lists"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "saved_places_pin_id_fkey"
             columns: ["pin_id"]
             isOneToOne: false
@@ -624,6 +634,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      trip_lists: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
       }
     }
     Views: {

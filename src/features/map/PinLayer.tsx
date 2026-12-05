@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import Supercluster from "supercluster";
 import type { Pin } from "../pins/pinTypes";
 import { MOBILE_BREAKPOINT } from "./mapConstants";
-import { PinPopup } from "./PinPopup";
+import { PinPopup, type ListPicker } from "./PinPopup";
 import { CLUSTER_COLORS } from "./mapTheme";
 import { addPinImages, pinCategoryKey, pinImageId, type PinTone } from "./pinMark";
 import { L_CLUSTERS, L_CLUSTER_COUNT, L_CLUSTER_HALO, L_UNCLUSTERED } from "./pinLayerIds";
@@ -49,6 +49,8 @@ export type PinLayerProps = {
    * router), so navigation comes in as a callback.
    */
   onOpenProfile?: (handle: string) => void;
+  /** Batch 10: trip-list picker for a pin, when it is (or is saved as) a My Map place. */
+  listPickerFor?: (pin: Pin) => ListPicker | undefined;
 };
 
 /**
@@ -79,7 +81,10 @@ export function PinLayer({
   savedPinIds,
   onSaveToMyMap,
   onOpenProfile,
+  listPickerFor,
 }: PinLayerProps) {
+  const listPickerForRef = useRef(listPickerFor);
+  useEffect(() => { listPickerForRef.current = listPickerFor; }, [listPickerFor]);
   const onOpenProfileRef = useRef(onOpenProfile);
   useEffect(() => { onOpenProfileRef.current = onOpenProfile; }, [onOpenProfile]);
   const openProfile = (handle: string) => onOpenProfileRef.current?.(handle);
@@ -443,6 +448,7 @@ export function PinLayer({
           isSavedOnMyMap={savedPinIds?.has(pin.id)}
           onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
           onOpenProfile={openProfile}
+          listPicker={listPickerForRef.current?.(pin)}
         />
       );
     }, 400);
@@ -472,10 +478,11 @@ export function PinLayer({
         isSavedOnMyMap={savedPinIds?.has(selectedPin.id)}
         onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(selectedPin) : undefined}
         onOpenProfile={openProfile}
+        listPicker={listPickerFor?.(selectedPin)}
       />
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPin, currentUserId]);
+  }, [selectedPin, currentUserId, listPickerFor]);
 
   return null;
 }

@@ -7,6 +7,7 @@ import {
   saveCommunityPin,
   type SavedPlace,
   type AddSavedPlaceInput,
+  type SavedPlacePatch,
 } from './savedPlacesApi';
 import type { Pin } from '../pins/pinTypes';
 
@@ -55,7 +56,7 @@ export function useSavedPlaces(userId: string | null) {
   }, []);
 
   const update = useCallback(
-    async (id: string, patch: { title?: string; note?: string; visited?: boolean; category?: string }) => {
+    async (id: string, patch: SavedPlacePatch) => {
       await updateSavedPlace(id, patch);
       setPlaces((prev) =>
         prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
@@ -98,5 +99,10 @@ export function useSavedPlaces(userId: string | null) {
     places.filter((p) => p.pinId != null).map((p) => p.pinId as string)
   );
 
-  return { places, loading, add, savePin, update, toggleVisited, remove, savedPinIds };
+  /** Batch 10: a deleted list leaves its places on My Map, outside any list. */
+  const forgetList = useCallback((listId: string) => {
+    setPlaces((prev) => prev.map((p) => (p.listId === listId ? { ...p, listId: null } : p)));
+  }, []);
+
+  return { places, loading, add, savePin, update, toggleVisited, remove, savedPinIds, forgetList };
 }

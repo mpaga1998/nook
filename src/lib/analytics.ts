@@ -22,7 +22,9 @@ export type AnalyticsEvent =
   | 'pin_reported'
   | 'pin_shared'
   | 'app_install_prompt'
-  | 'places_imported';
+  | 'places_imported'
+  | 'trip_list_created'
+  | 'trip_planned_from_list';
 
 export function track(
   event: AnalyticsEvent,

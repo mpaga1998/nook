@@ -16,9 +16,11 @@ interface ItineraryModalProps {
   onClose: () => void;
   /** C4.2: pre-fills the "places to visit" field, e.g. from My Map saved places. */
   initialAttractions?: string[];
+  /** Batch 10: pre-fills the destination, e.g. a trip list's main city. */
+  initialDestination?: string;
 }
 
-export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryModalProps) {
+export function ItineraryModal({ open, onClose, initialAttractions, initialDestination }: ItineraryModalProps) {
   const draft = useItineraryDraft();
   const prompt = usePrompt();
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -202,6 +204,7 @@ export function ItineraryModal({ open, onClose, initialAttractions }: ItineraryM
               isMobile={isMobile}
               userRole={userRole}
               initialAttractions={initialAttractions?.join(', ')}
+              initialDestination={initialDestination}
             />
           )}
 

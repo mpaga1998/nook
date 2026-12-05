@@ -37,6 +37,11 @@ import { DeleteConfirm } from "./modals/DeleteConfirm";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { useMapPins } from "./hooks/useMapPins";
 import { useSavedPlaces } from "../savedPlaces/useSavedPlaces";
+import { useTripLists } from "../savedPlaces/useTripLists";
+import { TripListBar } from "../savedPlaces/TripListBar";
+import { MAX_LIST_NAME, mainCity, type TripList } from "../savedPlaces/tripListsApi";
+import type { ListPicker } from "./PinPopup";
+import { useConfirm, usePrompt } from "../../components/dialogContext";
 import type { SavedPlace } from "../savedPlaces/savedPlacesApi";
 import { useNavigate } from "react-router";
 import { profilePath } from "../../lib/navigation";
@@ -141,6 +146,10 @@ export function MapView({
   } = useMapPins(mapInstance);
 
   const savedPlacesHook = useSavedPlaces(currentUserId);
+  const tripLists = useTripLists(currentUserId);
+  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const prompt = usePrompt();
+  const confirm = useConfirm();
 
   // My Map is personal, so guests are asked to sign in instead.
   const setMapType = useCallback(
@@ -158,9 +167,11 @@ export function MapView({
   const displayPins = useMemo(
     () =>
       mapType === 'my_map'
-        ? savedPlacesHook.places.map(savedPlaceToPin)
+        ? savedPlacesHook.places
+            .filter((p) => !selectedListId || p.listId === selectedListId)
+            .map(savedPlaceToPin)
         : filteredPins,
-    [mapType, savedPlacesHook.places, filteredPins]
+    [mapType, savedPlacesHook.places, filteredPins, selectedListId]
   );
 
   // IDs of saved places that are already visited (drives gray marker).
@@ -458,6 +469,119 @@ export function MapView({
     [savedPlacesHook, requireSignIn]
   );
 
+  // --- Trip lists (batch 10) ----------------------------------------------
+  const { lists: tripListItems, create: createList, rename: renameList, remove: removeList } = tripLists;
+  const { places: savedPlaces, update: updateSavedPlace, forgetList } = savedPlacesHook;
+
+  const listCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of savedPlaces) if (p.listId) counts.set(p.listId, (counts.get(p.listId) ?? 0) + 1);
+    return counts;
+  }, [savedPlaces]);
+
+  // A list that was deleted (here or in another tab) can't stay selected.
+  useEffect(() => {
+    if (selectedListId && !tripListItems.some((l) => l.id === selectedListId)) setSelectedListId(null);
+  }, [selectedListId, tripListItems]);
+
+  const askNewList = useCallback(async (): Promise<TripList | null> => {
+    const name = await prompt({
+      title: 'New trip list',
+      message: 'Group saved places for one trip, like "Lisbon, March".',
+      placeholder: 'Lisbon, March',
+      confirmLabel: 'Create list',
+      maxLength: MAX_LIST_NAME,
+    });
+    if (!name) return null;
+    try {
+      const list = await createList(name);
+      track('trip_list_created');
+      return list;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't create the list.");
+      return null;
+    }
+  }, [prompt, createList]);
+
+  const moveToList = useCallback(
+    async (placeId: string, list: { id: string; name: string } | null) => {
+      try {
+        await updateSavedPlace(placeId, { listId: list?.id ?? null });
+        toast.success(list ? `🗂️ Added to ${list.name}` : 'Removed from the trip list');
+      } catch (e) {
+        console.error('trip list move failed:', e);
+        toast.error("Couldn't move the place. Try again in a moment.");
+      }
+    },
+    [updateSavedPlace]
+  );
+
+  const listPickerFor = useCallback(
+    (pin: Pin): ListPicker | undefined => {
+      if (!currentUserId) return undefined;
+      const place = mapType === 'my_map'
+        ? savedPlaces.find((p) => p.id === pin.id)
+        : savedPlaces.find((p) => p.pinId === pin.id);
+      if (!place) return undefined;
+      return {
+        lists: tripListItems,
+        currentListId: place.listId,
+        onChange: (listId) => moveToList(place.id, tripListItems.find((l) => l.id === listId) ?? null),
+        onCreate: async () => {
+          const list = await askNewList();
+          if (list) await moveToList(place.id, list);
+        },
+      };
+    },
+    [currentUserId, mapType, savedPlaces, tripListItems, moveToList, askNewList]
+  );
+
+  const handleNewList = useCallback(async () => {
+    const list = await askNewList();
+    if (list) setSelectedListId(list.id);
+  }, [askNewList]);
+
+  const handleRenameList = useCallback(async (list: TripList) => {
+    const name = await prompt({
+      title: 'Rename trip list',
+      defaultValue: list.name,
+      confirmLabel: 'Rename',
+      maxLength: MAX_LIST_NAME,
+    });
+    if (!name || name === list.name) return;
+    try {
+      await renameList(list.id, name);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't rename the list.");
+    }
+  }, [prompt, renameList]);
+
+  const handleDeleteList = useCallback(async (list: TripList) => {
+    const ok = await confirm({
+      title: `Delete "${list.name}"?`,
+      message: 'Its places stay on My Map. Only the list goes.',
+      confirmLabel: 'Delete list',
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await removeList(list.id);
+      forgetList(list.id);
+      setSelectedListId(null);
+    } catch {
+      toast.error("Couldn't delete the list. Try again in a moment.");
+    }
+  }, [confirm, removeList, forgetList]);
+
+  const [planFromList, setPlanFromList] = useState<{ attractions: string[]; destination: string | null } | null>(null);
+  const handlePlanFromList = useCallback((list: TripList) => {
+    const places = savedPlaces.filter((p) => p.listId === list.id);
+    if (places.length === 0) return;
+    setPlanFromList({ attractions: places.slice(0, 15).map((p) => p.title), destination: mainCity(places) });
+    setItineraryModalOpen(true);
+    track('trip_planned_from_list', { places: places.length });
+  }, [savedPlaces]);
+
   // --- My Map draft submit (C3.2) -----------------------------------------
   async function onSubmitMyMapDraft() {
     if (!myMapDraft) return;
@@ -471,6 +595,7 @@ export function MapView({
         lat: myMapDraft.lat,
         lng: myMapDraft.lng,
         source: 'manual',
+        listId: selectedListId,
       });
       setMyMapDraft(null);
       toast.success('⭐ Place saved to My Map!');
@@ -610,7 +735,22 @@ export function MapView({
             savedPinIds={savedPlacesHook.savedPinIds}
             onSaveToMyMap={handleSaveToMyMap}
             onOpenProfile={(handle) => navigate(profilePath(handle))}
+            listPickerFor={listPickerFor}
           />
+
+          {mapType === 'my_map' && currentUserId && (
+            <TripListBar
+              lists={tripListItems}
+              counts={listCounts}
+              totalCount={savedPlaces.length}
+              selectedListId={selectedListId}
+              onSelect={setSelectedListId}
+              onCreate={() => void handleNewList()}
+              onRename={(l) => void handleRenameList(l)}
+              onDelete={(l) => void handleDeleteList(l)}
+              onPlanTrip={handlePlanFromList}
+            />
+          )}
 
           <CompassButton map={mapInstance} />
 
@@ -682,7 +822,12 @@ export function MapView({
             <FeatureErrorBoundary featureName="Itinerary">
               <ItineraryModal
                 open={itineraryModalOpen}
-                onClose={() => setItineraryModalOpen(false)}
+                onClose={() => {
+                  setItineraryModalOpen(false);
+                  setPlanFromList(null);
+                }}
+                initialAttractions={planFromList?.attractions}
+                initialDestination={planFromList?.destination ?? undefined}
               />
             </FeatureErrorBoundary>
           )}
