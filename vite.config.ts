@@ -44,7 +44,7 @@ const pwa = VitePWA({
     ],
   },
   workbox: {
-    importScripts: ['share-target-sw.js'],
+    importScripts: ['share-target-sw.js', 'push-sw.js'],
     globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
     // The map chunk (mapbox-gl) is ~1.7 MB; precaching it means the second
     // visit opens the map without downloading it again.

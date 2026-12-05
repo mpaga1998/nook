@@ -24,7 +24,8 @@ export type AnalyticsEvent =
   | 'app_install_prompt'
   | 'places_imported'
   | 'trip_list_created'
-  | 'trip_planned_from_list';
+  | 'trip_planned_from_list'
+  | 'push_enabled';
 
 export function track(
   event: AnalyticsEvent,

@@ -242,6 +242,63 @@ export type Database = {
           },
         ]
       }
+      notification_settings: {
+        Row: {
+          push_bookmark: boolean
+          push_comment: boolean
+          push_follow: boolean
+          push_like: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          push_bookmark?: boolean
+          push_comment?: boolean
+          push_follow?: boolean
+          push_like?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          push_bookmark?: boolean
+          push_comment?: boolean
+          push_follow?: boolean
+          push_like?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       pin_bookmarks: {
         Row: {
           created_at: string | null
@@ -676,6 +733,10 @@ export type Database = {
       }
     }
     Functions: {
+      save_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent?: string }
+        Returns: undefined
+      }
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {

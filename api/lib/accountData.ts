@@ -26,6 +26,8 @@ export const USER_TABLES: ReadonlyArray<{ table: string; column: string; key: st
   { table: 'itineraries', column: 'user_id', key: 'itineraries' },
   { table: 'saved_places', column: 'user_id', key: 'saved_places' },
   { table: 'trip_lists', column: 'user_id', key: 'trip_lists' },
+  { table: 'push_subscriptions', column: 'user_id', key: 'push_devices' },
+  { table: 'notification_settings', column: 'user_id', key: 'notification_settings' },
   { table: 'notifications', column: 'recipient_id', key: 'notifications' },
   { table: 'itinerary_cache', column: 'user_id', key: 'itinerary_cache' },
 ];

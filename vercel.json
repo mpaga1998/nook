@@ -13,6 +13,9 @@
     },
     "api/share/page.ts": {
       "maxDuration": 10
+    },
+    "api/push/send.ts": {
+      "maxDuration": 15
     }
   },
   "rewrites": [
