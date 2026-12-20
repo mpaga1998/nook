@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ArrowClockwise, Bell, User } from "@phosphor-icons/react";
+import { Button, IconButton, PageHeader } from '../../components/ui';
 import { useNavigate } from 'react-router';
 import { LoadError } from '../../components/LoadError';
 import { profilePath } from '../../lib/navigation';
@@ -116,50 +118,38 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 text-ink">
-      <header className="sticky top-0 z-10 flex items-center gap-3 px-4 sm:px-6 py-3 bg-white border-b border-black/[0.08]">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-3 py-1.5 rounded-md border border-black/15 bg-white text-sm font-medium hover:bg-gray-50"
-        >
-          ← Back
-        </button>
-        <h1 className="text-base font-semibold text-gray-700">
-          Notifications
-          {unreadCount > 0 && (
-            <span className="ml-2 inline-block px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-bold">
-              {unreadCount}
-            </span>
-          )}
-        </h1>
-        <div className="ml-auto flex items-center gap-2">
-          {unreadCount > 0 && (
-            <button
-              type="button"
-              onClick={handleMarkAllRead}
-              disabled={marking}
-              className="px-3 py-1.5 rounded-md border border-black/15 bg-white text-xs font-medium hover:bg-gray-50 disabled:opacity-50"
-            >
-              {marking ? 'Marking…' : 'Mark all read'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="px-3 py-1.5 rounded-md border border-black/15 bg-white text-xs font-medium disabled:opacity-50"
-          >
-            {loading ? 'Loading…' : 'Refresh'}
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-lace text-ink">
+      <PageHeader
+        onBack={onBack}
+        title={
+          <>
+            Notifications
+            {unreadCount > 0 && (
+              <span className="ml-2 align-middle inline-block px-2 py-0.5 rounded-full bg-peach-700 text-white text-[11px] font-sans font-bold">
+                {unreadCount}
+              </span>
+            )}
+          </>
+        }
+        right={
+          <>
+            {unreadCount > 0 && (
+              <Button variant="ghost" size="sm" onClick={handleMarkAllRead} disabled={marking}>
+                {marking ? 'Marking…' : 'Mark all read'}
+              </Button>
+            )}
+            <IconButton label={loading ? 'Loading…' : 'Refresh'} onClick={load} disabled={loading}>
+              <ArrowClockwise size={20} />
+            </IconButton>
+          </>
+        }
+      />
 
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-6">
         <PushSettings />
         {error && items.length > 0 && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
-            ❌ {error}
+            {error}
           </div>
         )}
 
@@ -202,7 +192,7 @@ function NotificationRow({
         type="button"
         onClick={() => onClick(notification)}
         className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors ${
-          isUnread ? 'bg-brand-50/60 hover:bg-brand-50' : 'bg-white hover:bg-gray-50'
+          isUnread ? 'bg-brand-50/60 hover:bg-brand-50' : 'bg-white hover:bg-sand-50'
         }`}
       >
         {notification.actorAvatarUrl ? (
@@ -211,20 +201,20 @@ function NotificationRow({
             alt=""
             loading="lazy"
             decoding="async"
-            className="w-10 h-10 rounded-full object-cover bg-gray-100 flex-shrink-0"
+            className="w-10 h-10 rounded-full object-cover bg-sand-100 flex-shrink-0"
           />
         ) : (
-          <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-base flex-shrink-0">
-            🙂
+          <div aria-hidden="true" className="w-10 h-10 rounded-full bg-brand-100 text-brand-800 flex items-center justify-center flex-shrink-0">
+            <User size={18} />
           </div>
         )}
 
         <div className="flex-1 min-w-0">
           <div className="text-sm text-ink">
             <span className="font-semibold">{actorDisplayName}</span>{' '}
-            <span className="text-gray-700">{describeAction(notification)}</span>
+            <span className="text-sand-700">{describeAction(notification)}</span>
           </div>
-          <div className="text-xs text-gray-500 mt-0.5">
+          <div className="text-xs text-sand-500 mt-0.5">
             {formatRelativeTime(notification.createdAt)}
           </div>
         </div>
@@ -245,10 +235,10 @@ function Skeleton() {
     <div className="bg-white rounded-2xl border border-black/[0.08] divide-y divide-black/[0.05]">
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="flex items-start gap-3 px-4 py-3">
-          <div className="w-10 h-10 rounded-full bg-gray-200 animate-pulse flex-shrink-0" />
+          <div className="w-10 h-10 rounded-full bg-sand-200 animate-pulse flex-shrink-0" />
           <div className="flex-1">
-            <div className="h-3 w-3/4 bg-gray-200 rounded animate-pulse mb-1.5" />
-            <div className="h-2 w-1/4 bg-gray-200 rounded animate-pulse" />
+            <div className="h-3 w-3/4 bg-sand-200 rounded animate-pulse mb-1.5" />
+            <div className="h-2 w-1/4 bg-sand-200 rounded animate-pulse" />
           </div>
         </div>
       ))}
@@ -259,9 +249,9 @@ function Skeleton() {
 function Empty({ onOpenMap }: { onOpenMap: () => void }) {
   return (
     <div className="bg-white rounded-2xl border border-black/[0.08] p-8 text-center">
-      <div className="text-4xl mb-3" aria-hidden="true">🔔</div>
+      <div className="mb-3 flex justify-center text-brand-700"><Bell size={40} aria-hidden="true" /></div>
       <h2 className="text-lg font-bold mb-2">No notifications yet</h2>
-      <p className="text-sm text-gray-600 mb-5 max-w-sm mx-auto">
+      <p className="text-sm text-sand-600 mb-5 max-w-sm mx-auto">
         When someone likes, bookmarks or comments on one of your pins, or follows you, it&apos;ll
         show up here. Share a spot on the map to get things going.
       </p>

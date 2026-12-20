@@ -77,8 +77,8 @@ function ConfirmDialog({
       onKeyDown={(e) => { if (e.key === "Enter") onConfirm(); }}
       panelClassName="max-w-md w-full p-5 flex flex-col gap-3"
     >
-      <h3 id={titleId} className="text-lg font-bold text-slate-900 m-0">{title}</h3>
-      {message && <p className="text-sm text-slate-600 m-0">{message}</p>}
+      <h3 id={titleId} className="text-lg font-bold text-sand-900 m-0">{title}</h3>
+      {message && <p className="text-sm text-sand-600 m-0">{message}</p>}
       <div className="flex gap-2 justify-end mt-2">
         <Button variant="secondary" onClick={onCancel} autoFocus>
           {cancelLabel}

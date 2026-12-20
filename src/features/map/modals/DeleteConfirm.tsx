@@ -1,4 +1,5 @@
 import { Modal, Button } from "../../../components/ui";
+import { Trash } from "@phosphor-icons/react";
 
 /** Confirmation dialog before permanently deleting a public pin. */
 export function DeleteConfirm({
@@ -16,18 +17,18 @@ export function DeleteConfirm({
       backdropClassName="bg-black/35"
       panelClassName="w-[min(400px,100%)] p-6 text-ink text-center"
     >
-      <div className="text-[32px] mb-3">🗑️</div>
-      <div className="font-extrabold text-base mb-2 leading-snug">
-        Are you sure you want to delete your pin? 😢
+      <div className="mb-3 flex justify-center text-red-700"><Trash size={36} aria-hidden="true" /></div>
+      <div className="font-display text-lg mb-2 leading-snug">
+        Delete this pin?
       </div>
       <div className="text-sm opacity-85 mb-6">
-        It looked like a great place!
+        This removes it from the map for everyone. You can’t undo this.
       </div>
       <div className="flex gap-2.5 justify-center">
-        <Button variant="secondary" onClick={onCancel} autoFocus className="font-extrabold">
-          No
+        <Button variant="secondary" onClick={onCancel} autoFocus >
+          Keep it
         </Button>
-        <Button variant="danger" onClick={onConfirm} className="font-extrabold">
+        <Button variant="danger" onClick={onConfirm}>
           Yes, delete
         </Button>
       </div>

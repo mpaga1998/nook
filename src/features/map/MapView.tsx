@@ -57,7 +57,7 @@ function savedPlaceToPin(sp: SavedPlace): Pin {
     category: (sp.category as PinCategory) ?? 'other',
     lat: sp.lat,
     lng: sp.lng,
-    createdByLabel: sp.visited ? '✓ Visited' : 'Want to visit',
+    createdByLabel: sp.visited ? "Visited" : 'Want to visit',
     createdByType: 'traveler',
     createdById: sp.userId,
     createdByAge: null,
@@ -400,9 +400,9 @@ export function MapView({
           sourceUrl: attribution.sourceUrl || undefined,
           sourceAuthor: attribution.author,
         });
-        toast.success(`⭐ ${candidate.name} saved to My Map!`);
+        toast.success(`${candidate.name} saved to My Map!`);
       } catch {
-        toast.success(`📍 Showing ${candidate.name} on the map`);
+        toast.success(`Showing ${candidate.name} on the map`);
       }
     },
     [savedPlacesHook]
@@ -445,7 +445,7 @@ export function MapView({
         sourcePlatform,
       });
       track('pin_created', { category, via: 'social_import' });
-      toast.success('📌 Shared as a public pin!');
+      toast.success('Shared as a public pin!');
       await reload();
     },
     [reload]
@@ -460,7 +460,7 @@ export function MapView({
       }
       try {
         await savedPlacesHook.savePin(pin);
-        toast.success(`⭐ Saved to My Map!`);
+        toast.success(`Saved to My Map!`);
       } catch (e) {
         toast.error('Failed to save to My Map.');
         console.error(e);
@@ -507,7 +507,7 @@ export function MapView({
     async (placeId: string, list: { id: string; name: string } | null) => {
       try {
         await updateSavedPlace(placeId, { listId: list?.id ?? null });
-        toast.success(list ? `🗂️ Added to ${list.name}` : 'Removed from the trip list');
+        toast.success(list ? `Added to ${list.name}` : 'Removed from the trip list');
       } catch (e) {
         console.error('trip list move failed:', e);
         toast.error("Couldn't move the place. Try again in a moment.");
@@ -598,7 +598,7 @@ export function MapView({
         listId: selectedListId,
       });
       setMyMapDraft(null);
-      toast.success('⭐ Place saved to My Map!');
+      toast.success('Place saved to My Map!');
     } catch (e) {
       console.error('My Map save failed:', e);
       toast.error('Failed to save place.');
@@ -777,7 +777,7 @@ export function MapView({
                   requireSignIn('add a pin');
                   return;
                 }
-                toast("Tap the spot on the map where you want your pin.", { icon: "📍" });
+                toast("Tap the spot on the map where you want your pin.",);
               }}
             />
           )}
@@ -797,7 +797,7 @@ export function MapView({
 
           {!loading && limitReached && (
             <div
-              className={`absolute top-16 left-3 px-2.5 py-2 rounded-[10px] bg-white/90 border border-black/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${isMobile ? "text-[13px]" : "text-sm"} text-gray-600`}
+              className={`absolute top-16 left-3 px-2.5 py-2 rounded-[10px] bg-white/90 border border-black/[0.08] shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${isMobile ? "text-[13px]" : "text-sm"} text-sand-600`}
             >
               Showing 500 nearest pins — zoom in to see more
             </div>

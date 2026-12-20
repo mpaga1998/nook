@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarBlank, Compass, Lightning, MapPin, MapTrifold, SealCheck, Wallet, X } from "@phosphor-icons/react";
+import { CategoryIcon, PageHeader } from '../../components/ui';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { toast } from 'sonner';
 import {
@@ -16,10 +18,8 @@ import { useConfirm } from '../../components/dialogContext';
 import { track } from '../../lib/analytics';
 import { supabase } from '../../lib/supabaseClient';
 import { imgAvatar, imgThumbnail } from '../../lib/imageTransforms';
-import { categoryEmoji } from '../map/mapConstants';
 import { useNavigate } from 'react-router';
 import { tripPath } from '../../lib/navigation';
-import type { PinCategory } from '../pins/pinTypes';
 
 /**
  * 5.1: /u/:handle public profile page.
@@ -172,13 +172,13 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-ink">
+    <div className="min-h-screen bg-lace text-ink">
       <Header onBack={onBack} />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
         {error && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
-            ❌ {error}
+            {error}
           </div>
         )}
 
@@ -282,23 +282,23 @@ function SafetyBar({
   onReport: () => void;
 }) {
   return (
-    <div className="-mt-4 mb-6 flex items-center gap-3 flex-wrap text-xs text-gray-500 px-1">
+    <div className="-mt-4 mb-6 flex items-center gap-3 flex-wrap text-xs text-sand-500 px-1">
       {blocked && (
-        <span className="text-gray-700">
+        <span className="text-sand-700">
           You blocked @{handle}. You won't see their pins or comments.
         </span>
       )}
       <button
         type="button"
         onClick={onToggleBlock}
-        className="underline hover:text-gray-900 bg-transparent border-none p-0 cursor-pointer"
+        className="underline hover:text-sand-900 bg-transparent border-none p-0 cursor-pointer"
       >
         {blocked ? 'Unblock' : 'Block'}
       </button>
       <button
         type="button"
         onClick={onReport}
-        className="underline hover:text-gray-900 bg-transparent border-none p-0 cursor-pointer"
+        className="underline hover:text-sand-900 bg-transparent border-none p-0 cursor-pointer"
       >
         Report profile
       </button>
@@ -307,18 +307,7 @@ function SafetyBar({
 }
 
 function Header({ onBack }: { onBack: () => void }) {
-  return (
-    <header className="sticky top-0 z-10 flex items-center gap-3 px-4 sm:px-6 py-3 bg-white border-b border-black/[0.08]">
-      <button
-        type="button"
-        onClick={onBack}
-        className="px-3 py-1.5 rounded-md border border-black/15 bg-white text-sm font-medium hover:bg-gray-50"
-      >
-        ← Back
-      </button>
-      <h1 className="text-base font-semibold text-gray-700">Profile</h1>
-    </header>
-  );
+  return <PageHeader onBack={onBack} title="Profile" />;
 }
 
 function ProfileHeader({
@@ -348,7 +337,7 @@ function ProfileHeader({
         .filter(Boolean)
         .slice(0, 2)
         .join('')
-        .toUpperCase() || '🙂'
+        .toUpperCase() || '?'
     );
   }, [profile.username]);
 
@@ -375,10 +364,10 @@ function ProfileHeader({
               alt={`${displayName} avatar`}
               loading="lazy"
               decoding="async"
-              className="w-24 h-24 rounded-full object-cover bg-gray-100 border border-black/[0.08]"
+              className="w-24 h-24 rounded-full object-cover bg-sand-100 border border-black/[0.08]"
             />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center text-2xl font-bold text-gray-500 border border-black/[0.08]">
+            <div className="w-24 h-24 rounded-full bg-sand-100 flex items-center justify-center text-2xl font-bold text-sand-500 border border-black/[0.08]">
               {initials}
             </div>
           )}
@@ -391,14 +380,14 @@ function ProfileHeader({
                 <h2 className="text-xl font-bold truncate">{displayName}</h2>
                 {profile.role === 'hostel' && (
                   <span
-                    className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold"
+                    className="px-2 py-0.5 rounded-full bg-brand-50 text-brand-800 text-xs font-semibold"
                     title="nook checked that this account belongs to the hostel"
                   >
-                    ✓ Verified hostel
+                    <SealCheck size={14} weight="fill" className="inline align-[-2px] mr-1" aria-hidden="true" />Verified hostel
                   </span>
                 )}
               </div>
-              <p className="text-sm text-gray-500 mt-0.5">@{profile.handle}</p>
+              <p className="text-sm text-sand-500 mt-0.5">@{profile.handle}</p>
             </div>
 
             {showFollowButton && (
@@ -411,26 +400,26 @@ function ProfileHeader({
           </div>
 
           {profile.bio && (
-            <p className="text-sm text-gray-700 mt-3 whitespace-pre-wrap">{profile.bio}</p>
+            <p className="text-sm text-sand-700 mt-3 whitespace-pre-wrap">{profile.bio}</p>
           )}
 
-          <div className="flex gap-4 mt-4 text-xs text-gray-500 flex-wrap">
+          <div className="flex gap-4 mt-4 text-xs text-sand-500 flex-wrap">
             <span>
-              <strong className="text-gray-900">{profile.followersCount}</strong>{' '}
+              <strong className="text-sand-900">{profile.followersCount}</strong>{' '}
               {profile.followersCount === 1 ? 'follower' : 'followers'}
             </span>
             <span>
-              <strong className="text-gray-900">{profile.followingCount}</strong> following
+              <strong className="text-sand-900">{profile.followingCount}</strong> following
             </span>
             <span>
-              <strong className="text-gray-900">{pinCount}</strong> pins
+              <strong className="text-sand-900">{pinCount}</strong> pins
             </span>
             <span>
-              <strong className="text-gray-900">{itineraryCount}</strong> public itineraries
+              <strong className="text-sand-900">{itineraryCount}</strong> public itineraries
             </span>
             {profile.age != null && profile.role !== 'hostel' && (
               <span>
-                <strong className="text-gray-900">{profile.age}</strong> y/o
+                <strong className="text-sand-900">{profile.age}</strong> y/o
               </span>
             )}
           </div>
@@ -457,7 +446,7 @@ function FollowButton({
       <button
         type="button"
         disabled
-        className="px-4 py-1.5 rounded-full border border-black/15 bg-white text-sm font-semibold text-gray-500 cursor-not-allowed"
+        className="px-4 py-1.5 rounded-full border border-black/15 bg-white text-sm font-semibold text-sand-500 cursor-not-allowed"
         aria-label="Checking follow status"
       >
         Loading…
@@ -473,11 +462,11 @@ function FollowButton({
       aria-pressed={following}
       className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${
         following
-          ? 'border border-black/15 bg-white text-gray-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200'
+          ? 'border border-black/15 bg-white text-sand-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200'
           : 'border-none bg-brand-700 text-white hover:bg-brand-800'
       } ${busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}
     >
-      {following ? '✓ Following' : '+ Follow'}
+      {following ? 'Following' : 'Follow'}
     </button>
   );
 }
@@ -495,11 +484,11 @@ function Section({
 }) {
   return (
     <section className="mb-8">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-3">
-        {title} {count > 0 && <span className="text-gray-500">({count})</span>}
+      <h2 className="text-sm font-bold uppercase tracking-wide text-sand-500 mb-3">
+        {title} {count > 0 && <span className="text-sand-500">({count})</span>}
       </h2>
       {count === 0 ? (
-        <p className="text-sm text-gray-500 italic">{empty}</p>
+        <p className="text-sm text-sand-500 italic">{empty}</p>
       ) : (
         children
       )}
@@ -509,7 +498,6 @@ function Section({
 
 function PinCard({ pin }: { pin: PublicPin }) {
   const thumb = pin.imageUrls[0] ? imgThumbnail(pin.imageUrls[0]) : null;
-  const emoji = categoryEmoji(pin.category as PinCategory);
   return (
     <article className="bg-white rounded-xl border border-black/[0.08] overflow-hidden shadow-sm">
       {thumb ? (
@@ -518,16 +506,16 @@ function PinCard({ pin }: { pin: PublicPin }) {
           alt=""
           loading="lazy"
           decoding="async"
-          className="w-full aspect-[4/3] object-cover bg-gray-100"
+          className="w-full aspect-[4/3] object-cover bg-sand-100"
         />
       ) : (
-        <div className="w-full aspect-[4/3] bg-gray-100 flex items-center justify-center text-3xl">
-          📍
+        <div className="w-full aspect-[4/3] bg-brand-50 text-brand-700 flex items-center justify-center">
+          <CategoryIcon category={pin.category} size={32} />
         </div>
       )}
       <div className="p-2.5">
-        <h3 className="text-sm font-semibold truncate">
-          <span className="mr-1">{emoji}</span>
+        <h3 className="text-sm font-semibold leading-snug line-clamp-2 flex items-start gap-1.5">
+          <CategoryIcon category={pin.category} size={14} className="mt-[3px] shrink-0 text-brand-700" />
           {pin.title}
         </h3>
       </div>
@@ -546,27 +534,27 @@ function ItineraryCard({
     <button
       type="button"
       onClick={() => onOpen(itinerary)}
-      className="bg-white rounded-xl border border-black/[0.08] hover:border-purple-600 hover:bg-purple-600/[0.02] p-4 text-left flex flex-col gap-1.5 transition-colors shadow-sm"
+      className="bg-white rounded-xl border border-black/[0.08] hover:border-brand-700 hover:bg-brand-50 p-4 text-left flex flex-col gap-1.5 transition-colors shadow-sm"
     >
       <div className="text-base font-bold text-ink">{itinerary.title}</div>
       <div className="text-[13px] text-muted flex flex-col gap-1">
         {(itinerary.arrivalLocation || itinerary.departureLocation) && (
-          <div>
-            📍 {itinerary.arrivalLocation ?? '?'} → {itinerary.departureLocation ?? '?'}
+          <div className="flex items-center gap-1.5">
+            <MapPin size={14} className="shrink-0" aria-hidden="true" />{itinerary.arrivalLocation ?? '?'} → {itinerary.departureLocation ?? '?'}
           </div>
         )}
         {itinerary.startDate && itinerary.endDate && (
-          <div>
-            📅 {new Date(itinerary.startDate).toLocaleDateString()} to{' '}
+          <div className="flex items-center gap-1.5">
+            <CalendarBlank size={14} className="shrink-0" aria-hidden="true" />{new Date(itinerary.startDate).toLocaleDateString()} to{' '}
             {new Date(itinerary.endDate).toLocaleDateString()}
           </div>
         )}
         {itinerary.travelPace && (
-          <div>
-            ⚡ {itinerary.travelPace.charAt(0).toUpperCase() + itinerary.travelPace.slice(1)} pace
+          <div className="flex items-center gap-1.5">
+            <Lightning size={14} className="shrink-0" aria-hidden="true" />{itinerary.travelPace.charAt(0).toUpperCase() + itinerary.travelPace.slice(1)} pace
           </div>
         )}
-        {itinerary.budget && <div>💰 {itinerary.budget.replace(/-/g, ' ').toUpperCase()}</div>}
+        {itinerary.budget && <div className="flex items-center gap-1.5"><Wallet size={14} className="shrink-0" aria-hidden="true" />{itinerary.budget.replace(/-/g, ' ').toUpperCase()}</div>}
       </div>
     </button>
   );
@@ -602,14 +590,14 @@ function ItineraryDetailModal({
             onClick={() => navigate(tripPath(itinerary.id))}
             className="ml-auto mr-1 px-3 py-1.5 rounded-full border-none bg-brand-700 text-white text-[13px] font-semibold cursor-pointer whitespace-nowrap"
           >
-            🗺️ Show on map
+            <MapTrifold size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />Show on map
           </button>
           <button
             onClick={onClose}
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500"
+            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-sand-500"
             aria-label="Close"
           >
-            ✕
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
         <div className="p-5">
@@ -618,7 +606,7 @@ function ItineraryDetailModal({
               {itinerary.markdownContent}
             </pre>
           ) : (
-            <p className="text-sm text-gray-500 italic">No content.</p>
+            <p className="text-sm text-sand-500 italic">No content.</p>
           )}
         </div>
       </div>
@@ -630,17 +618,17 @@ function ProfileSkeleton() {
   return (
     <>
       <div className="bg-white rounded-2xl border border-black/[0.08] p-5 mb-6 flex gap-5">
-        <div className="w-24 h-24 rounded-full bg-gray-200 animate-pulse flex-shrink-0" />
+        <div className="w-24 h-24 rounded-full bg-sand-200 animate-pulse flex-shrink-0" />
         <div className="flex-1 flex flex-col gap-2">
-          <div className="h-5 w-1/3 bg-gray-200 rounded animate-pulse" />
-          <div className="h-3 w-1/4 bg-gray-200 rounded animate-pulse" />
-          <div className="h-3 w-3/4 bg-gray-200 rounded animate-pulse mt-2" />
-          <div className="h-3 w-1/2 bg-gray-200 rounded animate-pulse" />
+          <div className="h-5 w-1/3 bg-sand-200 rounded animate-pulse" />
+          <div className="h-3 w-1/4 bg-sand-200 rounded animate-pulse" />
+          <div className="h-3 w-3/4 bg-sand-200 rounded animate-pulse mt-2" />
+          <div className="h-3 w-1/2 bg-sand-200 rounded animate-pulse" />
         </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-[4/3] rounded-xl bg-gray-200 animate-pulse" />
+          <div key={i} className="aspect-[4/3] rounded-xl bg-sand-200 animate-pulse" />
         ))}
       </div>
     </>
@@ -649,10 +637,10 @@ function ProfileSkeleton() {
 
 function NotFound({ onBack }: { onBack: () => void }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-700 p-6 text-center">
-      <div className="text-5xl mb-4">🧭</div>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-lace text-ink p-6 text-center">
+      <div className="mb-4 text-brand-700"><Compass size={48} aria-hidden="true" /></div>
       <h1 className="text-2xl font-bold mb-2">Profile not found</h1>
-      <p className="text-sm text-gray-500 mb-6 max-w-md">
+      <p className="text-sm text-sand-500 mb-6 max-w-md">
         We couldn't find a nook profile with that handle. The user may have changed
         their handle, or the link might be a typo.
       </p>

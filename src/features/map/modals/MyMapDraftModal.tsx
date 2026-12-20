@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { CATEGORIES, categoryEmoji } from "../mapConstants";
+import { Star, X } from "@phosphor-icons/react";
+import { CATEGORIES } from "../mapConstants";
 import { Modal, Button } from "../../../components/ui";
 import { draftInputClass } from "./modalShared";
 
@@ -35,7 +36,7 @@ export function MyMapDraftModal({
       panelClassName={isMobile ? "px-4 pt-4 pb-20" : "w-[min(420px,100%)] p-4"}
     >
         <div className="flex justify-between gap-3 mb-3">
-          <div className="font-bold text-base">⭐ Save to My Map</div>
+          <div className="font-display text-lg flex items-center gap-1.5"><Star size={20} weight="fill" className="text-brand-700" aria-hidden="true" />Save to My Map</div>
           <button
             onClick={() => setDraft(null)}
             aria-label="Close"
@@ -43,7 +44,7 @@ export function MyMapDraftModal({
               isMobile ? "p-2 w-11 h-11" : "p-1 w-8 h-8"
             }`}
           >
-            ✕
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -71,10 +72,10 @@ export function MyMapDraftModal({
           >
             {CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>
-                {categoryEmoji(c.value)} {c.label}
+                {c.label}
               </option>
             ))}
-            <option value="other">📍 Other</option>
+            <option value="other">Other</option>
           </select>
 
           <Button

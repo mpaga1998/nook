@@ -1,23 +1,24 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { MapTrifold, Sparkle, Star } from "@phosphor-icons/react";
 import { markTourDone } from "./tour";
 
-type Step = { emoji: string; title: string; body: string; cta: string };
+type Step = { icon: ReactNode; title: string; body: string; cta: string };
 
 const STEPS: Step[] = [
   {
-    emoji: "🗺️",
+    icon: <MapTrifold size={20} aria-hidden="true" />,
     title: "Browse the map",
     body: "Every pin is a corner a traveler actually went to. Tap one for tips, photos and how to get there.",
     cta: "Show me the map",
   },
   {
-    emoji: "⭐",
+    icon: <Star size={20} aria-hidden="true" />,
     title: "Save what you like",
     body: "Star pins to keep them on My Map, or paste a TikTok or Pinterest link to pull the place in.",
     cta: "Next",
   },
   {
-    emoji: "✨",
+    icon: <Sparkle size={20} aria-hidden="true" />,
     title: "Plan a trip",
     body: "Tell nook where and how long. The plan uses the corners other travelers pinned.",
     cta: "Plan a trip",
@@ -65,7 +66,7 @@ export function FirstRunTour({
         </button>
       </div>
       <h2 className="m-0 text-base font-bold text-dusk">
-        <span aria-hidden="true" className="mr-1.5">{s.emoji}</span>
+        <span className="mr-1.5 inline-flex align-[-3px] text-brand-700">{s.icon}</span>
         {s.title}
       </h2>
       <p className="m-0 text-sm text-dusk/80 leading-snug">{s.body}</p>

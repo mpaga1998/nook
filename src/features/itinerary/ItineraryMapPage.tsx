@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IconButton, PageHeader } from "../../components/ui";
 import type { Map as MapboxMap, GeoJSONSource, MapLayerMouseEvent } from "mapbox-gl";
 import mapboxgl from "mapbox-gl";
-import { ArrowLeft, MapPin, ShareNetwork, Star } from "@phosphor-icons/react";
+import { ListBullets, MapTrifold, NavigationArrow, ShareNetwork, Star, WifiSlash, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { useSession } from "../../lib/session";
@@ -378,7 +379,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
         });
       }
       if (todo.length === 0) toast.success("All these places are already on My Map");
-      else toast.success(`⭐ Added ${todo.length} place${todo.length === 1 ? "" : "s"} to My Map`);
+      else toast.success(`Added ${todo.length} place${todo.length === 1 ? "" : "s"} to My Map`);
     } catch (e) {
       toast.error(errorMessage(e, "Could not add the places to My Map"));
     } finally {
@@ -412,45 +413,37 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
 
   return (
     <div className="flex flex-col h-screen bg-lace text-dusk">
-      <header className="flex items-center gap-3 px-4 py-3 bg-white border-b border-black/[0.06] shrink-0">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back"
-          className="w-9 h-9 rounded-full border-none bg-dusk/10 hover:bg-dusk/15 flex items-center justify-center cursor-pointer shrink-0"
-        >
-          <ArrowLeft size={18} className="text-dusk" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-base font-bold truncate">{itinerary?.title ?? "Loading trip…"}</h1>
-          {(dateRange || itinerary?.arrival_location) && (
-            <p className="m-0 text-xs text-muted truncate">
-              {[itinerary?.arrival_location, dateRange].filter(Boolean).join(" · ")}
-            </p>
-          )}
-        </div>
-        {(itinerary?.is_public || isOwner) && !offline && (
-          <button
-            type="button"
-            onClick={shareTrip}
-            disabled={busy !== null}
-            aria-label="Share trip"
-            title="Share trip"
-            className="w-9 h-9 rounded-full border-none bg-dusk/10 hover:bg-dusk/15 flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
-          >
-            <ShareNetwork size={18} className="text-dusk" />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={addAllToMyMap}
-          disabled={adding || located.length === 0}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-brand-700 text-white text-[13px] font-semibold border-none cursor-pointer disabled:opacity-50 disabled:cursor-default shrink-0"
-        >
-          <Star size={16} weight="fill" />
-          {adding ? "Adding…" : "Add all to My Map"}
-        </button>
-      </header>
+      <PageHeader
+        onBack={onBack}
+        sticky={false}
+        className="shrink-0 !text-dusk"
+        title={itinerary?.title ?? "Loading trip…"}
+        subtitle={
+          dateRange || itinerary?.arrival_location
+            ? [itinerary?.arrival_location, dateRange].filter(Boolean).join(" · ")
+            : undefined
+        }
+        right={
+          <>
+            {(itinerary?.is_public || isOwner) && !offline && (
+              <IconButton label="Share trip" onClick={shareTrip} disabled={busy !== null}>
+                <ShareNetwork size={20} />
+              </IconButton>
+            )}
+            <button
+              type="button"
+              onClick={addAllToMyMap}
+              disabled={adding || located.length === 0}
+              title="Add all to My Map"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-brand-700 hover:bg-brand-800 text-white text-[13px] font-semibold border-none cursor-pointer disabled:opacity-50 disabled:cursor-default shrink-0"
+            >
+              <Star size={18} weight="fill" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{adding ? "Adding…" : "Add all to My Map"}</span>
+              <span className="sm:hidden" aria-hidden="true">{adding ? "…" : "Save all"}</span>
+            </button>
+          </>
+        }
+      />
 
       <div role="tablist" aria-label="Trip view" className="flex gap-1 px-4 pt-2 bg-white border-b border-black/[0.06] shrink-0">
         {(["plan", "map"] as const).map((t) => (
@@ -462,9 +455,9 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             aria-selected={tab === t}
             aria-controls={`trip-panel-${t}`}
             onClick={() => showTab(t)}
-            className={`px-4 py-2 min-h-[44px] text-sm font-semibold border-none bg-transparent cursor-pointer border-b-2 ${tab === t ? "text-dusk border-solid border-dusk" : "text-muted border-transparent"}`}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-sm font-semibold border-none bg-transparent cursor-pointer border-b-2 rounded-none ${tab === t ? "text-dusk border-solid border-dusk" : "text-muted border-transparent"}`}
           >
-            {t === "plan" ? "📝 Plan" : "🗺️ Map"}
+            {t === "plan" ? <><ListBullets size={18} aria-hidden="true" /> Plan</> : <><MapTrifold size={18} aria-hidden="true" /> Map</>}
           </button>
         ))}
       </div>
@@ -474,7 +467,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
           <div className="max-w-2xl mx-auto px-4 py-4">
             {offline && (
               <p role="status" className="m-0 mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
-                📴 You're offline. This is the copy saved on this device.
+                <WifiSlash size={14} className="inline align-[-2px] mr-1" aria-hidden="true" />You're offline. This is the copy saved on this device.
               </p>
             )}
             {status === "loading" && <p role="status" className="m-0 text-sm text-muted">Loading trip…</p>}
@@ -483,7 +476,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             {itinerary && !offline && (
               <div className="flex flex-col gap-2 border-t border-black/[0.08] pt-4 pb-6">
                 {isOwner ? (
-                  <label className="flex items-start gap-3 px-3 py-3 rounded-xl bg-gray-50 border border-black/[0.06] cursor-pointer">
+                  <label className="flex items-start gap-3 px-3 py-3 rounded-xl bg-sand-50 border border-black/[0.06] cursor-pointer">
                     <input
                       type="checkbox"
                       role="switch"
@@ -494,7 +487,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                     />
                     <span className="flex-1 text-[13px]">
                       <span className="font-semibold block">
-                        {itinerary.is_public ? "🌍 Public: anyone with the link can read it" : "🔒 Private: only you can see it"}
+                        {itinerary.is_public ? "Public: anyone with the link can read it" : "Private: only you can see it"}
                       </span>
                       <span className="text-xs text-muted block mt-0.5">
                         Public trips show on your profile and can be copied by other travelers.
@@ -508,7 +501,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                     disabled={busy !== null}
                     className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm border-none cursor-pointer disabled:opacity-60"
                   >
-                    {busy === "copy" ? "Saving…" : "📌 Save a copy to my trips"}
+                    {busy === "copy" ? "Saving…" : "Save a copy to my trips"}
                   </button>
                 )}
               </div>
@@ -564,7 +557,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                 aria-label="Close"
                 className="w-7 h-7 rounded-full border-none bg-transparent text-dusk/60 cursor-pointer shrink-0"
               >
-                ✕
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
             <a
@@ -573,7 +566,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
               rel="noopener noreferrer"
               className="mt-2.5 inline-flex items-center gap-1 text-[13px] font-semibold text-brand-700"
             >
-              <MapPin size={14} /> Open in Maps ↗
+              <NavigationArrow size={14} aria-hidden="true" /> Open in Maps
             </a>
           </div>
         )}

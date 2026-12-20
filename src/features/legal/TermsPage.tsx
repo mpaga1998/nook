@@ -1,20 +1,12 @@
+import { PageHeader } from '../../components/ui';
 interface TermsPageProps {
   onBack: () => void;
 }
 
 export function TermsPage({ onBack }: TermsPageProps) {
   return (
-    <div className="h-screen overflow-y-auto bg-white text-gray-900">
-      <header className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-4 z-10">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1 shrink-0"
-        >
-          ← Back
-        </button>
-        <h1 className="text-lg font-semibold text-gray-900 m-0">Terms of Service</h1>
-      </header>
+    <div className="h-screen overflow-y-auto bg-lace text-ink">
+      <PageHeader onBack={onBack} title="Terms of Service" />
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         {/* Draft notice */}
@@ -22,7 +14,7 @@ export function TermsPage({ onBack }: TermsPageProps) {
           Draft pending legal review.
         </div>
 
-        <p className="text-sm text-gray-500 mb-8">Last updated: April 28, 2026</p>
+        <p className="text-sm text-sand-500 mb-8">Last updated: April 28, 2026</p>
 
         <h1 className="text-2xl font-bold mb-6">Terms of Service</h1>
 
@@ -93,8 +85,8 @@ export function TermsPage({ onBack }: TermsPageProps) {
         </p>
         {/* TODO: review governing law if/when the entity is incorporated in a different jurisdiction */}
 
-        <hr className="my-8 border-gray-200" />
-        <p className="text-sm text-gray-500">
+        <hr className="my-8 border-sand-200" />
+        <p className="text-sm text-sand-500">
           Questions about these Terms? Contact us through the app.
         </p>
       </main>

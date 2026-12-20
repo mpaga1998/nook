@@ -1,3 +1,4 @@
+import { ArrowSquareOut, Bank, Bed, Camera, Check, ClipboardText, ForkKnife, MagnifyingGlass, MapPin, Martini, ShoppingBag, Star, Train, WarningCircle, X, type IconProps } from "@phosphor-icons/react";
 /**
  * B2.2 + A1: Import a place from a social link.
  *
@@ -14,7 +15,7 @@
  * optionally publish the place as an attributed community pin via onShareAsPin.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import type { SocialCandidate, SocialAttribution } from './socialImportApi';
 import {
@@ -26,22 +27,27 @@ import {
 import { SCREENSHOT_IMPORT, takeSharedImage } from './shareTarget';
 import { track } from '../../lib/analytics';
 
-// ── Type emoji helpers ────────────────────────────────────────────────────────
+// ── Place-type icons ─────────────────────────────────────────────────────────
 
-const TYPE_EMOJI: Record<string, string> = {
-  food: '🍽️',
-  sight: '🏛️',
-  nightlife: '🍸',
-  shop: '🛍️',
-  transport: '🚉',
-  accommodation: '🏨',
-  other: '📍',
+const TYPE_ICON: Record<string, ComponentType<IconProps>> = {
+  food: ForkKnife,
+  sight: Bank,
+  nightlife: Martini,
+  shop: ShoppingBag,
+  transport: Train,
+  accommodation: Bed,
+  other: MapPin,
 };
+
+function TypeIcon({ type }: { type: string }) {
+  const Icon = TYPE_ICON[type] ?? MapPin;
+  return <Icon size={16} className="inline align-[-3px] mr-1 text-brand-700" aria-hidden="true" />;
+}
 
 const CONFIDENCE_STYLE: Record<string, { bg: string; text: string; label: string }> = {
   high:   { bg: 'bg-emerald-100', text: 'text-emerald-800', label: 'Specific venue' },
   medium: { bg: 'bg-amber-100',   text: 'text-amber-800',   label: 'Area / neighbourhood' },
-  low:    { bg: 'bg-gray-100',    text: 'text-gray-600',    label: 'City only' },
+  low:    { bg: 'bg-sand-100',    text: 'text-sand-600',    label: 'City only' },
 };
 
 // ── State machine ─────────────────────────────────────────────────────────────
@@ -153,7 +159,7 @@ export function ImportFromLinkModal({
     if (initialRequest === SCREENSHOT_IMPORT) {
       void takeSharedImage().then((image) => {
         if (image) void handleScreenshot(image);
-        else setState({ step: 'error', message: "The shared image didn't come through. Pick the screenshot again with 📷 Screenshot." });
+        else setState({ step: 'error', message: "The shared image didn't come through. Pick the screenshot again with the Screenshot button." });
       });
     } else {
       void handleExtract(initialRequest);
@@ -238,15 +244,15 @@ export function ImportFromLinkModal({
             isMobile ? 'p-4' : 'p-5'
           }`}
         >
-          <h2 className={`m-0 font-bold text-slate-900 ${isMobile ? 'text-lg' : 'text-xl'}`}>
-            🔗 Import places
+          <h2 className={`m-0 font-display text-ink ${isMobile ? 'text-xl' : 'text-2xl'}`}>
+            Import places
           </h2>
           <button
             onClick={onClose}
             aria-label="Close import modal"
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500 flex-shrink-0"
+            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-sand-500 flex-shrink-0"
           >
-            ✕
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -270,20 +276,20 @@ export function ImportFromLinkModal({
           {/* ── Input step ─────────────────────────────────────────────── */}
           {state.step === 'input' && (
             <div className="flex flex-col gap-4">
-              <p className="text-sm text-slate-600 m-0">
+              <p className="text-sm text-sand-600 m-0">
                 Paste a link to a public post, or use a screenshot, and nook finds the places in it.
               </p>
 
               {/* Platform support pills */}
               <div className="flex gap-2 flex-wrap">
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                  ✅ TikTok
+                  <Check size={12} weight="bold" className="inline align-[-1px] mr-1" aria-hidden="true" />TikTok
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                  ✅ Pinterest
+                  <Check size={12} weight="bold" className="inline align-[-1px] mr-1" aria-hidden="true" />Pinterest
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                  ✅ Instagram (screenshot)
+                  <Check size={12} weight="bold" className="inline align-[-1px] mr-1" aria-hidden="true" />Instagram (screenshot)
                 </span>
               </div>
 
@@ -299,28 +305,28 @@ export function ImportFromLinkModal({
                   }}
                   placeholder="https://www.tiktok.com/..."
                   autoFocus
-                  className="flex-1 px-3 py-2.5 rounded-xl border border-black/[0.18] text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 min-h-[44px]"
+                  className="flex-1 px-3 py-2.5 rounded-xl border border-black/[0.18] text-sm text-sand-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 min-h-[44px]"
                 />
                 <button
                   type="button"
                   onClick={handlePaste}
-                  className="px-3 py-2.5 rounded-xl border border-black/[0.18] bg-gray-50 text-slate-700 text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[44px]"
+                  className="px-3 py-2.5 rounded-xl border border-black/[0.18] bg-sand-50 text-sand-700 text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[44px]"
                   title="Paste from clipboard"
                 >
-                  📋 Paste
+                  <ClipboardText size={18} className="mr-1" aria-hidden="true" />Paste
                 </button>
               </div>
 
               <button
                 type="button"
                 onClick={pickScreenshot}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-black/[0.25] bg-slate-50 text-slate-800 text-sm font-semibold cursor-pointer min-h-[44px] hover:bg-slate-100"
+                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-black/[0.25] bg-sand-50 text-sand-800 text-sm font-semibold cursor-pointer min-h-[44px] hover:bg-sand-100"
               >
-                📷 Screenshot
-                <span className="font-normal text-slate-600">for Instagram posts, Stories and Reels</span>
+                <Camera size={18} aria-hidden="true" /> Screenshot
+                <span className="font-normal text-sand-600">for Instagram posts, Stories and Reels</span>
               </button>
 
-              <p className="text-xs text-slate-600 m-0">
+              <p className="text-xs text-sand-600 m-0">
                 Links: only public posts work, and only the caption is read. Screenshots are read once and not stored.
               </p>
             </div>
@@ -329,8 +335,8 @@ export function ImportFromLinkModal({
           {/* ── Loading step ───────────────────────────────────────────── */}
           {state.step === 'loading' && (
             <div className="flex flex-col items-center gap-4 py-10">
-              <div className="w-10 h-10 border-4 border-gray-200 border-t-brand rounded-full animate-spin" />
-              <p className="text-sm font-semibold text-slate-600 text-center">
+              <div className="w-10 h-10 border-4 border-sand-200 border-t-brand rounded-full animate-spin" />
+              <p className="text-sm font-semibold text-sand-600 text-center">
                 {state.what === 'screenshot' ? 'Reading your screenshot…' : 'Scanning link for places…'}
               </p>
             </div>
@@ -340,7 +346,7 @@ export function ImportFromLinkModal({
           {state.step === 'results' && (
             <div className="flex flex-col gap-4">
               {/* Attribution strip */}
-              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 border border-black/[0.08]">
+              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-sand-50 border border-black/[0.08]">
                 {state.attribution.thumbnailUrl && (
                   <img
                     src={state.attribution.thumbnailUrl}
@@ -348,8 +354,8 @@ export function ImportFromLinkModal({
                     className="w-9 h-9 rounded-lg object-cover flex-shrink-0"
                   />
                 )}
-                <div className="text-xs text-slate-600 leading-tight">
-                  <span className="font-semibold text-slate-800">
+                <div className="text-xs text-sand-600 leading-tight">
+                  <span className="font-semibold text-sand-800">
                     {platformLabel(state.platform)}
                   </span>
                   {state.attribution.author && (
@@ -365,14 +371,15 @@ export function ImportFromLinkModal({
                         className="text-brand-700 underline-offset-2 hover:underline"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {state.what === 'screenshot' ? 'View their profile ↗' : 'View original post ↗'}
+                        {state.what === 'screenshot' ? 'View their profile' : 'View original post'}
+                        <ArrowSquareOut size={12} className="inline align-[-1px] ml-1" aria-hidden="true" />
                       </a>
                     </>
                   )}
                 </div>
               </div>
 
-              <p className="text-sm text-slate-600 m-0">
+              <p className="text-sm text-sand-600 m-0">
                 Found <strong>{state.candidates.length}</strong> place
                 {state.candidates.length !== 1 ? 's' : ''}.
                 Select one to see it on the map.
@@ -390,8 +397,8 @@ export function ImportFromLinkModal({
                       className="text-left px-4 py-3 rounded-xl border border-black/[0.12] bg-white hover:bg-brand-50 hover:border-brand-300 transition-colors cursor-pointer flex flex-col gap-1.5"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-bold text-slate-900 text-sm leading-snug">
-                          {TYPE_EMOJI[c.type] ?? '📍'} {c.name}
+                        <span className="font-bold text-sand-900 text-sm leading-snug">
+                          <TypeIcon type={c.type} />{c.name}
                         </span>
                         <span
                           className={`flex-shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${conf.bg} ${conf.text}`}
@@ -400,9 +407,9 @@ export function ImportFromLinkModal({
                         </span>
                       </div>
                       {c.city && (
-                        <span className="text-xs text-slate-500">{c.city}</span>
+                        <span className="text-xs text-sand-500">{c.city}</span>
                       )}
-                      <span className="text-xs text-slate-500 italic leading-relaxed line-clamp-2">
+                      <span className="text-xs text-sand-500 italic leading-relaxed line-clamp-2">
                         "{c.context}"
                       </span>
                     </button>
@@ -415,13 +422,13 @@ export function ImportFromLinkModal({
           {/* ── Saved step (A1: share offer) ──────────────────────────── */}
           {state.step === 'saved' && (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <div className="text-4xl">⭐</div>
-              <p className="text-sm font-bold text-slate-900 m-0">
+              <Star size={40} weight="fill" className="text-brand-700" aria-hidden="true" />
+              <p className="text-sm font-bold text-sand-900 m-0">
                 {state.candidate.name} saved to My Map
               </p>
 
               {state.shareState === 'offer' && onShareAsPin && (
-                <p className="text-xs text-slate-500 m-0 max-w-[320px] leading-relaxed">
+                <p className="text-xs text-sand-500 m-0 max-w-[320px] leading-relaxed">
                   Also share it as a <strong>public pin</strong> so other travelers can
                   find it? The pin will credit the original post
                   {state.attribution.author ? <> by <strong>@{state.attribution.author}</strong></> : null}.
@@ -429,15 +436,15 @@ export function ImportFromLinkModal({
               )}
 
               {state.shareState === 'sharing' && (
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <div className="w-4 h-4 border-2 border-gray-200 border-t-brand rounded-full animate-spin" />
+                <div className="flex items-center gap-2 text-xs text-sand-500">
+                  <div className="w-4 h-4 border-2 border-sand-200 border-t-brand rounded-full animate-spin" />
                   Publishing pin…
                 </div>
               )}
 
               {state.shareState === 'shared' && (
                 <p className="text-xs font-semibold text-emerald-700 m-0">
-                  📌 Shared! Other travelers can now find this place.
+                  Shared! Other travelers can now find this place.
                 </p>
               )}
 
@@ -452,11 +459,11 @@ export function ImportFromLinkModal({
           {/* ── Empty step ────────────────────────────────────────────── */}
           {state.step === 'empty' && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
-              <div className="text-4xl">🔍</div>
-              <p className="text-sm font-semibold text-slate-800 m-0">
+              <MagnifyingGlass size={40} className="text-brand-700" aria-hidden="true" />
+              <p className="text-sm font-semibold text-sand-800 m-0">
                 No specific places found
               </p>
-              <p className="text-xs text-slate-500 m-0 max-w-[300px]">
+              <p className="text-xs text-sand-500 m-0 max-w-[300px]">
                 Nothing in it names a specific restaurant, landmark or hotel. If the
                 place is only in the video, a screenshot of the frame that shows its
                 name often works. Or drop a pin yourself by tapping the map.
@@ -469,7 +476,8 @@ export function ImportFromLinkModal({
                   className="text-xs text-brand-700 hover:underline"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  View original post ↗
+                  View original post
+                  <ArrowSquareOut size={12} className="inline align-[-1px] ml-1" aria-hidden="true" />
                 </a>
               )}
             </div>
@@ -478,13 +486,11 @@ export function ImportFromLinkModal({
           {/* ── Error step ────────────────────────────────────────────── */}
           {state.step === 'error' && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
-              <div className="text-4xl">
-                {state.platformUnavailable ? '⚠️' : '😕'}
-              </div>
-              <p className="text-sm font-semibold text-slate-800 m-0">
+              <WarningCircle size={40} className="text-peach-700" aria-hidden="true" />
+              <p className="text-sm font-semibold text-sand-800 m-0">
                 {state.platformUnavailable ? 'Platform not available' : 'Something went wrong'}
               </p>
-              <p className="text-xs text-slate-500 m-0 max-w-[320px] leading-relaxed">
+              <p className="text-xs text-sand-500 m-0 max-w-[320px] leading-relaxed">
                 {state.message}
               </p>
             </div>
@@ -502,7 +508,7 @@ export function ImportFromLinkModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-gray-100 text-slate-900 cursor-pointer font-semibold text-sm min-h-[44px]"
+                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-sand-100 text-sand-900 cursor-pointer font-semibold text-sm min-h-[44px]"
               >
                 Cancel
               </button>
@@ -527,7 +533,7 @@ export function ImportFromLinkModal({
               onClick={pickScreenshot}
               className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
             >
-              📷 Screenshot
+              <Camera size={18} className="mr-1.5" aria-hidden="true" />Screenshot
             </button>
           )}
 
@@ -536,14 +542,14 @@ export function ImportFromLinkModal({
               <button
                 type="button"
                 onClick={handleReset}
-                className="flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] bg-white text-slate-900 cursor-pointer font-semibold text-sm min-h-[44px]"
+                className="flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] bg-white text-sand-900 cursor-pointer font-semibold text-sm min-h-[44px]"
               >
                 Try another link
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-gray-100 text-slate-900 cursor-pointer font-semibold text-sm min-h-[44px]"
+                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-sand-100 text-sand-900 cursor-pointer font-semibold text-sm min-h-[44px]"
               >
                 Close
               </button>
@@ -554,7 +560,7 @@ export function ImportFromLinkModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-3 rounded-[10px] border-none bg-gray-100 text-slate-900 cursor-pointer font-semibold text-sm min-h-[44px]"
+              className="flex-1 px-4 py-3 rounded-[10px] border-none bg-sand-100 text-sand-900 cursor-pointer font-semibold text-sm min-h-[44px]"
             >
               Cancel
             </button>
@@ -569,14 +575,14 @@ export function ImportFromLinkModal({
                   onClick={() => void handleShare()}
                   className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
                 >
-                  {state.shareState === 'failed' ? '🔁 Try sharing again' : '📌 Share publicly'}
+                  {state.shareState === 'failed' ? 'Try sharing again' : 'Share publicly'}
                 </button>
               )}
               <button
                 type="button"
                 onClick={onClose}
                 disabled={state.shareState === 'sharing'}
-                className={`flex-1 px-4 py-3 rounded-[10px] border-none bg-gray-100 text-slate-900 font-semibold text-sm min-h-[44px] ${
+                className={`flex-1 px-4 py-3 rounded-[10px] border-none bg-sand-100 text-sand-900 font-semibold text-sm min-h-[44px] ${
                   state.shareState === 'sharing' ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                 }`}
               >

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
-import { categoryEmoji } from "../pins/categories";
+import { CategoryIcon } from "../../components/ui";
+import { Crosshair, ListBullets, MapTrifold, Star, X } from "@phosphor-icons/react";
 import { searchPlaces, type PlaceResult } from "../../lib/mapbox";
 import { imgThumbnail } from "../../lib/imageTransforms";
 import { matchPins, pinsInView } from "./pinSearch";
@@ -108,9 +109,9 @@ export function MapSearch({
                 onClick={() => goToPin(pin)}
                 className="w-full text-left px-3 py-2 rounded-lg border-none bg-transparent hover:bg-brand/10 cursor-pointer text-sm text-ink"
               >
-                <span className="mr-1.5" aria-hidden="true">{categoryEmoji(pin.category)}</span>
+                <CategoryIcon category={pin.category} size={16} className="inline mr-1.5 align-[-3px] text-brand-700" />
                 <span className="font-semibold">{pin.title}</span>
-                <span className="ml-1.5 text-xs text-slate-500">pin</span>
+                <span className="ml-1.5 text-xs text-sand-500">pin</span>
               </button>
             </li>
           ))}
@@ -121,7 +122,7 @@ export function MapSearch({
                 onClick={() => goToPlace(p)}
                 className="w-full text-left px-3 py-2 rounded-lg border-none bg-transparent hover:bg-brand/10 cursor-pointer text-sm text-ink truncate"
               >
-                <span className="mr-1.5" aria-hidden="true">🗺️</span>
+                <MapTrifold size={16} className="inline mr-1.5 align-[-3px] text-muted" aria-hidden="true" />
                 {p.name}
               </button>
             </li>
@@ -168,9 +169,9 @@ export function NearMeButton({ map }: { map: MapboxMap | null }) {
       disabled={busy}
       aria-label="Near me"
       title="Near me"
-      className="absolute right-4 bottom-[8.5rem] z-10 w-10 h-10 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.22)] border border-black/[0.08] flex items-center justify-center hover:bg-gray-50 active:scale-95 transition-transform cursor-pointer disabled:cursor-wait"
+      className="absolute right-4 bottom-[8.5rem] z-10 w-11 h-11 !p-0 rounded-full text-ink bg-white shadow-[0_2px_8px_rgba(0,0,0,0.22)] border border-black/[0.08] flex items-center justify-center hover:bg-sand-50 active:scale-95 transition-transform cursor-pointer disabled:cursor-wait"
     >
-      <span aria-hidden="true" className={busy ? "animate-pulse" : ""}>📍</span>
+      <Crosshair size={22} aria-hidden="true" className={busy ? "animate-pulse" : ""} />
     </button>
   );
 }
@@ -214,9 +215,9 @@ export function PinListPanel({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         title="List of pins in view"
-        className="absolute right-4 bottom-[11.5rem] z-10 h-10 px-3 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.22)] border border-black/[0.08] flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:bg-gray-50 cursor-pointer"
+        className="absolute right-4 bottom-[11.5rem] z-10 h-11 px-3.5 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.22)] border border-black/[0.08] flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:bg-sand-50 cursor-pointer"
       >
-        <span aria-hidden="true">☰</span> List {visible.length}
+        <ListBullets size={18} aria-hidden="true" /> List {visible.length}
       </button>
 
       {open && (
@@ -236,13 +237,13 @@ export function PinListPanel({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close list"
-              className="border-none bg-transparent text-lg cursor-pointer w-9 h-9"
+              className="border-none bg-transparent cursor-pointer w-11 h-11 !p-0 rounded-full flex items-center justify-center text-ink hover:bg-dusk/[0.08]"
             >
-              ✕
+              <X size={20} aria-hidden="true" />
             </button>
           </header>
           {visible.length === 0 ? (
-            <p className="m-0 px-4 py-4 text-sm text-slate-600">Zoom out or move the map to see pins here.</p>
+            <p className="m-0 px-4 py-4 text-sm text-sand-600">Zoom out or move the map to see pins here.</p>
           ) : (
             <ul className="m-0 p-1.5 list-none overflow-y-auto">
               {visible.map((pin) => (
@@ -258,17 +259,17 @@ export function PinListPanel({
                     {pin.imageUrls && pin.imageUrls[0] ? (
                       <img src={imgThumbnail(pin.imageUrls[0])} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover shrink-0" />
                     ) : (
-                      <span aria-hidden="true" className="w-12 h-12 rounded-lg bg-brand/10 flex items-center justify-center text-xl shrink-0">
-                        {categoryEmoji(pin.category)}
+                      <span aria-hidden="true" className="w-12 h-12 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+                        <CategoryIcon category={pin.category} size={22} />
                       </span>
                     )}
                     <span className="min-w-0">
                       <span className="block font-semibold text-sm text-ink truncate">{pin.title}</span>
-                      <span className="block text-xs text-slate-600 truncate">
-                        {categoryEmoji(pin.category)} {pin.description || "No description"}
+                      <span className="block text-xs text-sand-600 truncate">
+                        {pin.description || "No description"}
                       </span>
                       {pin.bookmarkCount > 0 && (
-                        <span className="block text-xs font-semibold text-brand-700">⭐ Saved by {pin.bookmarkCount}</span>
+                        <span className="flex items-center gap-1 text-xs font-semibold text-brand-700"><Star size={12} weight="fill" aria-hidden="true" />Saved by {pin.bookmarkCount}</span>
                       )}
                     </span>
                   </button>

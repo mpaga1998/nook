@@ -74,7 +74,7 @@ describe('PinPopup', () => {
 
   it('labels hostel pins as recommendations', async () => {
     renderPopup({ pin: makePin({ createdByType: 'hostel', createdByLabel: 'Sun Hostel' }) });
-    expect(screen.getByRole('button', { name: '✓ Recommended by Sun Hostel (verified hostel)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recommended by Sun Hostel (verified hostel)' })).toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });
 
@@ -86,7 +86,7 @@ describe('PinPopup', () => {
 
   it('sends like and dislike reactions', async () => {
     const { onReact } = renderPopup();
-    await userEvent.click(screen.getByRole('button', { name: /❤️/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Like/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Not for me' }));
     expect(onReact.mock.calls).toEqual([['like'], ['dislike']]);
   });
@@ -138,14 +138,14 @@ describe('PinPopup', () => {
   it('hides social actions and comments on itinerary pins', () => {
     renderPopup({ isItineraryPin: true });
     expect(screen.getByText(/From your itinerary/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /❤️/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Like/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Comments/)).not.toBeInTheDocument();
   });
 
   it('shows how many travelers saved the pin and never the dislike count', async () => {
     renderPopup({ pin: makePin({ bookmarkCount: 7, dislikesCount: 42 }) });
-    expect(screen.getByText('⭐ Saved by 7 travelers')).toBeInTheDocument();
+    expect(screen.getByText('Saved by 7 travelers')).toBeInTheDocument();
     expect(screen.queryByText('42')).not.toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });
@@ -163,8 +163,8 @@ describe('PinPopup', () => {
     const onRequestEdit = vi.fn();
     const pin = makePin({ address: 'Rua da Rosa 12', bestTime: 'Sunset' });
     renderPopup({ pin, currentUserId: pin.createdById, onRequestEdit });
-    expect(screen.getByText('📍 Rua da Rosa 12')).toBeInTheDocument();
-    expect(screen.getByText('🕒 Best time: Sunset')).toBeInTheDocument();
+    expect(screen.getByText('Rua da Rosa 12')).toBeInTheDocument();
+    expect(screen.getByText('Best time: Sunset')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
     expect(onRequestEdit).toHaveBeenCalled();
   });

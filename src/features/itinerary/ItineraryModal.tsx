@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { X } from "@phosphor-icons/react";
 import { toast } from 'sonner';
 import { saveItineraryToProfile } from './itineraryApi';
 import { track } from '../../lib/analytics';
@@ -91,7 +92,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
 
     const { lastInput } = draft;
     const title = await prompt({
-      title: '📌 Name your itinerary',
+      title: 'Name your trip',
       message: 'Give it a memorable title so you can find it again later.',
       defaultValue: `${lastInput.arrival.location} Adventure`,
       placeholder: 'e.g. Lisbon long weekend',
@@ -143,7 +144,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
 
   const handleRegenerateDay = async (day: number) => {
     const wish = await prompt({
-      title: `🔁 New plan for day ${day}`,
+      title: `New plan for day ${day}`,
       message: 'Want anything different? Leave it empty for a fresh mix of places.',
       placeholder: 'e.g. more street food, a rainy-day plan',
       confirmLabel: 'Rewrite day',
@@ -177,20 +178,20 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
           className={`flex justify-between items-start border-b border-black/[0.08] flex-shrink-0 gap-3 ${isMobile ? 'p-4' : 'p-5'}`}
         >
           <div className="flex-1">
-            <h2 id="itinerary-modal-title" className={`m-0 font-bold text-slate-900 ${isMobile ? 'text-lg' : 'text-xl'}`}>
-              ✈️ Plan Your Itinerary
+            <h2 id="itinerary-modal-title" className={`m-0 font-display text-ink ${isMobile ? 'text-xl' : 'text-2xl'}`}>
+              Plan your trip
             </h2>
-            <p className={`mt-1.5 font-semibold text-gray-500 ${isMobile ? 'text-xs' : 'text-[13px]'}`}>
+            <p className={`mt-1.5 font-semibold text-sand-500 ${isMobile ? 'text-xs' : 'text-[13px]'}`}>
               Trip Details
             </p>
           </div>
           <button
             ref={closeBtnRef}
             onClick={handleClose}
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-gray-500 flex-shrink-0"
+            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-sand-500 flex-shrink-0"
             aria-label="Close itinerary planner"
           >
-            ✕
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -210,10 +211,10 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
 
           {step === 'loading' && (
             <div className="flex flex-col items-center gap-4 py-10">
-              <div className="text-base font-semibold text-center text-slate-900">
+              <div className="text-base font-semibold text-center text-sand-900">
                 Creating the best itinerary for you...
               </div>
-              <div className="w-10 h-10 border-4 border-gray-200 border-t-brand rounded-full animate-spin" />
+              <div className="w-10 h-10 border-4 border-sand-200 border-t-brand rounded-full animate-spin" />
             </div>
           )}
 
@@ -237,9 +238,9 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
               <button
                 onClick={handleSaveItinerary}
                 disabled={isSaving || draft.regeneratingDay !== null}
-                className={`flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] text-slate-900 font-semibold text-sm min-h-[44px] ${isSaving ? 'bg-gray-200 cursor-not-allowed opacity-60' : 'bg-white cursor-pointer'}`}
+                className={`flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] text-sand-900 font-semibold text-sm min-h-[44px] ${isSaving ? 'bg-sand-200 cursor-not-allowed opacity-60' : 'bg-white cursor-pointer'}`}
               >
-                {isSaving ? '💾 Saving...' : '📌 Save to Profile'}
+                {isSaving ? 'Saving…' : 'Save to my trips'}
               </button>
               <button
                 onClick={handleReset}
@@ -251,7 +252,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
           )}
           <button
             onClick={handleClose}
-            className={`px-4 py-3 rounded-[10px] text-slate-900 cursor-pointer font-semibold text-sm min-h-[44px] ${step === 'form' ? 'flex-1 border-none bg-gray-100' : 'border border-black/[0.18] bg-white'}`}
+            className={`px-4 py-3 rounded-[10px] text-sand-900 cursor-pointer font-semibold text-sm min-h-[44px] ${step === 'form' ? 'flex-1 border-none bg-sand-100' : 'border border-black/[0.18] bg-white'}`}
           >
             {step === 'form' ? 'Cancel' : 'Close'}
           </button>

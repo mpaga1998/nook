@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { ArrowsClockwise, MapPin, Star } from "@phosphor-icons/react";
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
@@ -57,7 +58,7 @@ export function ItineraryPreview({
         source: 'itinerary',
       });
       setAddedVenues((prev) => new Set(prev).add(key));
-      toast.success(`⭐ ${venueName} saved to My Map!`);
+      toast.success(`${venueName} saved to My Map!`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to save place.';
       toast.error(message);
@@ -105,12 +106,12 @@ export function ItineraryPreview({
         ),
         th: ({ node: _n, ...props }) => (
           <th
-            className="border border-gray-200 px-2.5 py-1.5 bg-gray-50 text-left font-semibold"
+            className="border border-sand-200 px-2.5 py-1.5 bg-sand-50 text-left font-semibold"
             {...props}
           />
         ),
         td: ({ node: _n, ...props }) => (
-          <td className="border border-gray-200 px-2.5 py-1.5" {...props} />
+          <td className="border border-sand-200 px-2.5 py-1.5" {...props} />
         ),
         a: ({ node: _n, href, children, ...props }) => {
           const hrefStr = href;
@@ -139,7 +140,7 @@ export function ItineraryPreview({
                   }}
                   className="text-brand-700 underline decoration-dotted underline-offset-2 cursor-pointer hover:decoration-solid"
                 >
-                  📍 {children}
+                  <MapPin size={14} className="inline align-[-2px] mr-0.5" aria-hidden="true" />{children}
                 </a>
                 <button
                   type="button"
@@ -150,11 +151,11 @@ export function ItineraryPreview({
                   disabled={busy || added}
                   title={added ? 'Saved to My Map' : 'Add to My Map'}
                   aria-label={added ? `${decodedVenue} saved to My Map` : `Add ${decodedVenue} to My Map`}
-                  className={`inline-flex items-center justify-center text-xs leading-none border-none bg-transparent p-0.5 ${
-                    added ? 'text-brand-700 cursor-default' : busy ? 'text-gray-300 cursor-wait' : 'text-gray-500 hover:text-brand-700 cursor-pointer'
+                  className={`inline-flex items-center justify-center align-middle !min-h-[28px] !min-w-[28px] leading-none border-none bg-transparent p-0.5 ${
+                    added ? 'text-brand-700 cursor-default' : busy ? 'text-sand-300 cursor-wait' : 'text-sand-500 hover:text-brand-700 cursor-pointer'
                   }`}
                 >
-                  {busy ? '⏳' : added ? '⭐' : '☆'}
+                  <Star size={16} weight={added ? 'fill' : 'regular'} className={busy ? 'animate-pulse' : ''} aria-hidden="true" />
                 </button>
               </span>
             );
@@ -223,7 +224,7 @@ export function ItineraryPreview({
 
         {dayError && (
           <div role="alert" className="px-3.5 py-2.5 mb-3 rounded-lg bg-red-100 text-red-900 text-[13px] border border-red-200">
-            ❌ {dayError}
+            {dayError}
           </div>
         )}
 
@@ -262,7 +263,7 @@ export function ItineraryPreview({
                         disabled={regeneratingDay !== null}
                         className="mt-1 px-3 py-2 rounded-[10px] border border-black/[0.18] bg-white text-ink text-[13px] font-semibold cursor-pointer min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        🔁 New plan for this day
+                        <ArrowsClockwise size={16} className="mr-1.5" aria-hidden="true" />New plan for this day
                       </button>
                     )}
                   </div>

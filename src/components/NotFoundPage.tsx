@@ -4,9 +4,9 @@ import { useNavigate } from "react-router";
 export function NotFoundPage() {
   const navigate = useNavigate();
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-700 p-6 text-center">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-lace text-ink p-6 text-center">
       <h1 className="text-2xl font-bold mb-2">404</h1>
-      <p className="text-sm text-gray-500 mb-6">This page could not be found.</p>
+      <p className="text-sm text-sand-500 mb-6">This page could not be found.</p>
       <button
         type="button"
         onClick={() => navigate("/")}

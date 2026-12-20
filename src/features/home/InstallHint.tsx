@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DeviceMobile, Export } from "@phosphor-icons/react";
 import {
   installHintKind,
   markInstallHintDismissed,
@@ -37,16 +38,16 @@ export function InstallHint() {
       aria-label="Install nook"
       className="w-full max-w-[375px] rounded-2xl bg-white/90 px-4 py-3 flex items-start gap-3 shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
     >
-      <span aria-hidden="true" className="text-xl leading-none mt-0.5">📲</span>
+      <DeviceMobile size={22} className="text-brand-700 shrink-0 mt-0.5" aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <p className="m-0 text-sm font-semibold text-dusk">Add nook to your home screen</p>
         {kind === "prompt" ? (
-          <p className="m-0 mt-0.5 text-xs text-slate-600 leading-relaxed">
+          <p className="m-0 mt-0.5 text-xs text-sand-600 leading-relaxed">
             It opens like an app, keeps your saved trips offline, and shows up when you share a TikTok or Instagram post.
           </p>
         ) : (
-          <p className="m-0 mt-0.5 text-xs text-slate-600 leading-relaxed">
-            Tap <strong>Share</strong> <span aria-hidden="true">⬆️</span> in Safari, then <strong>Add to Home Screen</strong>. It opens like an app and keeps your saved trips offline.
+          <p className="m-0 mt-0.5 text-xs text-sand-600 leading-relaxed">
+            Tap <strong>Share</strong> <Export size={14} className="inline align-[-2px]" aria-hidden="true" /> in Safari, then <strong>Add to Home Screen</strong>. It opens like an app and keeps your saved trips offline.
           </p>
         )}
         <div className="flex gap-2 mt-2">
@@ -62,7 +63,7 @@ export function InstallHint() {
           <button
             type="button"
             onClick={dismiss}
-            className="px-3 py-1.5 rounded-full border border-black/[0.15] bg-white text-slate-700 text-xs font-semibold cursor-pointer min-h-[32px]"
+            className="px-3 py-1.5 rounded-full border border-black/[0.15] bg-white text-sand-700 text-xs font-semibold cursor-pointer min-h-[32px]"
           >
             Not now
           </button>

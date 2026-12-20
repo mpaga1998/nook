@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageHeader } from '../../components/ui';
 import { getConsent, setConsent, type ConsentChoice } from '../../lib/consent';
 
 interface PrivacyPageProps {
@@ -7,17 +8,8 @@ interface PrivacyPageProps {
 
 export function PrivacyPage({ onBack }: PrivacyPageProps) {
   return (
-    <div className="h-screen overflow-y-auto bg-white text-gray-900">
-      <header className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-4 z-10">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1 shrink-0"
-        >
-          ← Back
-        </button>
-        <h1 className="text-lg font-semibold text-gray-900 m-0">Privacy Policy</h1>
-      </header>
+    <div className="h-screen overflow-y-auto bg-lace text-ink">
+      <PageHeader onBack={onBack} title="Privacy Policy" />
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         {/* Draft notice */}
@@ -25,11 +17,11 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           Draft pending legal review.
         </div>
 
-        <p className="text-sm text-gray-500 mb-8">Last updated: December 5, 2026</p>
+        <p className="text-sm text-sand-500 mb-8">Last updated: December 5, 2026</p>
 
         <h1 className="text-2xl font-bold mb-6">Privacy Policy</h1>
 
-        <p className="mb-6 leading-relaxed text-gray-700">
+        <p className="mb-6 leading-relaxed text-sand-700">
           nook ("we", "our", "us") is committed to protecting your personal data. This policy explains
           what data we collect, why we collect it, how we use it, and what rights you have under the
           General Data Protection Regulation (GDPR) and applicable Italian law.
@@ -43,7 +35,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
 
         <h2 className="text-lg font-semibold mt-8 mb-3">2. Data We Collect</h2>
         <p className="mb-3 leading-relaxed">We collect only what is necessary to operate the service:</p>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li>
             <strong>Account data:</strong> email address, username, optional first name and profile
             picture — provided when you sign up. We also record when you confirmed you are 18 or
@@ -93,7 +85,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         </p>
 
         <h2 className="text-lg font-semibold mt-8 mb-3">3. Legal Basis for Processing</h2>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li>
             <strong>Performance of a contract (Art. 6(1)(b) GDPR):</strong> processing your account
             data and content is necessary to provide the service you signed up for.
@@ -110,7 +102,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         </ul>
 
         <h2 className="text-lg font-semibold mt-8 mb-3">4. How We Use Your Data</h2>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li>To create and manage your account.</li>
           <li>To display your pins and itineraries on the map and to other users.</li>
           <li>To generate AI-powered itineraries based on your trip inputs.</li>
@@ -122,7 +114,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
 
         <h2 className="text-lg font-semibold mt-8 mb-3">5. Third-Party Services</h2>
         <p className="mb-3 leading-relaxed">We use the following sub-processors:</p>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li>
             <strong>Supabase</strong> (database and authentication) — data is stored in EU data
             centres. See <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">supabase.com/privacy</a>.
@@ -159,7 +151,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         <p className="mb-4 leading-relaxed">
           nook uses <strong>no third-party advertising or tracking cookies</strong>. We use:
         </p>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li>
             <strong>Authentication session storage</strong> (via Supabase): a session token stored in
             your browser's local storage to keep you signed in. This is strictly necessary for the
@@ -176,7 +168,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
         </p>
 
         <h2 className="text-lg font-semibold mt-8 mb-3">7. Data Retention</h2>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li>Account and content data: retained until you delete your account.</li>
           <li>Server logs (IP addresses): deleted after 30 days.</li>
           <li>Reports: kept while the reported content exists, so admins can see repeat problems.</li>
@@ -186,7 +178,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
 
         <h2 className="text-lg font-semibold mt-8 mb-3">8. Your Rights (GDPR)</h2>
         <p className="mb-3 leading-relaxed">Under the GDPR you have the right to:</p>
-        <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-700">
+        <ul className="list-disc pl-6 mb-4 space-y-2 text-sand-700">
           <li><strong>Access</strong> a copy of the personal data we hold about you — use "Download my data" in your profile settings.</li>
           <li><strong>Rectification</strong> of inaccurate or incomplete data.</li>
           <li><strong>Erasure</strong> ("right to be forgotten") — delete your account from your profile settings.</li>
@@ -209,8 +201,8 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           revised policy.
         </p>
 
-        <hr className="my-8 border-gray-200" />
-        <p className="text-sm text-gray-500">
+        <hr className="my-8 border-sand-200" />
+        <p className="text-sm text-sand-500">
           Privacy questions? Contact us through the app.
         </p>
       </main>
@@ -229,7 +221,7 @@ function MeasurementChoice() {
       : choice === 'essential' ? 'You turned analytics and crash reports off.'
         : "You haven't chosen yet.";
   return (
-    <div className="mb-4 rounded-lg border border-gray-200 px-4 py-3 text-sm">
+    <div className="mb-4 rounded-lg border border-sand-200 px-4 py-3 text-sm">
       <p className="m-0 mb-2">{label}</p>
       <div className="flex gap-2 flex-wrap">
         <button

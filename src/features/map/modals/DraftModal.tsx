@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
+import { Camera, Lightbulb, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { PinCategory } from "../../pins/pinTypes";
 import { validateImageFile } from "../../../lib/imageCompress";
-import { CATEGORIES, categoryEmoji } from "../mapConstants";
+import { CATEGORIES } from "../mapConstants";
 import { Modal } from "../../../components/ui";
 import { draftInputClass } from "./modalShared";
 
@@ -61,7 +62,7 @@ export function DraftModal({
               isMobile ? "p-2 w-11 h-11" : "p-1 w-8 h-8"
             }`}
           >
-            ✕
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -106,7 +107,7 @@ export function DraftModal({
           </div>
 
           <div>
-            <div className="text-xs opacity-80 mb-2">💡 Tips (Max 5)</div>
+            <div className="text-xs opacity-80 mb-2 flex items-center gap-1"><Lightbulb size={14} aria-hidden="true" />Tips (max 5)</div>
             {!hasTip && (
               <p className="m-0 mb-2 text-xs text-amber-800">
                 Pins with a tip get saved more. What should someone order, avoid or know before going?
@@ -133,7 +134,7 @@ export function DraftModal({
                       isMobile ? "px-3 py-2.5" : "px-2 py-2.5"
                     }`}
                   >
-                    ✕
+                    <X size={20} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -141,7 +142,7 @@ export function DraftModal({
             {draft.tips.length < 5 && (
               <button
                 onClick={() => setDraft({ ...draft, tips: [...draft.tips, ""] })}
-                className="p-3 rounded-xl border border-black/[0.18] bg-gray-100 text-ink cursor-pointer font-semibold w-full text-sm min-h-[44px]"
+                className="p-3 rounded-xl border border-black/[0.18] bg-sand-100 text-ink cursor-pointer font-semibold w-full text-sm min-h-[44px]"
               >
                 + Add another tip
               </button>
@@ -149,8 +150,8 @@ export function DraftModal({
           </div>
 
           <div>
-            <label className="flex items-center justify-center px-3.5 py-3 rounded-xl border border-black/[0.18] bg-gray-200 cursor-pointer font-semibold select-none text-ink text-sm w-full box-border min-h-[44px]">
-              📷 Add pictures ({imageCount}/{MAX_IMAGES})
+            <label className="flex items-center justify-center px-3.5 py-3 rounded-xl border border-black/[0.18] bg-sand-200 cursor-pointer font-semibold select-none text-ink text-sm w-full box-border min-h-[44px]">
+              <Camera size={18} className="mr-1.5" aria-hidden="true" /> Add pictures ({imageCount}/{MAX_IMAGES})
               <input
                 type="file"
                 accept="image/*"
@@ -177,7 +178,7 @@ export function DraftModal({
             </label>
 
             {imageCount === 0 && (
-              <p className="m-0 mt-2 text-xs text-slate-600">A photo helps people recognise the place when they get there.</p>
+              <p className="m-0 mt-2 text-xs text-sand-600">A photo helps people recognise the place when they get there.</p>
             )}
 
             {imageCount > 0 && (
@@ -190,7 +191,7 @@ export function DraftModal({
                       aria-label={`Remove photo ${idx + 1}`}
                       className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white border-none cursor-pointer p-0 flex items-center justify-center text-xs font-bold"
                     >
-                      ✕
+                      <X size={12} weight="bold" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -206,7 +207,7 @@ export function DraftModal({
                       aria-label={`Remove image ${idx + 1}`}
                       className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white border-none cursor-pointer p-0 flex items-center justify-center text-xs font-bold"
                     >
-                      ✕
+                      <X size={12} weight="bold" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -221,7 +222,7 @@ export function DraftModal({
           >
             {CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>
-                {categoryEmoji(c.value)} {c.label}
+                {c.label}
               </option>
             ))}
           </select>

@@ -19,7 +19,7 @@ export function Skeleton({ className = '', style, children }: Props) {
     <div
       role="status"
       aria-label="Loading"
-      className={`animate-pulse bg-gray-200 ${className}`}
+      className={`animate-pulse bg-sand-200 ${className}`}
       style={style}
     >
       {children}

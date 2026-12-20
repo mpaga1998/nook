@@ -8,3 +8,7 @@ export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Avatar, type AvatarProps } from './Avatar';
 export { DialogPanel } from './DialogPanel';
 export { useFocusTrap } from './useFocusTrap';
+export { IconButton, type IconButtonProps } from './IconButton';
+export { PageHeader, type PageHeaderProps } from './PageHeader';
+export { LogoMark, Wordmark } from './LogoMark';
+export { CategoryIcon } from './CategoryIcon';

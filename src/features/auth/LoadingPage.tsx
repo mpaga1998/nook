@@ -38,7 +38,7 @@ export function LoadingPage({ onLoadingComplete }: LoadingPageProps) {
       {/* Greeting if logged in */}
       {userName && (
         <p className="text-lg font-medium my-2 text-center opacity-95">
-          Hi {userName}, ready for an adventure? 🎒
+          Hi {userName}, ready for an adventure?
         </p>
       )}
 

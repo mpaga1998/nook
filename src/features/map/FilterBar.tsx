@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { IconButton, Wordmark } from "../../components/ui";
+import { ArrowLeft, House, LinkSimple, SlidersHorizontal, Star, UsersThree, X } from "@phosphor-icons/react";
 import type { PinCategory } from "../pins/pinTypes";
-import { CATEGORIES, categoryEmoji, type MapType } from "./mapConstants";
+import { CATEGORIES, type MapType } from "./mapConstants";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { useFocusTrap } from "../../components/ui/useFocusTrap";
 
@@ -60,13 +62,9 @@ export function FilterBar({
             : "gap-3 px-3 py-2.5 max-w-[1100px] justify-start"
         }`}
       >
-        <button
-          onClick={onBack}
-          className={`border-none bg-transparent px-2.5 py-2 flex items-center gap-1.5 font-semibold text-sm text-ink outline-none ${onBack ? "cursor-pointer" : "cursor-default"}`}
-          aria-label="Back"
-        >
-          ↩️ Back
-        </button>
+        <IconButton label="Back" onClick={onBack} disabled={!onBack}>
+          <ArrowLeft size={22} weight="bold" />
+        </IconButton>
 
         <button
           onClick={onLogoClick}
@@ -77,7 +75,7 @@ export function FilterBar({
               : "relative text-base"
           }`}
         >
-          🎒 nook
+          <Wordmark />
         </button>
 
         {!isMobile && <div className="flex-1" />}
@@ -95,7 +93,7 @@ export function FilterBar({
                 <option value="all">All</option>
                 {CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
-                    {categoryEmoji(c.value)} {c.label}
+                    {c.label}
                   </option>
                 ))}
               </select>
@@ -110,7 +108,7 @@ export function FilterBar({
             onClick={() => setSavedOnly(!savedOnly)}
             className={toggleBtnClass(savedOnly)}
           >
-            ⭐ Saved by travelers
+            <span className="inline-flex items-center gap-1.5"><Star size={16} weight={savedOnly ? "fill" : "regular"} aria-hidden="true" />Saved by travelers</span>
           </button>
         )}
 
@@ -121,9 +119,9 @@ export function FilterBar({
           <button
             onClick={onImportLink}
             aria-label="Import places from a link or screenshot"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer hover:bg-gray-50 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer hover:bg-sand-50 transition-colors"
           >
-            🔗 Import
+            <LinkSimple size={18} aria-hidden="true" /> Import
           </button>
         )}
 
@@ -132,11 +130,9 @@ export function FilterBar({
             onClick={() => setMobileMenuOpen((o) => !o)}
             aria-label="Filters"
             title="Filters"
-            className="w-11 h-11 rounded-lg border border-black/[0.18] bg-white cursor-pointer flex flex-col items-center justify-center gap-1 p-1.5 relative"
+            className="w-11 h-11 !p-0 rounded-full border border-black/[0.12] bg-white cursor-pointer flex items-center justify-center text-ink hover:bg-sand-50"
           >
-            <div className="w-5 h-0.5 bg-ink rounded-[1px]" />
-            <div className="w-5 h-0.5 bg-ink rounded-[1px]" />
-            <div className="w-5 h-0.5 bg-ink rounded-[1px]" />
+            <SlidersHorizontal size={22} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -172,13 +168,13 @@ function MapTypeToggle({
   full?: boolean;
 }) {
   // B3: per-tab active background as token classes — no inline hex.
-  const pill = (t: MapType, activeBgClass: string, label: string, title: string) => {
+  const pill = (t: MapType, activeBgClass: string, label: ReactNode, title: string) => {
     const isActive = mapType === t;
     return (
       <button
         onClick={() => setMapType(t)}
         title={title}
-        className={`border-none cursor-pointer rounded-lg outline-none transition-all ${
+        className={`border-none cursor-pointer rounded-lg outline-none transition-all inline-flex items-center justify-center gap-1.5 ${
           full ? "px-3 py-2 text-[13px]" : "px-3 py-1.5 text-sm"
         } ${full ? "flex-1" : ""} ${
           isActive ? `${activeBgClass} text-white font-semibold` : "bg-transparent text-ink font-medium"
@@ -191,9 +187,9 @@ function MapTypeToggle({
 
   return (
     <div className="flex rounded-[10px] border border-black/[0.18] bg-white p-0.5">
-      {pill("travelers", "bg-dusk", "👥 Travelers", "Show pins from travelers")}
-      {pill("hostels", "bg-slate-900", "🏫 Hostels", "Show pins from hostels")}
-      {pill("my_map", "bg-brand-700", "⭐ My Map", "Show your personal saved places")}
+      {pill("travelers", "bg-dusk", <><UsersThree size={16} aria-hidden="true" />Travelers</>, "Show pins from travelers")}
+      {pill("hostels", "bg-dusk", <><House size={16} aria-hidden="true" />Hostels</>, "Show pins from hostels")}
+      {pill("my_map", "bg-brand-700", <><Star size={16} aria-hidden="true" />My Map</>, "Show your personal saved places")}
     </div>
   );
 }
@@ -243,9 +239,9 @@ function MobileFilterDrawer({
             ref={closeBtnRef}
             onClick={onClose}
             aria-label="Close filters"
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 min-h-[44px] min-w-[44px] outline-none"
+            className="border-none bg-transparent cursor-pointer min-h-[44px] min-w-[44px] outline-none flex items-center justify-center text-ink"
           >
-            ✕
+            <X size={22} aria-hidden="true" />
           </button>
         </div>
 
@@ -265,7 +261,7 @@ function MobileFilterDrawer({
               <option value="all">All Categories</option>
               {CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
-                  {categoryEmoji(c.value)} {c.label}
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -276,7 +272,7 @@ function MobileFilterDrawer({
               onClick={() => setSavedOnly(!savedOnly)}
               className={toggleBtnClass(savedOnly, "w-full")}
             >
-              ⭐ Saved by travelers
+              <span className="inline-flex items-center gap-1.5"><Star size={16} weight={savedOnly ? "fill" : "regular"} aria-hidden="true" />Saved by travelers</span>
             </button>
           </div>
         )}
@@ -288,7 +284,7 @@ function MobileFilterDrawer({
               onClick={onImportLink}
               className="w-full px-4 py-3 rounded-[10px] border border-black/[0.18] bg-white text-ink text-sm font-semibold cursor-pointer text-left min-h-[44px]"
             >
-              🔗 Import from a link or screenshot
+              <span className="inline-flex items-center gap-2"><LinkSimple size={18} aria-hidden="true" />Import from a link or screenshot</span>
             </button>
           </div>
         )}

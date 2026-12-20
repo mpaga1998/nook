@@ -9,15 +9,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { getMyProfile } from "../profile/profileApi";
 import { countUnread } from "../notifications/notificationsApi";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
-import {
-  UserCircle,
-  Bell,
-  SignOut,
-  GlobeHemisphereWest,
-  Sparkle,
-  Newspaper,
-  MapTrifold,
-} from "@phosphor-icons/react";
+import { Bell, GlobeHemisphereWest, MapPin, MapTrifold, Newspaper, SignOut, Sparkle, UserCircle, X } from "@phosphor-icons/react";
 
 // F19: the planner and profile modals pull in markdown rendering and the
 // profile tabs, so they load on first open instead of with the home page.
@@ -46,7 +38,7 @@ interface Suggestion {
 }
 
 const topRoundBtnClass =
-  "absolute top-5 w-10 h-10 p-0 rounded-full border-none bg-white shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:bg-gray-50 active:bg-gray-50 cursor-pointer flex items-center justify-center transition-colors";
+  "absolute top-5 w-10 h-10 p-0 rounded-full border-none bg-white shadow-[0_2px_8px_rgba(0,0,0,0.10)] hover:bg-sand-50 active:bg-sand-50 cursor-pointer flex items-center justify-center transition-colors";
 
 type MapboxGeocodeFeature = {
   id: string;
@@ -337,7 +329,7 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
                 title="Cancel"
                 aria-label="Cancel search"
               >
-                ✕
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
             {showSuggestions && suggestions.length > 0 && (
@@ -350,7 +342,7 @@ export function InitialPage({ onGoToMap, onOpenMap }: InitialPageProps) {
                     className={`block w-full text-left rounded-none bg-white px-4 py-3.5 cursor-pointer text-dusk text-[15px] whitespace-nowrap overflow-hidden text-ellipsis hover:bg-brand/[0.06] ${idx < suggestions.length - 1 ? "border-b border-dusk/[0.06]" : ""}`}
                     style={{ fontFamily: "'DM Sans', sans-serif" }}
                   >
-                    📍 {suggestion.place_name}
+                    <MapPin size={16} className="inline align-[-3px] mr-1 text-brand-700" aria-hidden="true" />{suggestion.place_name}
                   </button>
                 ))}
               </div>
