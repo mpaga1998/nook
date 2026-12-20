@@ -38,6 +38,23 @@ import { keepOffline } from "./offlineTrips";
 
 type Located = TripPlace & { lat: number; lng: number };
 
+const WIDE_QUERY = "(min-width: 1024px)";
+
+/** True on lg+ screens, where the plan and the map sit side by side. */
+function useWide(): boolean {
+  const [wide, setWide] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.(WIDE_QUERY).matches === true,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.(WIDE_QUERY);
+    if (!mq) return;
+    const onChange = () => setWide(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return wide;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A geocoder hit further than this from the link's city is treated as a miss. */
 const MAX_KM_FROM_CITY = 60;
@@ -125,6 +142,17 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
   const [adding, setAdding] = useState(false);
   const [map, setMap] = useState<MapboxMap | null>(null);
   const [layersReady, setLayersReady] = useState(false);
+  const wide = useWide();
+  const showPlan = wide || tab === "plan";
+  const showMap = wide || tab === "map";
+
+  // The map only exists while its panel is shown; forget it when it goes.
+  useEffect(() => {
+    if (showMap) return;
+    setMap(null);
+    setLayersReady(false);
+    setSelectedKey(null);
+  }, [showMap]);
 
   // ── Load the itinerary (RLS: own, or public) ─────────────────────────────
   useEffect(() => {
@@ -281,15 +309,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
     map?.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14), duration: 600 });
   }, [map]);
 
-  // The map only exists on the Map tab; forget it when the tab closes.
-  const showTab = (next: "plan" | "map") => {
-    if (next !== "map") {
-      setMap(null);
-      setLayersReady(false);
-      setSelectedKey(null);
-    }
-    setTab(next);
-  };
+  const showTab = (next: "plan" | "map") => setTab(next);
 
   const isOwner = Boolean(session && itinerary && itinerary.user_id === session.user.id);
 
@@ -412,7 +432,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
     : "";
 
   return (
-    <div className="flex flex-col h-screen bg-lace text-dusk">
+    <div className="flex flex-col h-[100dvh] bg-lace text-dusk">
       <PageHeader
         onBack={onBack}
         sticky={false}
@@ -445,28 +465,40 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
         }
       />
 
-      <div role="tablist" aria-label="Trip view" className="flex gap-1 px-4 pt-2 bg-white border-b border-black/[0.06] shrink-0">
-        {(["plan", "map"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            id={`trip-tab-${t}`}
-            aria-selected={tab === t}
-            aria-controls={`trip-panel-${t}`}
-            onClick={() => showTab(t)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-sm font-semibold border-none bg-transparent cursor-pointer border-b-2 rounded-none ${tab === t ? "text-dusk border-solid border-dusk" : "text-muted border-transparent"}`}
-          >
-            {t === "plan" ? <><ListBullets size={18} aria-hidden="true" /> Plan</> : <><MapTrifold size={18} aria-hidden="true" /> Map</>}
-          </button>
-        ))}
-      </div>
+      {!wide && (
+        <div className="px-4 pt-1 pb-3 bg-lace shrink-0">
+          <div role="tablist" aria-label="Trip view" className="flex p-1 rounded-full bg-sand-100">
+            {(["plan", "map"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                id={`trip-tab-${t}`}
+                aria-selected={tab === t}
+                aria-controls={`trip-panel-${t}`}
+                onClick={() => showTab(t)}
+                className={`flex-1 !min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold border-none cursor-pointer transition-colors ${
+                  tab === t ? "bg-white text-ink shadow-card" : "bg-transparent text-muted hover:text-ink"
+                }`}
+              >
+                {t === "plan" ? <><ListBullets size={18} aria-hidden="true" /> Plan</> : <><MapTrifold size={18} aria-hidden="true" /> Map</>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-      {tab === "plan" && (
-        <div id="trip-panel-plan" role="tabpanel" aria-labelledby="trip-tab-plan" className="flex-1 min-h-0 overflow-y-auto bg-white">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+      {showPlan && (
+        <div
+          id="trip-panel-plan"
+          {...(wide ? { "aria-label": "Plan" } : { role: "tabpanel", "aria-labelledby": "trip-tab-plan" })}
+          className="flex-1 min-h-0 overflow-y-auto bg-surface lg:flex-none lg:w-[480px] lg:border-r lg:border-sand-200"
+        >
           <div className="max-w-2xl mx-auto px-4 py-4">
+            {itinerary && <TripFacts days={tripLength(itinerary)} places={located.length} geocoding={geocoding} pace={itinerary.travel_pace} />}
             {offline && (
-              <p role="status" className="m-0 mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
+              <p role="status" className="m-0 mb-3 px-3 py-2 rounded-xl bg-sand-100 border border-sand-200 text-[13px] text-ink">
                 <WifiSlash size={14} className="inline align-[-2px] mr-1" aria-hidden="true" />You're offline. This is the copy saved on this device.
               </p>
             )}
@@ -474,7 +506,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             {itinerary && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
 
             {itinerary && !offline && (
-              <div className="flex flex-col gap-2 border-t border-black/[0.08] pt-4 pb-6">
+              <div className="flex flex-col gap-2 border-t border-sand-200 pt-4 pb-6">
                 {isOwner ? (
                   <label className="flex items-start gap-3 px-3 py-3 rounded-xl bg-sand-50 border border-black/[0.06] cursor-pointer">
                     <input
@@ -499,7 +531,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                     type="button"
                     onClick={saveCopy}
                     disabled={busy !== null}
-                    className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm border-none cursor-pointer disabled:opacity-60"
+                    className="w-full px-4 py-3 min-h-[52px] rounded-full bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm border-none cursor-pointer disabled:opacity-60"
                   >
                     {busy === "copy" ? "Saving…" : "Save a copy to my trips"}
                   </button>
@@ -510,8 +542,10 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
         </div>
       )}
 
-      {tab === "map" && days.length > 1 && (
-        <nav aria-label="Filter by day" className="flex gap-2 px-4 py-2 overflow-x-auto bg-white border-b border-black/[0.06] shrink-0">
+      {showMap && (
+      <div className="flex-1 min-h-0 flex flex-col">
+      {days.length > 1 && (
+        <nav aria-label="Filter by day" className="flex gap-2 px-4 py-2 overflow-x-auto bg-surface border-b border-sand-200 shrink-0">
           <DayChip label="All days" active={activeDay === "all"} onClick={() => setActiveDay("all")} />
           {days.map((d) => (
             <DayChip
@@ -525,8 +559,11 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
         </nav>
       )}
 
-      {tab === "map" && (
-      <div id="trip-panel-map" role="tabpanel" aria-labelledby="trip-tab-map" className="relative flex-1 min-h-0">
+      <div
+        id="trip-panel-map"
+        {...(wide ? { "aria-label": "Map" } : { role: "tabpanel", "aria-labelledby": "trip-tab-map" })}
+        className="relative flex-1 min-h-0"
+      >
         <MapCanvas onMapReady={setMap} terrain={false} />
         {(status === "loading" || geocoding) && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-white/95 shadow text-[13px]" role="status">
@@ -555,7 +592,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                 type="button"
                 onClick={() => setSelectedKey(null)}
                 aria-label="Close"
-                className="w-7 h-7 rounded-full border-none bg-transparent text-dusk/60 cursor-pointer shrink-0"
+                className="w-9 h-9 !p-0 !min-h-0 inline-flex items-center justify-center rounded-full border-none bg-transparent hover:bg-dusk/[0.08] text-dusk/70 cursor-pointer shrink-0"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -571,10 +608,9 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
           </div>
         )}
       </div>
-      )}
 
-      {tab === "map" && located.length > 0 && (
-        <section aria-label="Places" className="max-h-[32vh] overflow-y-auto bg-white border-t border-black/[0.06] shrink-0">
+      {located.length > 0 && (
+        <section aria-label="Places" className="max-h-[32vh] overflow-y-auto bg-surface border-t border-sand-200 shrink-0">
           <ol className="m-0 p-0 list-none">
             {numbered
               .filter((p) => activeDay === "all" || p.day === activeDay)
@@ -583,7 +619,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                   <button
                     type="button"
                     onClick={() => focus(p)}
-                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left border-none cursor-pointer ${p.key === selectedKey ? "bg-brand/10" : "bg-white hover:bg-brand/[0.05]"}`}
+                    className={`w-full !justify-start flex items-center gap-3 px-4 py-2.5 text-left border-none rounded-none cursor-pointer ${p.key === selectedKey ? "bg-brand/10" : "bg-surface hover:bg-brand/[0.05]"}`}
                   >
                     <span
                       className="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center shrink-0"
@@ -606,7 +642,39 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
           )}
         </section>
       )}
+      </div>
+      )}
+      </div>
     </div>
+  );
+}
+
+/** Days are counted from the dates; fall back to the plan's "Day N" headings. */
+function tripLength(t: Trip): number | null {
+  if (t.start_date && t.end_date) {
+    const ms = Date.parse(t.end_date) - Date.parse(t.start_date);
+    if (Number.isFinite(ms) && ms >= 0) return Math.round(ms / 86_400_000) + 1;
+  }
+  const n = (t.markdown_content.match(/^#{1,3}\s*Day\s+\d+/gim) ?? []).length;
+  return n || null;
+}
+
+/** Small facts row at the top of the plan: length, places on the map, pace. */
+function TripFacts({ days, places, geocoding, pace }: { days: number | null; places: number; geocoding: boolean; pace?: string | null }) {
+  const facts = [
+    days ? `${days} day${days === 1 ? "" : "s"}` : null,
+    geocoding ? "Finding places…" : places ? `${places} place${places === 1 ? "" : "s"} on the map` : null,
+    pace ? `${pace[0].toUpperCase()}${pace.slice(1)} pace` : null,
+  ].filter(Boolean) as string[];
+  if (facts.length === 0) return null;
+  return (
+    <ul className="m-0 mb-4 p-0 list-none flex flex-wrap gap-2" aria-label="Trip facts">
+      {facts.map((f) => (
+        <li key={f} className="px-3 py-1.5 rounded-full bg-brand-50 text-brand-800 text-[13px] font-semibold">
+          {f}
+        </li>
+      ))}
+    </ul>
   );
 }
 
