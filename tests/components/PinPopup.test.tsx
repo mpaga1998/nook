@@ -58,6 +58,7 @@ describe('PinPopup', () => {
   it('asks signed-out visitors to sign in instead of opening the report form', async () => {
     promptSignIn.mockReset();
     renderPopup({ currentUserId: null });
+    await userEvent.click(screen.getByRole('button', { name: 'More options' }));
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
     expect(promptSignIn).toHaveBeenCalledWith('report a pin');
     expect(screen.queryByRole('dialog', { name: 'Report this pin' })).not.toBeInTheDocument();
@@ -100,6 +101,9 @@ describe('PinPopup', () => {
 
   it('offers Delete, not Report, on your own pin', async () => {
     const { onRequestDelete } = renderPopup({ currentUserId: 'user-author' });
+    // Delete waits in the More list, away from Save.
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onRequestDelete).toHaveBeenCalledOnce();
@@ -108,6 +112,7 @@ describe('PinPopup', () => {
   it('reports another user’s pin with the trimmed reason', async () => {
     reportPin.mockResolvedValue(undefined);
     renderPopup();
+    await userEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
     const dialog = screen.getByRole('dialog', { name: 'Report this pin' });
@@ -121,6 +126,7 @@ describe('PinPopup', () => {
   it('says so when the pin was already reported', async () => {
     reportPin.mockRejectedValue({ code: '23505' });
     renderPopup();
+    await userEvent.click(screen.getByRole('button', { name: 'More options' }));
     await userEvent.click(screen.getByRole('button', { name: /Report/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Submit report' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You've already reported this pin."));
@@ -139,6 +145,7 @@ describe('PinPopup', () => {
     renderPopup({ isItineraryPin: true });
     expect(screen.getByText(/From your itinerary/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Like/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More options' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Comments/)).not.toBeInTheDocument();
   });
@@ -165,12 +172,14 @@ describe('PinPopup', () => {
     renderPopup({ pin, currentUserId: pin.createdById, onRequestEdit });
     expect(screen.getByText('Rua da Rosa 12')).toBeInTheDocument();
     expect(screen.getByText('Best time: Sunset')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More options' }));
     await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
     expect(onRequestEdit).toHaveBeenCalled();
   });
 
   it('has no Edit button on someone else\'s pin', async () => {
     renderPopup({ onRequestEdit: vi.fn() });
+    await userEvent.click(screen.getByRole('button', { name: 'More options' }));
     expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
     await screen.findByText('Be the first to comment.');
   });

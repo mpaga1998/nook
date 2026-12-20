@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import mapboxgl, { Map as MapboxMap, GeoJSONSource } from "mapbox-gl";
-import { createRoot, type Root } from "react-dom/client";
+import type { Map as MapboxMap, GeoJSONSource, MapLayerMouseEvent, ExpressionSpecification } from "mapbox-gl";
 import Supercluster from "supercluster";
 import type { Pin } from "../pins/pinTypes";
 import { MOBILE_BREAKPOINT } from "./mapConstants";
 import { PinPopup, type ListPicker } from "./PinPopup";
+import { PinSheet } from "./PinSheet";
 import { CLUSTER_COLORS } from "./mapTheme";
 import { addPinImages, pinCategoryKey, pinImageId, type PinTone } from "./pinMark";
 import { L_CLUSTERS, L_CLUSTER_COUNT, L_CLUSTER_HALO, L_UNCLUSTERED } from "./pinLayerIds";
@@ -117,11 +117,7 @@ export function PinLayer({
   // Stash listeners for cleanup.
   const renderListenerRef = useRef<(() => void) | null>(null);
   // Stash the unclustered-click handler for cleanup.
-  const unclusteredClickRef = useRef<((e: mapboxgl.MapLayerMouseEvent) => void) | null>(null);
-
-  const popupRef = useRef<mapboxgl.Popup | null>(null);
-  const popupRootRef = useRef<Root | null>(null);
-  const popupContainerRef = useRef<HTMLDivElement | null>(null);
+  const unclusteredClickRef = useRef<((e: MapLayerMouseEvent) => void) | null>(null);
 
   // --- Install sources + GL layers once map style is ready. ---------------
   useEffect(() => {
@@ -183,7 +179,7 @@ export function PinLayer({
 
       // ── Cluster layers ──────────────────────────────────────────────
       // Soft halo behind each bubble, then the bubble, then the count.
-      const clusterRadius: mapboxgl.ExpressionSpecification = [
+      const clusterRadius: ExpressionSpecification = [
         "step", ["get", "point_count"],
         17, 10, 21, 50, 26,
       ];
@@ -258,7 +254,7 @@ export function PinLayer({
       });
 
       // ── Cluster click → zoom in (synchronous expansion zoom) ────────────
-      const onClusterClick = (e: mapboxgl.MapLayerMouseEvent) => {
+      const onClusterClick = (e: MapLayerMouseEvent) => {
         const feat = e.features?.[0];
         if (!feat?.properties) return;
         const clusterId = feat.properties.cluster_id as number | undefined;
@@ -275,7 +271,7 @@ export function PinLayer({
       map.on("mouseleave", L_CLUSTERS, () => { map.getCanvas().style.cursor = ""; });
 
       // ── Unclustered pin click → select ──────────────────────────────
-      const onUnclusteredClick = (e: mapboxgl.MapLayerMouseEvent) => {
+      const onUnclusteredClick = (e: MapLayerMouseEvent) => {
         const f = e.features?.[0];
         if (!f?.properties) return;
         const pinId = f.properties.pinId as string | undefined;
@@ -351,140 +347,45 @@ export function PinLayer({
     updateClustersRef.current?.();
   }, [map, pins, isMyMapMode, visitedSavedIds]);
 
-  // --- Popup ref cleanup on unmount. --------------------------------------
+  // --- Camera: bring the selected pin into the part of the map the sheet
+  // leaves free. On phones the sheet covers the bottom ~70%, so the pin goes
+  // to ~20% from the top; on wider screens the panel sits on the right, so
+  // the pin moves left of centre. Done with `offset` (one-off), not
+  // `padding`, which would stay on the camera for every later move.
   useEffect(() => {
-    return () => {
-      if (popupRef.current) {
-        popupRef.current.remove();
-        popupRef.current = null;
-      }
-      if (popupRootRef.current) {
-        popupRootRef.current.unmount();
-        popupRootRef.current = null;
-      }
-    };
-  }, []);
-
-  // --- Popup lifecycle (unchanged from 2.1). -------------------------------
-  useEffect(() => {
-    if (!map) return;
-
-    if (popupRef.current) {
-      popupRef.current.remove();
-      popupRef.current = null;
-    }
-    if (popupRootRef.current) {
-      popupRootRef.current.unmount();
-      popupRootRef.current = null;
-    }
-
-    if (!selectedPin) return;
-    const pin = selectedPin;
-
-    // Reserve enough space above the pin that the popup (capped at 75dvh
-    // by PinPopup's wrapper — see that file's max-h class) ALWAYS fits in
-    // the viewport after easeTo lands. The 0.78 multiplier puts the pin at
-    // ~78% from the top of the screen, leaving 78% of viewport above it —
-    // strictly more than the popup's 75dvh cap, so the top of the popup
-    // can never extend above the visible map regardless of which pin the
-    // user clicks. Earlier 0.55 was too tight when the popup grew with the
-    // comments section in 5.5; bumping to 0.78 + tightening the popup's
-    // own max-h is the coordinated fix.
-    //
-    // Done with `offset`, not `padding`: padding passed to easeTo stays on
-    // the map's camera afterwards, so every later move (and the zoomed-out
-    // globe) stayed shifted towards the bottom of the screen. Offset is
-    // one-off. The value puts the pin where the old padding did: the centre
-    // of the band between panTopPadding and 80px above the bottom.
-    const isMobileForPan = window.innerWidth < MOBILE_BREAKPOINT;
-    const canvasH = map.getCanvas().clientHeight || window.innerHeight;
-    const panTopPadding = isMobileForPan
-      ? Math.round(window.innerHeight * 0.78)
-      : 240;
-    const pinY = (panTopPadding + (canvasH - 80)) / 2;
+    if (!map || !selectedPin) return;
+    const canvas = map.getCanvas();
+    const h = canvas.clientHeight || window.innerHeight;
+    const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
     map.easeTo({
-      center: [pin.lng, pin.lat],
+      center: [selectedPin.lng, selectedPin.lat],
       duration: 400,
-      offset: [0, Math.round(pinY - canvasH / 2)],
+      offset: isMobile ? [0, Math.round(h * 0.2 - h / 2)] : [-200, 0],
     });
-
-    const timer = window.setTimeout(() => {
-      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      const popupMaxWidth = isMobile
-        ? `${Math.min(window.innerWidth * 0.9, 360)}px`
-        : "400px";
-
-      const container = document.createElement("div");
-      popupContainerRef.current = container;
-
-      const popup = new mapboxgl.Popup({
-        closeButton: true,
-        closeOnClick: false,
-        maxWidth: popupMaxWidth,
-        offset: [0, -10],
-        anchor: "bottom",
-        focusAfterOpen: false,
-        className: "pin-popup",
-      })
-        .setLngLat([pin.lng, pin.lat])
-        .setDOMContent(container)
-        .addTo(map);
-
-      popup.on("close", onCloseSelection);
-      popupRef.current = popup;
-
-      const root = createRoot(container);
-      popupRootRef.current = root;
-      root.render(
-        <PinPopup
-          pin={pin}
-          currentUserId={currentUserId}
-          onReact={(kind) => onReact(pin, kind)}
-          onShowTips={onShowTips}
-          onShowImages={onShowImages}
-          onRequestDelete={() => onRequestDelete(pin)}
-          onRequestEdit={onRequestEdit ? () => onRequestEdit(pin) : undefined}
-          isMyMapPin={isMyMapModeRef.current}
-          isSavedOnMyMap={savedPinIds?.has(pin.id)}
-          onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
-          onOpenProfile={openProfile}
-          listPicker={listPickerForRef.current?.(pin)}
-        />
-      );
-    }, 400);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-    // Depend only on selectedPin?.id (not the full object) so a re-fetch that
-    // gives us a new Pin reference for the same pin doesn't tear down + rebuild
-    // the popup. The content-refresh effect below handles re-rendering when
-    // selectedPin's contents change (bookmarks, etc).
+    // Only when another pin is opened, not when the same pin's data refreshes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, selectedPin?.id]);
 
-  useEffect(() => {
-    if (!popupRootRef.current || !selectedPin) return;
-    popupRootRef.current.render(
+  if (!selectedPin) return null;
+  const pin = selectedPin;
+  return (
+    <PinSheet key={pin.id} label={pin.title} onClose={onCloseSelection}>
       <PinPopup
-        pin={selectedPin}
+        pin={pin}
         currentUserId={currentUserId}
-        onReact={(kind) => onReact(selectedPin, kind)}
+        onReact={(kind) => onReact(pin, kind)}
         onShowTips={onShowTips}
         onShowImages={onShowImages}
-        onRequestDelete={() => onRequestDelete(selectedPin)}
-        onRequestEdit={onRequestEdit ? () => onRequestEdit(selectedPin) : undefined}
+        onRequestDelete={() => onRequestDelete(pin)}
+        onRequestEdit={onRequestEdit ? () => onRequestEdit(pin) : undefined}
         isMyMapPin={isMyMapMode}
-        isSavedOnMyMap={savedPinIds?.has(selectedPin.id)}
-        onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(selectedPin) : undefined}
+        isSavedOnMyMap={savedPinIds?.has(pin.id)}
+        onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
         onOpenProfile={openProfile}
-        listPicker={listPickerFor?.(selectedPin)}
+        listPicker={listPickerFor?.(pin)}
       />
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPin, currentUserId, listPickerFor]);
-
-  return null;
+    </PinSheet>
+  );
 }
 
 /**

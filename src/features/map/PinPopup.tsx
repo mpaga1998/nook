@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowSquareOut, Clock, FolderSimple, Heart, HeartBreak, Lightbulb, MapPin, NavigationArrow, PencilSimple, Flag, ShareNetwork, Star, CheckCircle, ListBullets, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, Clock, DotsThree, FolderSimple, Heart, HeartBreak, Lightbulb, MapPin, NavigationArrow, PencilSimple, Flag, ShareNetwork, Star, CheckCircle, ListBullets, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
 import { reportPin } from "../pins/pinApi";
@@ -72,17 +72,24 @@ function creditText(credit: string) {
   return credit.replace(/^\s*photo:\s*/i, "");
 }
 
-function pillBtnClass(extra = "") {
-  return `flex-[1_1_100px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-full border border-black/[0.12] bg-white hover:bg-sand-50 cursor-pointer font-semibold text-ink text-[13px] outline-none transition-colors ${extra}`;
+/** Main actions (Save, Directions, Share): equal-width pills in one row. */
+function actionBtnClass(extra = "") {
+  return `flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2 py-2 min-h-[44px] rounded-full border border-black/[0.14] bg-white hover:bg-sand-50 cursor-pointer font-semibold text-ink text-sm transition-colors ${extra}`;
 }
 
+/** Small secondary chips (like, not for me, tips, more). */
+function chipBtnClass(extra = "") {
+  return `inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full border-none bg-sand-100 hover:bg-sand-200 cursor-pointer font-semibold text-ink text-[13px] transition-colors ${extra}`;
+}
+
+/** Rows in the "More" list. */
+const menuRowClass =
+  "w-full !flex !justify-start items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl border-none bg-transparent hover:bg-sand-100 cursor-pointer font-semibold text-sm text-left transition-colors";
+
 /**
- * React replacement for the old HTML-string popup. Same visual layout,
- * but buttons are real React handlers and the bookmark-loading state
- * is a normal useState instead of a DOM mutation dance.
- *
- * Parent is responsible for mounting this into the popup container via
- * createRoot().render() — see PinLayer.
+ * What a pin shows when it is opened: photo, title, details, then three main
+ * actions (Save, Directions, Share), small chips for reactions and tips, and
+ * a "More" list for Edit, Delete and Report. PinLayer puts it in a PinSheet.
  */
 export function PinPopup({
   pin,
@@ -101,6 +108,7 @@ export function PinPopup({
 }: PinPopupProps) {
   const isMobile = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
 
+  const [moreOpen, setMoreOpen] = useState(false);
   const [saveToMyMapBusy, setSaveToMyMapBusy] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
@@ -109,24 +117,19 @@ export function PinPopup({
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   const isOwnPin = pin.createdById === currentUserId;
+  const hasSocial = !isItineraryPin && !isMyMapPin;
+  const hasTips = !!pin.tips && pin.tips.length > 0;
 
   return (
     <div
       onClick={stop}
       onMouseDown={stop}
       onTouchStart={stop}
-      // max-h is intentionally tighter than 100dvh so the popup ALWAYS
-      // fits in the space above the pin after easeTo lands. PinLayer's
-      // pan-padding reserves ~78% of viewport height above the pin; capping
-      // the popup at 75dvh leaves headroom so even a tall content stack
-      // (hero image + bio + actions + comments) can never extend above
-      // the visible map. Inner body is `flex-1 overflow-y-auto` so the
-      // cap forces internal scroll, never viewport clipping.
-      className={`w-full max-w-full max-h-[75dvh] text-ink font-sans flex flex-col overflow-hidden ${isMobile ? "min-w-0 text-[13px]" : "min-w-[360px] text-sm"}`}
+      className={`w-full text-ink font-sans flex flex-col ${isMobile ? "text-[13px]" : "text-sm"}`}
     >
       {pin.imageUrls && pin.imageUrls.length > 0 && (
         <div
-          className="relative w-full overflow-hidden rounded-t-lg shrink-0 cursor-pointer"
+          className="relative mx-4 overflow-hidden rounded-2xl shrink-0 cursor-pointer"
           onClick={(e) => { e.stopPropagation(); onShowImages(pin.imageUrls ?? []); }}
         >
           <img
@@ -134,7 +137,7 @@ export function PinPopup({
             alt={pin.title}
             loading="lazy"
             decoding="async"
-            className={`w-full object-cover block ${isMobile ? "h-[120px]" : "h-[140px]"}`}
+            className={`w-full object-cover block ${isMobile ? "h-[150px]" : "h-[190px]"}`}
           />
           {pin.imageUrls.length > 1 && (
             <div className="absolute bottom-2 right-2 bg-black/70 text-white px-2 py-1 rounded-md font-bold text-xs">
@@ -144,18 +147,18 @@ export function PinPopup({
         </div>
       )}
       {pin.imageUrls && pin.imageUrls.length > 0 && pin.photoCredit && (
-        <p className="m-0 px-3 pt-1 text-[11px] leading-tight text-sand-600 truncate" title={`Photo: ${creditText(pin.photoCredit)}`}>
+        <p className="m-0 px-5 pt-1 text-[11px] leading-tight text-sand-600 truncate" title={`Photo: ${creditText(pin.photoCredit)}`}>
           Photo: {creditText(pin.photoCredit)}
         </p>
       )}
 
-      <div className="p-3 overflow-y-auto flex-1 break-words">
-        <div className={`flex items-start gap-2 font-display mb-1.5 leading-snug ${isMobile ? "text-[17px]" : "text-lg"}`}>
-          <span className="mt-0.5 w-7 h-7 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
-            <CategoryIcon category={pin.category} size={16} weight="bold" />
+      <div className="px-4 pt-3 pb-4 break-words">
+        <h2 className={`m-0 flex items-start gap-2 font-display font-semibold mb-2 leading-snug ${isMobile ? "text-xl" : "text-[22px]"}`}>
+          <span className="mt-0.5 w-8 h-8 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            <CategoryIcon category={pin.category} size={18} weight="bold" aria-hidden="true" />
           </span>
           <span className="min-w-0">{pin.title}</span>
-        </div>
+        </h2>
 
         <div className="text-[13px] opacity-90 mb-2.5">
           {pin.description?.trim() ? (
@@ -268,42 +271,12 @@ export function PinPopup({
           )}
         </div>
 
-        <div className="flex gap-1.5 flex-wrap mt-2">
-          {!isItineraryPin && !isMyMapPin && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onReact?.("like"); }}
-              className={pillBtnClass()}
-              aria-label={`Like (${pin.likesCount})`}
-            >
-              <Heart size={18} className="text-peach-700" aria-hidden="true" /> <span>{pin.likesCount}</span>
-            </button>
-          )}
-
-          {!isItineraryPin && !isMyMapPin && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onReact?.("dislike"); }}
-              className={pillBtnClass()}
-              // Dislikes stay private: the count is never shown, so a public
-              // tally can't put contributors off. It still feeds ranking.
-              aria-label="Not for me"
-              title="Not for me"
-            >
-              <HeartBreak size={18} aria-hidden="true" />
-            </button>
-          )}
-
-          {pin.tips && pin.tips.length > 0 && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onShowTips(pin.tips ?? []); }}
-              className={pillBtnClass("!bg-amber-50 !border-amber-200 !text-amber-900 flex-[1_1_140px]")}
-            >
-              <Lightbulb size={18} aria-hidden="true" /> Tips ({pin.tips.length})
-            </button>
-          )}
-
-          {/* ★ Save to My Map — shown for community pins when not already saved */}
+        {/* Main actions: one row, equal widths. */}
+        <div className="flex gap-2 mt-3">
+          {/* ★ Save to My Map — community pins */}
           {!isItineraryPin && !isMyMapPin && onSaveToMyMap && (
             <button
+              type="button"
               onClick={async (e) => {
                 e.stopPropagation();
                 if (saveToMyMapBusy || isSavedOnMyMap) return;
@@ -316,9 +289,13 @@ export function PinPopup({
               }}
               disabled={saveToMyMapBusy}
               aria-label={isSavedOnMyMap ? "Saved to My Map" : "Save to My Map"}
-              className={`flex-[1_1_100px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-full border-2 font-semibold text-[13px] outline-none transition-all ${
-                saveToMyMapBusy ? "cursor-wait" : isSavedOnMyMap ? "cursor-default" : "cursor-pointer"
-              } ${isSavedOnMyMap ? "border-brand-700 bg-brand-50 text-brand-800" : "border-brand-700 bg-brand-700 text-white hover:bg-brand-800"}`}
+              className={actionBtnClass(
+                `${saveToMyMapBusy ? "!cursor-wait" : isSavedOnMyMap ? "!cursor-default" : ""} ${
+                  isSavedOnMyMap
+                    ? "!border-brand-700 !bg-brand-50 !text-brand-800"
+                    : "!border-brand-700 !bg-brand-700 !text-white hover:!bg-brand-800"
+                }`,
+              )}
             >
               <Star size={18} weight={isSavedOnMyMap ? "fill" : "bold"} aria-hidden="true" className={saveToMyMapBusy ? "animate-pulse" : ""} />
               {saveToMyMapBusy ? "Saving…" : isSavedOnMyMap ? "Saved" : "Save"}
@@ -326,11 +303,12 @@ export function PinPopup({
           )}
 
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               window.open(getMapsUrl(pin.lat, pin.lng, pin.title), "_blank");
             }}
-            className={pillBtnClass("flex-[1_1_120px]")}
+            className={actionBtnClass()}
           >
             <NavigationArrow size={18} aria-hidden="true" /> Directions
           </button>
@@ -339,55 +317,110 @@ export function PinPopup({
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); void sharePin(pin); }}
-              className={pillBtnClass()}
+              className={actionBtnClass()}
             >
               <ShareNetwork size={18} aria-hidden="true" /> Share
             </button>
           )}
-
-          {!isItineraryPin && !isMyMapPin && isOwnPin && onRequestEdit && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onRequestEdit(); }}
-              className={pillBtnClass()}
-            >
-              <PencilSimple size={18} aria-hidden="true" /> Edit
-            </button>
-          )}
-
-          {!isItineraryPin && !isMyMapPin && isOwnPin && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onRequestDelete?.(); }}
-              className={pillBtnClass("!flex-none !text-red-700 hover:!bg-red-50")}
-              aria-label="Delete"
-            >
-              <Trash size={18} aria-hidden="true" /> Delete
-            </button>
-          )}
-
-          {/* Report — only shown to other users, not to the pin's author or My Map pins */}
-          {!isItineraryPin && !isMyMapPin && !isOwnPin && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!currentUserId) promptSignIn("report a pin");
-                else setReportDialogOpen(true);
-              }}
-              disabled={reportBusy}
-              className="inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] rounded-full border-none bg-transparent text-sand-500 hover:text-sand-700 cursor-pointer text-[12px] font-semibold outline-none flex-none"
-              title="Report this pin"
-            >
-              <Flag size={14} aria-hidden="true" /> Report
-            </button>
-          )}
         </div>
+
+        {/* Secondary: reactions, tips and the "More" list. */}
+        {(hasSocial || hasTips) && (
+          <div className="flex gap-2 flex-wrap items-center mt-3">
+            {hasSocial && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onReact?.("like"); }}
+                className={chipBtnClass()}
+              >
+                <Heart size={16} className="text-peach-700" aria-hidden="true" />
+                <span className="sr-only">Like</span> <span>{pin.likesCount}</span>
+              </button>
+            )}
+
+            {hasSocial && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onReact?.("dislike"); }}
+                className={chipBtnClass()}
+                // Dislikes stay private: the count is never shown, so a public
+                // tally can't put contributors off. It still feeds ranking.
+                aria-label="Not for me"
+                title="Not for me"
+              >
+                <HeartBreak size={16} aria-hidden="true" />
+              </button>
+            )}
+
+            {hasTips && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onShowTips(pin.tips ?? []); }}
+                className={chipBtnClass("!bg-amber-50 hover:!bg-amber-100 !text-amber-900")}
+              >
+                <Lightbulb size={16} aria-hidden="true" /> Tips ({pin.tips?.length})
+              </button>
+            )}
+
+            {hasSocial && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setMoreOpen((o) => !o); }}
+                aria-expanded={moreOpen}
+                aria-label="More options"
+                title="More options"
+                className={chipBtnClass("ml-auto")}
+              >
+                <DotsThree size={18} weight="bold" aria-hidden="true" /> More
+              </button>
+            )}
+          </div>
+        )}
+
+        {hasSocial && moreOpen && (
+          <div role="group" aria-label="More options" className="mt-2 p-1 rounded-2xl border border-black/[0.08] bg-white">
+            {isOwnPin && onRequestEdit && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setMoreOpen(false); onRequestEdit(); }}
+                className={`${menuRowClass} text-ink`}
+              >
+                <PencilSimple size={18} aria-hidden="true" /> Edit
+              </button>
+            )}
+            {isOwnPin && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setMoreOpen(false); onRequestDelete?.(); }}
+                className={`${menuRowClass} text-red-700`}
+              >
+                <Trash size={18} aria-hidden="true" /> Delete
+              </button>
+            )}
+            {!isOwnPin && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMoreOpen(false);
+                  if (!currentUserId) promptSignIn("report a pin");
+                  else setReportDialogOpen(true);
+                }}
+                disabled={reportBusy}
+                className={`${menuRowClass} text-ink`}
+              >
+                <Flag size={18} aria-hidden="true" /> Report
+              </button>
+            )}
+          </div>
+        )}
 
         {/* 5.5: Comments thread. Hidden for ephemeral itinerary pins (not
             persisted to the DB, so commenting on one would be a 404). The
             section manages its own load + state — opening a different pin
             recreates the popup root, which remounts PinComments with the
             new pinId, so we don't need an explicit refresh hook here. */}
-        {!isItineraryPin && !isMyMapPin && (
+        {hasSocial && (
           <PinComments pinId={pin.id} currentUserId={currentUserId} onOpenProfile={onOpenProfile} />
         )}
       </div>

@@ -678,16 +678,6 @@ export function MapView({
   // =======================================================================
   return (
     <>
-      {/* Global styles targeting Mapbox's popup wrapper — we can't reach those
-          nodes with Tailwind since they're created by mapbox-gl itself. */}
-      <style>{`
-        .pin-popup.mapboxgl-popup { padding: 16px !important; }
-        .pin-popup.mapboxgl-popup .mapboxgl-popup-content {
-          max-height: calc(100vh - 40px);
-          overflow-y: auto;
-          box-sizing: border-box;
-        }
-      `}</style>
 
       <div className="flex flex-col h-full">
         <FilterBar
