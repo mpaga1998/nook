@@ -149,6 +149,7 @@ test.describe('authenticated flows', () => {
   test('Profile tab leads to /notifications', async ({ page }) => {
     await signIn(page);
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Profile/ }).click();
+    await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('button', { name: /notifications/i }).click();
     await expect(page).toHaveURL(/\/notifications$/);
     await expect(page.getByRole('heading', { name: /notifications/i })).toBeVisible({

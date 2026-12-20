@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowClockwise, Compass, MapTrifold, SunHorizon } from '@phosphor-icons/react';
+import { ArrowClockwise, Compass, Star, SunHorizon } from '@phosphor-icons/react';
 import { IconButton, PageHeader } from '../../components/ui';
 import { useNavigate } from 'react-router';
 import { LoadError } from '../../components/LoadError';
@@ -9,6 +9,8 @@ import { followUser } from '../profile/followApi';
 import { toast } from 'sonner';
 import { imgAvatar, imgPopup, imgThumbnail } from '../../lib/imageTransforms';
 import { CategoryIcon } from '../../components/ui';
+import { categoryLabel } from '../pins/categories';
+import { addSavedPlace } from '../savedPlaces/savedPlacesApi';
 
 /**
  * 5.3: /feed — chronological timeline of pins from people the current user
@@ -81,30 +83,31 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
         onBack={onBack}
         title="Feed"
         right={
-          tab === 'following' ? (
-            <IconButton label={loading ? 'Loading…' : 'Refresh'} onClick={loadInitial} disabled={loading}>
-              <ArrowClockwise size={20} />
-            </IconButton>
-          ) : undefined
+          <>
+            {tab === 'following' && (
+              <IconButton label={loading ? 'Loading…' : 'Refresh'} onClick={loadInitial} disabled={loading}>
+                <ArrowClockwise size={20} />
+              </IconButton>
+            )}
+            <div role="tablist" aria-label="Feed" className="flex p-1 rounded-full bg-sand-100">
+              {(['for_you', 'following'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  onClick={() => setTab(t)}
+                  className={`!min-h-[36px] !min-w-0 px-3.5 py-1.5 rounded-full text-[13px] font-semibold border-none cursor-pointer transition-colors ${
+                    tab === t ? 'bg-white text-ink shadow-card' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  {t === 'for_you' ? 'For you' : 'Following'}
+                </button>
+              ))}
+            </div>
+          </>
         }
       />
-
-      <div role="tablist" aria-label="Feed" className="max-w-2xl mx-auto px-4 sm:px-6 pt-4 flex gap-2">
-        {(['for_you', 'following'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-full text-sm font-semibold border cursor-pointer ${
-              tab === t ? 'bg-dusk text-white border-dusk' : 'bg-white text-ink border-black/15 hover:bg-sand-50'
-            }`}
-          >
-            {t === 'for_you' ? 'For you' : 'Following'}
-          </button>
-        ))}
-      </div>
 
       {tab === 'for_you' ? (
         <ForYou onOpenMap={onOpenMap} />
@@ -187,10 +190,18 @@ function ForYou({ onOpenMap }: { onOpenMap: () => void }) {
         <NoFollowsEmpty onOpenMap={onOpenMap} />
       ) : data ? (
         <>
-          <PinStrip
-            title={data.freshIsNearby ? 'New near your saved places' : 'New on nook'}
-            pins={data.fresh}
-          />
+          {data.fresh.length > 0 && (
+            <section aria-label={data.freshIsNearby ? 'New near your saved places' : 'New on nook'}>
+              <h2 className="m-0 mb-3 font-display text-lg text-ink">
+                {data.freshIsNearby ? 'New near your saved places' : 'New on nook'}
+              </h2>
+              <div className="flex flex-col gap-4">
+                {data.fresh.slice(0, 6).map((pin) => (
+                  <FeedCard key={pin.id} pin={pin} />
+                ))}
+              </div>
+            </section>
+          )}
           <PinStrip title="Most saved" pins={data.popular} />
           {data.suggestions.length > 0 && <FollowSuggestions people={data.suggestions} />}
         </>
@@ -298,97 +309,119 @@ function FollowSuggestions({ people }: { people: FollowSuggestion[] }) {
 
 // ───────────────────────────── Sub-components ─────────────────────────────
 
+/**
+ * One place in the feed: a big photo, category and age, the title (opens it
+ * on the map), who pinned it, and a Save button that puts it on My Map.
+ */
 function FeedCard({ pin }: { pin: FeedPin }) {
   const displayName =
     pin.authorRole === 'hostel' ? pin.authorHostelName ?? pin.authorUsername : pin.authorUsername;
   const heroImage = pin.imageUrls[0] ? imgPopup(pin.imageUrls[0]) : null;
-
   const navigate = useNavigate();
-  const goToAuthor = () => {
-    if (pin.authorHandle) navigate(profilePath(pin.authorHandle));
-  };
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const openOnMap = () => navigate(pinMapPath(pin.id));
+
+  async function save() {
+    if (saved || saving) return;
+    setSaving(true);
+    try {
+      await addSavedPlace({
+        title: pin.title,
+        lat: pin.lat,
+        lng: pin.lng,
+        category: pin.category,
+        source: 'community_pin',
+        pinId: pin.id,
+      });
+      setSaved(true);
+      toast.success('Saved to My Map');
+    } catch (e) {
+      // Already on My Map (unique pin per user): show it as saved.
+      if ((e as { code?: string })?.code === '23505') setSaved(true);
+      else toast.error('Could not save this place. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <article className="bg-white rounded-2xl border border-black/[0.08] shadow-sm overflow-hidden">
-      {/* Author header */}
-      <div className="flex items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          onClick={goToAuthor}
-          disabled={!pin.authorHandle}
-          className={`flex items-center gap-3 min-w-0 ${
-            pin.authorHandle ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
-          }`}
-          aria-label={pin.authorHandle ? `View @${pin.authorHandle}` : displayName}
-        >
-          {pin.authorAvatarUrl ? (
-            <img
-              src={imgAvatar(pin.authorAvatarUrl) ?? undefined}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="w-9 h-9 rounded-full object-cover bg-sand-100 flex-shrink-0"
-            />
-          ) : (
-            <div aria-hidden="true" className="w-9 h-9 rounded-full bg-brand-100 text-brand-800 flex items-center justify-center text-sm font-bold flex-shrink-0">
-              {displayName.charAt(0).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0 text-left">
-            <div className="text-sm font-semibold truncate">{displayName}</div>
-            <div className="text-xs text-sand-500">
-              {pin.authorHandle && <span>@{pin.authorHandle} · </span>}
-              {formatRelativeTime(pin.createdAt)}
-            </div>
+    <article className="bg-white rounded-[18px] overflow-hidden shadow-card">
+      <button
+        type="button"
+        onClick={openOnMap}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="block w-full p-0 border-none bg-transparent cursor-pointer"
+      >
+        {heroImage ? (
+          <img src={heroImage} alt="" loading="lazy" decoding="async" className="w-full h-[200px] object-cover bg-sand-100 block" />
+        ) : (
+          <div className="w-full h-[140px] bg-brand-50 text-brand-700 flex items-center justify-center">
+            <CategoryIcon category={pin.category} size={40} />
           </div>
-        </button>
-      </div>
-
-      {/* Optional image */}
-      {heroImage && (
-        <img
-          src={heroImage}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="w-full max-h-[420px] object-cover bg-sand-100"
-        />
-      )}
+        )}
+      </button>
       {heroImage && pin.photoCredit && (
         <p className="m-0 px-4 pt-1 text-[11px] leading-tight text-sand-600 truncate" title={`Photo: ${pin.photoCredit.replace(/^\s*photo:\s*/i, '')}`}>
           Photo: {pin.photoCredit.replace(/^\s*photo:\s*/i, '')}
         </p>
       )}
 
-      {/* Body */}
-      <div className="px-4 py-3">
-        <h2 className="font-display text-lg text-ink mb-1.5 flex items-start gap-2 leading-snug">
-          <CategoryIcon category={pin.category} size={18} className="mt-1 shrink-0 text-brand-700" />
-          {pin.title}
-        </h2>
-        {pin.description && (
-          <p
-            className="text-sm text-sand-700 leading-snug overflow-hidden"
-            style={{
-              display: '-webkit-box',
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: 'vertical',
-            }}
-          >
-            {pin.description}
-          </p>
-        )}
-      </div>
+      <div className="px-4 pt-3 pb-3 flex flex-col gap-1.5">
+        <div className="flex items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-50 text-brand-800 font-semibold">
+            <CategoryIcon category={pin.category} size={13} aria-hidden="true" />
+            {categoryLabel(pin.category)}
+          </span>
+          <span className="text-muted">{formatRelativeTime(pin.createdAt)}</span>
+        </div>
 
-      {/* Footer actions */}
-      <div className="flex items-center gap-2 px-4 py-2 border-t border-black/[0.06]">
-        <button
-          type="button"
-          onClick={() => navigate(pinMapPath(pin.id))}
-          className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border-none bg-transparent text-brand-700 text-sm font-semibold hover:bg-brand-50"
-        >
-          <MapTrifold size={18} aria-hidden="true" /> View on map
-        </button>
+        <h3 className="m-0 font-display text-[19px] leading-snug">
+          <button
+            type="button"
+            onClick={openOnMap}
+            className="!p-0 !min-h-0 !min-w-0 !inline border-none bg-transparent text-left text-ink font-display font-semibold cursor-pointer hover:underline"
+          >
+            {pin.title}
+          </button>
+        </h3>
+
+        {pin.description && (
+          <p className="m-0 text-sm text-sand-700 leading-snug line-clamp-2">{pin.description}</p>
+        )}
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-[13px] text-muted">
+            by{' '}
+            {pin.authorHandle ? (
+              <a
+                href={profilePath(pin.authorHandle)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (pin.authorHandle) navigate(profilePath(pin.authorHandle));
+                }}
+                className="font-semibold"
+              >
+                @{pin.authorHandle}
+              </a>
+            ) : (
+              <span className="font-semibold">{displayName}</span>
+            )}
+            {pin.bookmarkCount > 0 && ` · ${pin.bookmarkCount} ${pin.bookmarkCount === 1 ? 'save' : 'saves'}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving}
+            aria-pressed={saved}
+            aria-label={saved ? `Saved ${pin.title} to My Map` : `Save ${pin.title} to My Map`}
+            title={saved ? 'Saved to My Map' : 'Save to My Map'}
+            className="w-11 h-11 !p-0 shrink-0 rounded-full border-none bg-transparent hover:bg-brand-50 text-brand-700 inline-flex items-center justify-center cursor-pointer disabled:cursor-wait"
+          >
+            <Star size={22} weight={saved ? 'fill' : 'regular'} aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </article>
   );

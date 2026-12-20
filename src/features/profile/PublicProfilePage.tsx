@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarBlank, Compass, Lightning, MapPin, MapTrifold, SealCheck, Wallet, X } from "@phosphor-icons/react";
-import { CategoryIcon, PageHeader } from '../../components/ui';
+import { CalendarBlank, Compass, GearSix, Lightning, MapPin, MapTrifold, SealCheck, Wallet, X } from "@phosphor-icons/react";
+import { CategoryIcon, IconButton, PageHeader } from '../../components/ui';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { toast } from 'sonner';
 import {
@@ -19,7 +19,7 @@ import { track } from '../../lib/analytics';
 import { supabase } from '../../lib/supabaseClient';
 import { imgAvatar, imgThumbnail } from '../../lib/imageTransforms';
 import { useNavigate } from 'react-router';
-import { tripPath } from '../../lib/navigation';
+import { pinMapPath, tripPath } from '../../lib/navigation';
 
 /**
  * 5.1: /u/:handle public profile page.
@@ -37,12 +37,18 @@ import { tripPath } from '../../lib/navigation';
 
 interface PublicProfilePageProps {
   handle: string;
-  onBack: () => void;
+  /** Left out on the Profile tab, where this is your own profile. */
+  onBack?: () => void;
+  /** Profile tab: the gear button that opens your settings. */
+  onOpenSettings?: () => void;
 }
+
+type ProfileTab = 'pins' | 'trips';
 
 type ItineraryDetail = PublicItinerary | null;
 
-export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
+export function PublicProfilePage({ handle, onBack, onOpenSettings }: PublicProfilePageProps) {
+  const [tab, setTab] = useState<ProfileTab>('pins');
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [pins, setPins] = useState<PublicPin[]>([]);
   const [itineraries, setItineraries] = useState<PublicItinerary[]>([]);
@@ -167,15 +173,28 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
 
   // Profile not-found takes over the whole page so the user lands on a clear
   // message instead of staring at an empty layout.
+  const navigate = useNavigate();
   if (!loading && !profile && !error) {
-    return <NotFound onBack={onBack} />;
+    return <NotFound onBack={onBack ?? (() => navigate('/'))} />;
   }
 
-  return (
-    <div className="min-h-screen bg-lace text-ink">
-      <Header onBack={onBack} />
+  const isOwn = !!profile && viewerId === profile.id;
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
+  return (
+    <div className="min-h-full bg-lace text-ink">
+      <PageHeader
+        onBack={onBack}
+        title={profile ? `@${profile.handle}` : 'Profile'}
+        right={
+          onOpenSettings ? (
+            <IconButton label="Settings" variant="surface" onClick={onOpenSettings}>
+              <GearSix size={22} aria-hidden="true" />
+            </IconButton>
+          ) : undefined
+        }
+      />
+
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 pb-8">
         {error && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
             {error}
@@ -189,15 +208,15 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
             <ProfileHeader
               profile={profile}
               pinCount={pins.length}
-              itineraryCount={itineraries.length}
               viewerId={viewerId}
               following={following}
               followBusy={followBusy}
               onToggleFollow={handleToggleFollow}
               blocked={blocked}
+              onEditProfile={isOwn ? onOpenSettings : undefined}
             />
 
-            {viewerId && viewerId !== profile.id && (
+            {viewerId && !isOwn && (
               <SafetyBar
                 handle={profile.handle}
                 blocked={blocked}
@@ -206,38 +225,53 @@ export function PublicProfilePage({ handle, onBack }: PublicProfilePageProps) {
               />
             )}
 
-            <Section
-              title="Pins"
-              count={pins.length}
-              empty={
-                viewerId === profile.id
-                  ? "You haven't shared any pins yet. Open the map and tap a spot you loved to pin it for other travelers."
-                  : 'No pins yet. Check back after their next trip.'
-              }
-            >
-              {pins.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {pins.map((pin) => (
-                    <PinCard key={pin.id} pin={pin} />
-                  ))}
-                </div>
-              )}
-            </Section>
+            <div role="tablist" aria-label="Profile" className="mt-5 mb-4 flex border-b border-black/[0.1]">
+              {([
+                ['pins', `Pins (${pins.length})`],
+                ['trips', `Trips (${itineraries.length})`],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={`flex-1 h-11 border-0 border-b-2 rounded-none bg-transparent text-sm cursor-pointer transition-colors ${
+                    tab === key ? 'border-brand-700 text-brand-700 font-semibold' : 'border-transparent text-muted font-medium hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
-            <Section title="Public itineraries" count={itineraries.length} empty={
-                viewerId === profile.id
-                  ? 'No public itineraries yet. Plan a trip from the home screen, save it, then make it public to show it here.'
-                  : 'No public itineraries yet.'
-              }
-            >
-              {itineraries.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  {itineraries.map((it) => (
-                    <ItineraryCard key={it.id} itinerary={it} onOpen={setOpenItinerary} />
+            {tab === 'pins' ? (
+              pins.length === 0 ? (
+                <EmptyNote>
+                  {isOwn
+                    ? "You haven't shared any pins yet. Open the map and tap a spot you loved to pin it for other travelers."
+                    : 'No pins yet. Check back after their next trip.'}
+                </EmptyNote>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {pins.map((pin) => (
+                    <PinTile key={pin.id} pin={pin} onOpen={() => navigate(pinMapPath(pin.id))} />
                   ))}
                 </div>
-              )}
-            </Section>
+              )
+            ) : itineraries.length === 0 ? (
+              <EmptyNote>
+                {isOwn
+                  ? 'No public trips yet. Plan a trip on the Plan tab, save it, then make it public to show it here.'
+                  : 'No public trips yet.'}
+              </EmptyNote>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {itineraries.map((it) => (
+                  <ItineraryCard key={it.id} itinerary={it} onOpen={setOpenItinerary} />
+                ))}
+              </div>
+            )}
           </>
         ) : null}
       </main>
@@ -306,28 +340,24 @@ function SafetyBar({
   );
 }
 
-function Header({ onBack }: { onBack: () => void }) {
-  return <PageHeader onBack={onBack} title="Profile" />;
-}
-
 function ProfileHeader({
   profile,
   pinCount,
-  itineraryCount,
   viewerId,
   following,
   followBusy,
   onToggleFollow,
   blocked,
+  onEditProfile,
 }: {
   blocked: boolean;
   profile: PublicProfile;
   pinCount: number;
-  itineraryCount: number;
   viewerId: string | null;
   following: boolean | null;
   followBusy: boolean;
   onToggleFollow: () => void;
+  onEditProfile?: () => void;
 }) {
   const initials = useMemo(() => {
     return (
@@ -346,85 +376,71 @@ function ProfileHeader({
       ? profile.hostelName ?? profile.username
       : profile.username;
 
-  // Hide the follow button on:
-  //   - your own profile (can't follow yourself; CHECK constraint enforces it)
-  //   - signed-out visitors (viewerId === null)
-  //
-  // Anonymous visitors still see the counts — they're public — they just
-  // don't get an action surface.
+  // No follow button on your own profile (a CHECK constraint forbids it
+  // anyway) or for signed-out visitors, who still see the public counts.
   const showFollowButton = viewerId !== null && viewerId !== profile.id && !blocked;
 
   return (
-    <section className="bg-white rounded-2xl border border-black/[0.08] p-5 mb-6 shadow-sm">
-      <div className="flex flex-col sm:flex-row gap-5">
-        <div className="flex-shrink-0">
-          {profile.avatarUrl ? (
-            <img
-              src={imgAvatar(profile.avatarUrl) ?? undefined}
-              alt={`${displayName} avatar`}
-              loading="lazy"
-              decoding="async"
-              className="w-24 h-24 rounded-full object-cover bg-sand-100 border border-black/[0.08]"
-            />
-          ) : (
-            <div className="w-24 h-24 rounded-full bg-sand-100 flex items-center justify-center text-2xl font-bold text-sand-500 border border-black/[0.08]">
-              {initials}
-            </div>
-          )}
+    <section className="flex flex-col items-center text-center gap-1.5">
+      {profile.avatarUrl ? (
+        <img
+          src={imgAvatar(profile.avatarUrl) ?? undefined}
+          alt={`${displayName} avatar`}
+          loading="lazy"
+          decoding="async"
+          className="w-[84px] h-[84px] rounded-full object-cover bg-sand-100"
+        />
+      ) : (
+        <div aria-hidden="true" className="w-[84px] h-[84px] rounded-full bg-brand-100 text-brand-800 flex items-center justify-center text-3xl font-bold">
+          {initials}
         </div>
+      )}
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold truncate">{displayName}</h2>
-                {profile.role === 'hostel' && (
-                  <span
-                    className="px-2 py-0.5 rounded-full bg-brand-50 text-brand-800 text-xs font-semibold"
-                    title="nook checked that this account belongs to the hostel"
-                  >
-                    <SealCheck size={14} weight="fill" className="inline align-[-2px] mr-1" aria-hidden="true" />Verified hostel
-                  </span>
-                )}
-              </div>
-              <p className="text-sm text-sand-500 mt-0.5">@{profile.handle}</p>
-            </div>
+      <h2 className="m-0 mt-1.5 font-display text-2xl leading-tight">{displayName}</h2>
+      {profile.role === 'hostel' && (
+        <span
+          className="px-2 py-0.5 rounded-full bg-brand-50 text-brand-800 text-xs font-semibold"
+          title="nook checked that this account belongs to the hostel"
+        >
+          <SealCheck size={14} weight="fill" className="inline align-[-2px] mr-1" aria-hidden="true" />Verified hostel
+        </span>
+      )}
+      <p className="m-0 text-sm text-muted">
+        @{profile.handle}
+        {profile.age != null && profile.role !== 'hostel' && ` · ${profile.age}`}
+      </p>
 
-            {showFollowButton && (
-              <FollowButton
-                following={following}
-                busy={followBusy}
-                onClick={onToggleFollow}
-              />
-            )}
+      {profile.bio && (
+        <p className="m-0 mt-1 max-w-md text-[15px] leading-relaxed text-sand-700 whitespace-pre-wrap">{profile.bio}</p>
+      )}
+
+      <dl className="m-0 mt-2 flex gap-7">
+        {[
+          [pinCount, pinCount === 1 ? 'pin' : 'pins'],
+          [profile.followersCount, profile.followersCount === 1 ? 'follower' : 'followers'],
+          [profile.followingCount, 'following'],
+        ].map(([n, label]) => (
+          <div key={label} className="flex flex-col-reverse">
+            <dt className="text-xs font-medium text-muted">{label}</dt>
+            <dd className="m-0 text-lg font-bold text-ink">{n}</dd>
           </div>
+        ))}
+      </dl>
 
-          {profile.bio && (
-            <p className="text-sm text-sand-700 mt-3 whitespace-pre-wrap">{profile.bio}</p>
-          )}
-
-          <div className="flex gap-4 mt-4 text-xs text-sand-500 flex-wrap">
-            <span>
-              <strong className="text-sand-900">{profile.followersCount}</strong>{' '}
-              {profile.followersCount === 1 ? 'follower' : 'followers'}
-            </span>
-            <span>
-              <strong className="text-sand-900">{profile.followingCount}</strong> following
-            </span>
-            <span>
-              <strong className="text-sand-900">{pinCount}</strong> pins
-            </span>
-            <span>
-              <strong className="text-sand-900">{itineraryCount}</strong> public itineraries
-            </span>
-            {profile.age != null && profile.role !== 'hostel' && (
-              <span>
-                <strong className="text-sand-900">{profile.age}</strong> y/o
-              </span>
-            )}
-          </div>
+      {showFollowButton && (
+        <div className="mt-2">
+          <FollowButton following={following} busy={followBusy} onClick={onToggleFollow} />
         </div>
-      </div>
+      )}
+      {onEditProfile && (
+        <button
+          type="button"
+          onClick={onEditProfile}
+          className="mt-2 h-11 px-6 rounded-full border border-brand-700 bg-transparent text-brand-700 text-sm font-semibold cursor-pointer hover:bg-brand-50"
+        >
+          Edit profile
+        </button>
+      )}
     </section>
   );
 }
@@ -471,55 +487,30 @@ function FollowButton({
   );
 }
 
-function Section({
-  title,
-  count,
-  empty,
-  children,
-}: {
-  title: string;
-  count: number;
-  empty: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mb-8">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-sand-500 mb-3">
-        {title} {count > 0 && <span className="text-sand-500">({count})</span>}
-      </h2>
-      {count === 0 ? (
-        <p className="text-sm text-sand-500 italic">{empty}</p>
-      ) : (
-        children
-      )}
-    </section>
-  );
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return <p className="m-0 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
-function PinCard({ pin }: { pin: PublicPin }) {
+/** Square photo tile with the title over a dark fade; opens the pin on the map. */
+function PinTile({ pin, onOpen }: { pin: PublicPin; onOpen: () => void }) {
   const thumb = pin.imageUrls[0] ? imgThumbnail(pin.imageUrls[0]) : null;
   return (
-    <article className="bg-white rounded-xl border border-black/[0.08] overflow-hidden shadow-sm">
+    <button
+      type="button"
+      onClick={onOpen}
+      className="relative !block w-full aspect-square !p-0 rounded-xl overflow-hidden border-none bg-brand-50 cursor-pointer text-left"
+    >
       {thumb ? (
-        <img
-          src={thumb}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="w-full aspect-[4/3] object-cover bg-sand-100"
-        />
+        <img src={thumb} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
       ) : (
-        <div className="w-full aspect-[4/3] bg-brand-50 text-brand-700 flex items-center justify-center">
-          <CategoryIcon category={pin.category} size={32} />
-        </div>
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-brand-700">
+          <CategoryIcon category={pin.category} size={30} />
+        </span>
       )}
-      <div className="p-2.5">
-        <h3 className="text-sm font-semibold leading-snug line-clamp-2 flex items-start gap-1.5">
-          <CategoryIcon category={pin.category} size={14} className="mt-[3px] shrink-0 text-brand-700" />
-          {pin.title}
-        </h3>
-      </div>
-    </article>
+      <span className="absolute inset-x-0 bottom-0 px-2 pt-6 pb-1.5 bg-gradient-to-t from-black/70 to-transparent">
+        <span className="block text-white text-xs font-semibold leading-tight line-clamp-2">{pin.title}</span>
+      </span>
+    </button>
   );
 }
 
@@ -617,18 +608,15 @@ function ItineraryDetailModal({
 function ProfileSkeleton() {
   return (
     <>
-      <div className="bg-white rounded-2xl border border-black/[0.08] p-5 mb-6 flex gap-5">
-        <div className="w-24 h-24 rounded-full bg-sand-200 animate-pulse flex-shrink-0" />
-        <div className="flex-1 flex flex-col gap-2">
-          <div className="h-5 w-1/3 bg-sand-200 rounded animate-pulse" />
-          <div className="h-3 w-1/4 bg-sand-200 rounded animate-pulse" />
-          <div className="h-3 w-3/4 bg-sand-200 rounded animate-pulse mt-2" />
-          <div className="h-3 w-1/2 bg-sand-200 rounded animate-pulse" />
-        </div>
+      <div className="flex flex-col items-center gap-2 mb-8">
+        <div className="w-[84px] h-[84px] rounded-full bg-sand-200 animate-pulse" />
+        <div className="h-5 w-40 bg-sand-200 rounded animate-pulse mt-1" />
+        <div className="h-3 w-24 bg-sand-200 rounded animate-pulse" />
+        <div className="h-3 w-56 bg-sand-200 rounded animate-pulse mt-2" />
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8">
+      <div className="grid grid-cols-3 gap-2 mb-8">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-[4/3] rounded-xl bg-sand-200 animate-pulse" />
+          <div key={i} className="aspect-square rounded-xl bg-sand-200 animate-pulse" />
         ))}
       </div>
     </>
@@ -637,7 +625,7 @@ function ProfileSkeleton() {
 
 function NotFound({ onBack }: { onBack: () => void }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-lace text-ink p-6 text-center">
+    <div className="min-h-full flex flex-col items-center justify-center bg-lace text-ink p-6 text-center">
       <div className="mb-4 text-brand-700"><Compass size={48} aria-hidden="true" /></div>
       <h1 className="text-2xl font-bold mb-2">Profile not found</h1>
       <p className="text-sm text-sand-500 mb-6 max-w-md">
