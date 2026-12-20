@@ -171,27 +171,29 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-white shadow-[0_18px_48px_rgba(0,0,0,0.22)] flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh] overflow-auto' : 'w-[min(600px,100%)] rounded-2xl overflow-auto'}`}
+        className={`bg-lace shadow-[0_18px_48px_rgba(0,0,0,0.22)] flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh] overflow-auto' : 'w-[min(600px,100%)] rounded-2xl overflow-auto'}`}
       >
         {/* Header */}
         <div
-          className={`flex justify-between items-start border-b border-black/[0.08] flex-shrink-0 gap-3 ${isMobile ? 'p-4' : 'p-5'}`}
+          className={`flex justify-between items-center border-b border-sand-200 flex-shrink-0 gap-3 ${isMobile ? 'px-4 py-3' : 'px-5 py-4'}`}
         >
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-brand-700">
+              {step === 'form' ? 'Trip details' : step === 'result' ? 'Your plan' : 'Writing your plan'}
+            </p>
             <h2 id="itinerary-modal-title" className={`m-0 font-display text-ink ${isMobile ? 'text-xl' : 'text-2xl'}`}>
               Plan your trip
             </h2>
-            <p className={`mt-1.5 font-semibold text-sand-500 ${isMobile ? 'text-xs' : 'text-[13px]'}`}>
-              Trip Details
-            </p>
           </div>
           <button
             ref={closeBtnRef}
+            type="button"
             onClick={handleClose}
-            className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-sand-500 flex-shrink-0"
             aria-label="Close itinerary planner"
+            title="Close"
+            className="w-11 h-11 !p-0 shrink-0 rounded-full inline-flex items-center justify-center cursor-pointer bg-transparent hover:bg-dusk/[0.08] text-ink border-none"
           >
-            <X size={20} aria-hidden="true" />
+            <X size={20} weight="bold" aria-hidden="true" />
           </button>
         </div>
 
@@ -211,8 +213,8 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
 
           {step === 'loading' && (
             <div className="flex flex-col items-center gap-4 py-10">
-              <div className="text-base font-semibold text-center text-sand-900">
-                Creating the best itinerary for you...
+              <div className="text-base font-semibold text-center text-ink">
+                Picking corners other travelers loved…
               </div>
               <div className="w-10 h-10 border-4 border-sand-200 border-t-brand rounded-full animate-spin" />
             </div>
@@ -229,34 +231,24 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
           )}
         </div>
 
-        {/* Footer */}
-        <div
-          className={`flex gap-3 border-t border-black/[0.08] flex-shrink-0 ${isMobile ? 'p-4' : 'p-5'}`}
-        >
-          {step === 'result' && (
-            <>
-              <button
-                onClick={handleSaveItinerary}
-                disabled={isSaving || draft.regeneratingDay !== null}
-                className={`flex-1 px-4 py-3 rounded-[10px] border border-black/[0.18] text-sand-900 font-semibold text-sm min-h-[44px] ${isSaving ? 'bg-sand-200 cursor-not-allowed opacity-60' : 'bg-white cursor-pointer'}`}
-              >
-                {isSaving ? 'Saving…' : 'Save to my trips'}
-              </button>
-              <button
-                onClick={handleReset}
-                className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
-              >
-                Create Another
-              </button>
-            </>
-          )}
-          <button
-            onClick={handleClose}
-            className={`px-4 py-3 rounded-[10px] text-sand-900 cursor-pointer font-semibold text-sm min-h-[44px] ${step === 'form' ? 'flex-1 border-none bg-sand-100' : 'border border-black/[0.18] bg-white'}`}
-          >
-            {step === 'form' ? 'Cancel' : 'Close'}
-          </button>
-        </div>
+        {/* Footer: only once there is a plan (the form has its own submit). */}
+        {step === 'result' && (
+          <div className={`flex gap-3 border-t border-sand-200 flex-shrink-0 ${isMobile ? 'p-4' : 'px-5 py-4'}`}>
+            <button
+              onClick={handleReset}
+              className="flex-1 px-4 rounded-full border border-sand-300 bg-white text-ink cursor-pointer font-semibold text-[15px] min-h-[48px]"
+            >
+              Start over
+            </button>
+            <button
+              onClick={handleSaveItinerary}
+              disabled={isSaving || draft.regeneratingDay !== null}
+              className={`flex-1 px-4 rounded-full border-none text-white font-semibold text-[15px] min-h-[48px] ${isSaving || draft.regeneratingDay !== null ? 'bg-black/25 cursor-not-allowed' : 'bg-brand-700 hover:bg-brand-800 cursor-pointer'}`}
+            >
+              {isSaving ? 'Saving…' : 'Save to my trips'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -44,34 +44,34 @@ const INTEREST_OPTIONS = [
 
 // Shared input styles — same visual treatment across every text field in the form.
 const inputClass =
-  'w-full px-3 py-2.5 rounded-[10px] border-2 border-black/25 text-sm box-border min-h-[44px] bg-white text-ink';
+  'w-full h-12 px-4 rounded-xl border border-sand-300 text-[15px] box-border bg-white text-ink placeholder:text-sand-500 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200';
 // Subtle-bordered input variant used by attractions textarea + notes textarea + custom-interest input.
 const subtleInputClass =
-  'w-full px-3 py-2.5 rounded-[10px] border border-black/[0.18] text-sm font-[inherit] box-border';
+  'w-full px-4 py-3 rounded-xl border border-sand-300 text-[15px] font-[inherit] box-border placeholder:text-sand-500 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200';
 // Section heading label (emoji + category title).
-const sectionLabelClass = 'text-[13px] font-bold block mb-3 text-ink';
+const sectionLabelClass = 'text-sm font-semibold block mb-2 text-ink';
 // Inline "sub-label" above a field (e.g. Arrival Date).
-const subLabelClass = 'text-[11px] font-semibold block mb-1.5 text-ink';
+const subLabelClass = 'text-xs font-semibold block mb-1.5 text-muted';
 // Time-of-day pill button (morning/afternoon/night).
 function timePillClass(active: boolean) {
-  return `flex-1 px-1 py-2 rounded-md border-2 border-black/20 text-xs font-semibold cursor-pointer transition-colors ${
-    active ? 'bg-brand-700 text-white' : 'bg-sand-100 text-ink'
+  return `flex-1 px-1 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
+    active ? 'bg-brand-700 border-brand-700 text-white' : 'bg-white border-sand-300 text-ink'
   }`;
 }
 // Selectable-option pill (travel pace, budget).
 function optionPillClass(active: boolean) {
-  return `px-3 py-2.5 rounded-[10px] cursor-pointer text-[13px] min-h-[44px] ${
+  return `px-3 py-2.5 rounded-xl cursor-pointer text-[13px] min-h-[44px] border ${
     active
-      ? 'border-2 border-brand bg-brand-50 font-semibold text-brand-700'
-      : 'border border-black/[0.18] bg-white font-medium text-ink'
+      ? 'border-brand-600 bg-brand-50 font-semibold text-brand-800 shadow-[inset_0_0_0_1px_theme(colors.brand.600)]'
+      : 'border-sand-300 bg-white font-medium text-ink'
   }`;
 }
 // Interest-chip pill (rounded-full). Shared between preset + custom chips.
 function chipClass(active: boolean, extra = '') {
-  return `px-3 py-2 rounded-full cursor-pointer text-xs whitespace-nowrap ${
+  return `px-3 py-2 rounded-full cursor-pointer text-[13px] whitespace-nowrap border ${
     active
-      ? 'border-2 border-brand bg-brand-100 font-semibold text-brand-700'
-      : 'border border-black/[0.18] bg-white font-medium text-ink'
+      ? 'border-brand-700 bg-brand-700 font-semibold text-white'
+      : 'border-sand-300 bg-white font-medium text-ink'
   } ${extra}`;
 }
 
@@ -286,7 +286,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
     suggestions: LocationSuggestion[];
     onSelect: (place_name: string) => void;
   }) => (
-    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-black/15 rounded-[10px] shadow-[0_4px_12px_rgba(0,0,0,0.1)] z-10 max-h-[200px] overflow-auto">
+    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-sand-200 rounded-xl shadow-card z-10 max-h-[200px] overflow-auto">
       {suggestions.map((s) => (
         <button
           key={s.id}
@@ -326,7 +326,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error && (
-        <div className="px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
+        <div className="px-3.5 py-3 rounded-xl bg-peach/15 text-peach-800 text-sm border border-peach/40">
           {error}
         </div>
       )}
@@ -489,7 +489,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                         setShowStopSuggestions(false);
                       }
                     }}
-                    className="px-3 py-2.5 rounded-[10px] border-none bg-brand-700 text-white cursor-pointer text-[13px] font-semibold min-h-[44px] min-w-[44px] shrink-0"
+                    className="px-4 h-12 rounded-full border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer text-[13px] font-semibold min-w-[48px] shrink-0"
                   >
                     +
                   </button>
@@ -506,7 +506,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                   {stops.map((stop, index) => (
                     <div
                       key={index}
-                      className="flex items-center justify-between px-3 py-2.5 bg-sand-100 rounded-lg border border-black/10"
+                      className="flex items-center justify-between px-3 py-2.5 bg-sand-50 rounded-xl border border-sand-200"
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-muted">#{index + 1}</span>
@@ -515,7 +515,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                       <button
                         type="button"
                         onClick={() => setStops((prev) => prev.filter((_, i) => i !== index))}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border-none bg-transparent hover:bg-red-100 text-red-700 cursor-pointer text-xs font-semibold outline-none transition-colors"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border-none bg-transparent hover:bg-peach/15 text-peach-700 cursor-pointer text-xs font-semibold outline-none transition-colors"
                       >
                         <X size={14} aria-hidden="true" /> Remove
                       </button>
@@ -585,7 +585,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
                   className={chipClass(true, 'flex items-center gap-1.5')}
                 >
                   {interest}
-                  <span className="text-sm font-bold ml-0.5">×</span>
+                  <X size={12} weight="bold" className="ml-0.5" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -604,7 +604,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
               <button
                 type="button"
                 onClick={handleAddCustomInterest}
-                className="px-4 py-2.5 rounded-[10px] border border-black/[0.18] bg-sand-100 cursor-pointer text-[13px] font-medium text-ink"
+                className="px-4 rounded-full border border-sand-300 bg-white cursor-pointer text-[13px] font-semibold text-ink"
               >
                 Add
               </button>
@@ -629,7 +629,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
       {/* Submit */}
       <button
         type="submit"
-        className="px-4 py-3 rounded-xl border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-bold text-base mt-2 min-h-[48px]"
+        className="px-4 py-3 rounded-full border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-base mt-2 min-h-[52px]"
       >
         <Sparkle size={20} weight="fill" className="mr-2" aria-hidden="true" />Plan my trip
       </button>

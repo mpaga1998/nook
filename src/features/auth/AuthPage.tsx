@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Wordmark } from "../../components/ui";
+import { MapTrifold } from "@phosphor-icons/react";
+import { CategoryIcon, Wordmark } from "../../components/ui";
 import { supabase } from "../../lib/supabaseClient";
 import { track } from '../../lib/analytics';
 import { errorMessage } from '../../lib/errors';
 import { safeNextPath } from '../../lib/guest';
+import { getConsent, onConsentChange } from '../../lib/consent';
 
 /** Google's "G" mark, as their sign-in branding guidelines ask for. */
 function GoogleMark() {
@@ -18,15 +20,48 @@ function GoogleMark() {
   );
 }
 
+/**
+ * Top of the sign-in page: a loose grid of place cards that says "map of
+ * places" before any copy is read. No photos (prod pin photos aren't
+ * reliable yet), so each card is a category tint with its icon.
+ */
+const HERO_TILES = [
+  { category: "cafe", label: "Courtyard café", tint: "bg-peach/25", h: "h-[130px] lg:h-[260px]" },
+  { category: "viewpoint", label: "Sunset viewpoint", tint: "bg-brand-100", h: "h-[96px] lg:h-[200px]" },
+  { category: "nature", label: "Quiet garden", tint: "bg-dusk/10", h: "h-[96px] lg:h-[200px]" },
+  { category: "food", label: "Family tasca", tint: "bg-sand-200", h: "h-[130px] lg:h-[260px]" },
+];
+
+function HeroCollage() {
+  return (
+    <div aria-hidden="true" className="relative overflow-hidden h-[260px] lg:h-auto lg:min-h-[100dvh]">
+      <div className="grid grid-cols-2 gap-2.5 px-5 pt-6 items-start lg:p-10 lg:gap-4 lg:content-center lg:h-full">
+        {HERO_TILES.map((t, i) => (
+          <div
+            key={t.label}
+            className={`${t.tint} ${t.h} ${i % 2 === 1 ? "lg:mt-10" : ""} rounded-[14px] p-3 flex flex-col justify-between`}
+          >
+            <span className="self-start grid place-items-center w-9 h-9 rounded-full bg-white/80 text-brand-700">
+              <CategoryIcon category={t.category} size={20} weight="bold" />
+            </span>
+            <span className="text-xs font-semibold text-sand-700">{t.label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-lace/0 to-lace lg:hidden" />
+    </div>
+  );
+}
+
 const inputClass =
-  "px-3 py-2.5 rounded-[10px] border border-black/20 outline-none text-sand-900 bg-white";
+  "h-12 px-4 rounded-xl border border-sand-300 text-[15px] text-sand-900 bg-white placeholder:text-sand-500 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200";
 
 const secondaryBtnClass =
-  "px-4 py-3 min-h-[48px] rounded-full border border-black/20 bg-white text-ink font-bold cursor-pointer";
+  "px-4 py-3 min-h-[52px] rounded-full border border-sand-300 bg-white text-ink text-base font-semibold cursor-pointer flex items-center justify-center";
 
 function primaryBtnClass(disabled: boolean): string {
   return [
-    "px-4 py-3 min-h-[48px] rounded-full border-none text-white font-bold",
+    "px-4 py-3 min-h-[52px] rounded-full border-none text-white text-base font-semibold",
     disabled ? "bg-black/25 cursor-not-allowed" : "bg-brand-700 hover:bg-brand-800 cursor-pointer",
   ].join(" ");
 }
@@ -50,6 +85,11 @@ export function AuthPage() {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isAdult, setIsAdult] = useState(false);
   const signupReady = agreedToTerms && isAdult;
+
+  // While the privacy banner is up it covers the bottom of the screen on
+  // phones, so leave room to scroll the last buttons clear of it.
+  const [bannerUp, setBannerUp] = useState(() => getConsent() === null);
+  useEffect(() => onConsentChange((c) => setBannerUp(c === null)), []);
 
   async function handleGoogle() {
     setErr(null);
@@ -138,153 +178,158 @@ export function AuthPage() {
     }
   }
 
+  const switchMode = () => {
+    setErr(null);
+    setMsg(null);
+    setMode(mode === "signin" ? "signup" : "signin");
+    setAgreedToTerms(false);
+    setIsAdult(false);
+    setPassword("");
+  };
+  const submitDisabled = busy || (mode === "signup" && !signupReady);
+
   return (
-    <div className="min-h-screen bg-lace px-4 py-10">
-    <div className="max-w-[420px] mx-auto mb-6 flex flex-col items-center text-center gap-3">
-      <Wordmark className="text-2xl" />
-      <p className="m-0 font-display text-xl text-ink leading-snug">
-        Hidden corners, shared by travelers who actually went.
-      </p>
-    </div>
-    <div className="max-w-[420px] mx-auto p-5 bg-white rounded-card border border-black/[0.08] shadow-card text-ink">
-      <h2 className="m-0 text-lg font-semibold">{mode === "signin" ? "Sign in" : "Create account"}</h2>
+    <div className="min-h-[100dvh] bg-lace text-ink lg:grid lg:grid-cols-2">
+      {/* On desktop the form sits on the left, so the privacy banner
+          (bottom-right) covers only the decorative collage. */}
+      <HeroCollage />
 
-      <button
-        type="button"
-        onClick={handleGoogle}
-        disabled={busy}
-        className={`${secondaryBtnClass} w-full mt-3 flex items-center justify-center gap-2`}
-      >
-        <GoogleMark />
-        Continue with Google
-      </button>
+      <div className="relative px-6 pb-10 lg:mt-0 lg:order-first lg:flex lg:items-center lg:justify-center lg:py-12">
+        <div className="w-full max-w-[400px] mx-auto flex flex-col gap-3.5">
+          <Wordmark className="text-[28px] [&>svg]:h-8" />
+          <h1 className="m-0 font-display text-[28px] leading-tight font-semibold text-ink">
+            Hidden corners, shared by travelers who actually went.
+          </h1>
+          <p className="m-0 text-[15px] leading-relaxed text-muted">
+            Save places from real trips, follow people you trust, and let nook plan the days.
+          </p>
 
-      <div className="flex items-center gap-2 mt-3 text-xs text-sand-500" aria-hidden="true">
-        <span className="flex-1 h-px bg-black/10" />
-        or with email
-        <span className="flex-1 h-px bg-black/10" />
-      </div>
+          <button
+            type="button"
+            onClick={handleGoogle}
+            disabled={busy}
+            className={`${secondaryBtnClass} w-full mt-1.5 gap-2.5`}
+          >
+            <GoogleMark />
+            Continue with Google
+          </button>
 
-      <form onSubmit={handleSubmit} className="grid gap-2.5 mt-3">
-        {mode === "signup" && (
-          <>
+          <div className="flex items-center gap-2 text-xs text-muted" aria-hidden="true">
+            <span className="flex-1 h-px bg-black/10" />
+            {mode === "signin" ? "or sign in with email" : "or create an account with email"}
+            <span className="flex-1 h-px bg-black/10" />
+          </div>
+
+          <h2 className="sr-only">{mode === "signin" ? "Sign in" : "Create account"}</h2>
+
+          <form onSubmit={handleSubmit} className="grid gap-2.5">
+            {mode === "signup" && (
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Username"
+                aria-label="Username"
+                autoComplete="username"
+                className={inputClass}
+              />
+            )}
+
             <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Username"
-              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
+              aria-label="Email"
+              type="email"
+              autoComplete="email"
               className={inputClass}
             />
-          </>
-        )}
 
-        <input
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email"
-          autoComplete="email"
-          className={inputClass}
-        />
-
-        <input
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-          type="password"
-          autoComplete={mode === "signin" ? "current-password" : "new-password"}
-          className={inputClass}
-        />
-
-        {mode === "signup" && (
-          <label className="flex items-start gap-2 text-sm text-sand-700 cursor-pointer">
             <input
-              type="checkbox"
-              checked={isAdult}
-              onChange={(e) => setIsAdult(e.target.checked)}
-              className="mt-0.5 shrink-0 cursor-pointer"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              aria-label="Password"
+              type="password"
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              className={inputClass}
             />
-            <span>I'm 18 or older</span>
-          </label>
-        )}
 
-        {mode === "signup" && (
-          <label className="flex items-start gap-2 text-sm text-sand-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={agreedToTerms}
-              onChange={(e) => setAgreedToTerms(e.target.checked)}
-              className="mt-0.5 shrink-0 cursor-pointer"
-            />
-            <span>
-              I agree to the{' '}
-              <a
-                href="/terms"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline text-sand-900"
-              >
-                Terms of Service
-              </a>
-              {', '}
-              <a
-                href="/guidelines"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline text-sand-900"
-              >
-                Community Guidelines
-              </a>
-              {' and '}
-              <a
-                href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline text-sand-900"
-              >
-                Privacy Policy
-              </a>
-            </span>
-          </label>
-        )}
+            {mode === "signup" && (
+              <label className="flex items-start gap-2 text-sm text-sand-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isAdult}
+                  onChange={(e) => setIsAdult(e.target.checked)}
+                  className="mt-0.5 shrink-0 cursor-pointer"
+                />
+                <span>I'm 18 or older</span>
+              </label>
+            )}
 
-        {err && <div className="text-[crimson] text-[13px]">{err}</div>}
-        {msg && <div className="text-green-700 text-[13px]">{msg}</div>}
+            {mode === "signup" && (
+              <label className="flex items-start gap-2 text-sm text-sand-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agreedToTerms}
+                  onChange={(e) => setAgreedToTerms(e.target.checked)}
+                  className="mt-0.5 shrink-0 cursor-pointer"
+                />
+                <span>
+                  I agree to the{' '}
+                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline text-sand-900">
+                    Terms of Service
+                  </a>
+                  {', '}
+                  <a href="/guidelines" target="_blank" rel="noopener noreferrer" className="underline text-sand-900">
+                    Community Guidelines
+                  </a>
+                  {' and '}
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline text-sand-900">
+                    Privacy Policy
+                  </a>
+                </span>
+              </label>
+            )}
 
-        <button type="submit" disabled={busy || (mode === 'signup' && !signupReady)} className={primaryBtnClass(busy || (mode === 'signup' && !signupReady))}>
-          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}
-        </button>
+            {err && <div role="alert" className="text-peach-700 text-[13px]">{err}</div>}
+            {msg && <div role="status" className="text-brand-800 text-[13px]">{msg}</div>}
 
-        <button
-          type="button"
-          onClick={() => {
-            setErr(null);
-            setMsg(null);
-            setMode(mode === "signin" ? "signup" : "signin");
-            setAgreedToTerms(false);
-            setIsAdult(false);
-            setPassword("");
-          }}
-          className={secondaryBtnClass}
-        >
-          {mode === "signin" ? "Create an account" : "I already have an account"}
-        </button>
-      </form>
+            <button type="submit" disabled={submitDisabled} className={primaryBtnClass(submitDisabled)}>
+              {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}
+            </button>
+          </form>
 
-      <div className="mt-2.5 text-xs text-muted">
-        If you don't receive the confirmation email, check spam/junk.
+          <p className="m-0 text-center text-sm text-muted">
+            {mode === "signin" ? "New to nook? " : "Already on nook? "}
+            <button
+              type="button"
+              onClick={switchMode}
+              className="!p-0 !min-h-0 bg-transparent border-none font-semibold text-brand-700 underline underline-offset-2 cursor-pointer"
+            >
+              {mode === "signin" ? "Create an account" : "I already have an account"}
+            </button>
+          </p>
+
+          {mode === "signup" && (
+            <p className="m-0 text-center text-xs text-muted">
+              If you don't receive the confirmation email, check spam/junk.
+            </p>
+          )}
+
+          {/* Guests can look around before signing up (content review item 4). */}
+          {location.pathname !== "/map" && (
+            <button
+              type="button"
+              onClick={() => navigate("/map")}
+              className={`${secondaryBtnClass} w-full gap-2 !border-transparent !bg-transparent text-brand-700`}
+            >
+              <MapTrifold size={20} weight="bold" aria-hidden="true" />
+              Browse the map first
+            </button>
+          )}
+          {bannerUp && <div aria-hidden="true" className="h-44 shrink-0 lg:hidden" />}
+        </div>
       </div>
-
-      {/* Guests can look around before signing up (content review item 4). */}
-      {location.pathname !== "/map" && (
-        <button
-          type="button"
-          onClick={() => navigate("/map")}
-          className="mt-4 w-full bg-transparent border-none p-0 text-sm font-semibold text-brand-700 underline underline-offset-2 cursor-pointer"
-        >
-          Browse the map first
-        </button>
-      )}
-    </div>
     </div>
   );
 }
