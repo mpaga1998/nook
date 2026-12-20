@@ -18,7 +18,7 @@ export function FilterPill({ active = false, className = '', ...rest }: FilterPi
       className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
         active
           ? 'bg-brand-700 border-brand text-white'
-          : 'bg-surface border-black/[0.18] text-slate-600 hover:bg-gray-50'
+          : 'bg-surface border-black/[0.18] text-sand-600 hover:bg-sand-50'
       } ${className}`}
       {...rest}
     />

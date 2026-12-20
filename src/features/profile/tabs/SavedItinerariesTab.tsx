@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowLeft, BookOpen, CalendarBlank, Copy, Lightning, MapPin, Path, Trash, Wallet, WifiSlash } from "@phosphor-icons/react";
 import { toast } from 'sonner';
 import { deleteItinerary, getMyItineraries, type SavedItinerary } from '../profileApi';
 import { setItineraryPublic } from '../publicProfileApi';
@@ -17,24 +18,24 @@ function formatDay(iso: string | null): string {
 
 // No props — the modal shell's header owns "back to menu" navigation. We used
 // to take an `onBackToMenu` prop and render our own back button above the list,
-// which stacked two "← Back" controls on screen.
+// which stacked two "<ArrowLeft size={18} weight="bold" aria-hidden="true" /> Back" controls on screen.
 
 // Phase 7: trip-type label map. Mirrors the values from the
 // itinerary form's TRIP_TYPE_OPTIONS — kept local rather than imported
 // so SavedItinerariesTab doesn't pull in the form's dependencies. Keep
 // in sync with TRIP_TYPE_OPTIONS in src/features/itinerary/ItineraryForm.tsx.
 const TRIP_TYPE_LABELS: Record<string, string> = {
-  solo_wanderer: '🎒 Solo wanderer',
-  hostel_hop: '🛏️ Hostel-hop',
-  friends_budget: '👥 Friends on a budget',
-  slow_travel: '🌅 Slow-travel',
-  first_abroad: '✈️ First time abroad',
-  work_exchange: '🤝 Work-exchange',
+  solo_wanderer: 'Solo wanderer',
+  hostel_hop: 'Hostel-hop',
+  friends_budget: 'Friends on a budget',
+  slow_travel: 'Slow-travel',
+  first_abroad: 'First time abroad',
+  work_exchange: 'Work-exchange',
 };
 
 // Shared action-button classes. Copy = neutral, Delete = destructive red.
 const copyBtnClass =
-  'flex-1 px-3 py-2 rounded-lg border border-black/[0.18] bg-white hover:bg-gray-100 cursor-pointer text-[13px] font-semibold text-ink transition-colors';
+  'flex-1 px-3 py-2 rounded-lg border border-black/[0.18] bg-white hover:bg-sand-100 cursor-pointer text-[13px] font-semibold text-ink transition-colors';
 const deleteBtnClass =
   'flex-1 px-3 py-2 rounded-lg border border-red-100 bg-red-50 hover:bg-red-100 cursor-pointer text-[13px] font-semibold text-red-600 transition-colors';
 
@@ -55,14 +56,14 @@ export function SavedItinerariesTab() {
     setLoadingItineraries(true);
     (async () => {
       try {
-        console.log('📍 Fetching saved itineraries...');
+        console.log('Fetching saved itineraries...');
         const itineraries = await getMyItineraries();
-        console.log('✅ Saved itineraries fetched:', itineraries);
+        console.log('Saved itineraries fetched:', itineraries);
         setSavedItineraries(itineraries);
         // Keep every trip readable offline.
         keepOffline(itineraries);
       } catch (e) {
-        console.error('❌ Failed to load itineraries:', e);
+        console.error('Failed to load itineraries:', e);
         // No network: show the copies saved on this device.
         const { data } = await supabase.auth.getSession();
         const copies = listOfflineTrips(data.session?.user.id);
@@ -149,9 +150,9 @@ export function SavedItinerariesTab() {
       <div className="flex-1 overflow-auto p-4 flex flex-col">
         <button
           onClick={() => setSelectedItinerary(null)}
-          className="bg-none border-none cursor-pointer text-lg text-purple-600 font-semibold mb-3 p-0 text-left"
+          className="bg-none border-none cursor-pointer text-lg text-brand-700 font-semibold mb-3 p-0 text-left inline-flex items-center gap-1.5 self-start min-h-[44px]"
         >
-          ← Back to List
+          <ArrowLeft size={18} weight="bold" aria-hidden="true" /> All trips
         </button>
 
         <div className="mb-4">
@@ -159,23 +160,23 @@ export function SavedItinerariesTab() {
             {selectedItinerary.title}
           </h2>
           <div className="text-[13px] text-muted flex flex-col gap-1">
-            <div>
-              📍 {selectedItinerary.arrival_location} → {selectedItinerary.departure_location}
+            <div className="flex items-center gap-1.5">
+              <MapPin size={14} className="shrink-0" aria-hidden="true" />{selectedItinerary.arrival_location} → {selectedItinerary.departure_location}
             </div>
-            <div>
-              📅 {formatDay(selectedItinerary.start_date)} to{' '}
+            <div className="flex items-center gap-1.5">
+              <CalendarBlank size={14} className="shrink-0" aria-hidden="true" />{formatDay(selectedItinerary.start_date)} to{' '}
               {formatDay(selectedItinerary.end_date)}
             </div>
             {selectedItinerary.travel_pace && (
-              <div>
-                ⚡{' '}
+              <div className="flex items-center gap-1.5">
+                <Lightning size={14} className="shrink-0" aria-hidden="true" />
                 {selectedItinerary.travel_pace.charAt(0).toUpperCase() +
                   selectedItinerary.travel_pace.slice(1)}{' '}
                 pace
               </div>
             )}
             {selectedItinerary.budget && (
-              <div>💰 {selectedItinerary.budget.replace(/-/g, ' ').toUpperCase()}</div>
+              <div className="flex items-center gap-1.5"><Wallet size={14} className="shrink-0" aria-hidden="true" />{selectedItinerary.budget.replace(/-/g, ' ').toUpperCase()}</div>
             )}
           </div>
         </div>
@@ -189,7 +190,7 @@ export function SavedItinerariesTab() {
 
         <div className="flex flex-col gap-3 mt-4 border-t border-black/[0.08] pt-4">
           {/* Public/private toggle — owner-only since this whole tab is owner-scoped. */}
-          <label className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-gray-50 border border-black/[0.06] cursor-pointer">
+          <label className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-sand-50 border border-black/[0.06] cursor-pointer">
             <input
               type="checkbox"
               checked={selectedItinerary.is_public}
@@ -198,9 +199,9 @@ export function SavedItinerariesTab() {
             />
             <span className="flex-1 text-[13px] text-ink">
               <span className="font-semibold block">
-                {selectedItinerary.is_public ? '🌍 Public on your profile' : '🔒 Private'}
+                {selectedItinerary.is_public ? 'Public on your profile' : 'Private'}
               </span>
-              <span className="text-xs text-gray-600 block mt-0.5">
+              <span className="text-xs text-sand-600 block mt-0.5">
                 {selectedItinerary.is_public
                   ? 'Anyone visiting your profile can see this itinerary.'
                   : 'Only you can see this itinerary.'}
@@ -210,7 +211,7 @@ export function SavedItinerariesTab() {
 
           <div className="flex gap-2">
             <button onClick={() => navigate(tripPath(selectedItinerary.id))} className={mapBtnClass}>
-              📖 Open
+              <BookOpen size={16} aria-hidden="true" /> Open
             </button>
             <button
               onClick={() => {
@@ -219,7 +220,7 @@ export function SavedItinerariesTab() {
               }}
               className={copyBtnClass}
             >
-              📋 Copy
+              <Copy size={16} aria-hidden="true" /> Copy
             </button>
             <button
               onClick={() => {
@@ -228,7 +229,7 @@ export function SavedItinerariesTab() {
               }}
               className={deleteBtnClass}
             >
-              🗑️ Delete
+              <Trash size={16} aria-hidden="true" /> Delete
             </button>
           </div>
         </div>
@@ -238,15 +239,15 @@ export function SavedItinerariesTab() {
 
   return (
     <div className="flex-1 overflow-auto p-4 flex flex-col">
-      <h2 className="text-xl font-bold text-ink mb-4">
-        🎒 My Saved Itineraries
+      <h2 className="font-display text-2xl text-ink mb-4">
+        My saved trips
       </h2>
 
       {err && <div className="mb-3 text-[crimson] text-[13px]">{err}</div>}
       {msg && <div className="mb-3 text-green-600 text-[13px]">{msg}</div>}
       {offlineList && (
         <p role="status" className="m-0 mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
-          📴 You're offline. These are the trips saved on this device.
+          <WifiSlash size={14} className="inline align-[-2px] mr-1" aria-hidden="true" />You're offline. These are the trips saved on this device.
         </p>
       )}
 
@@ -273,9 +274,9 @@ export function SavedItinerariesTab() {
       ) : savedItineraries.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-center">
           <div className="text-muted">
-            <div className="text-[32px] mb-2">📌</div>
+            <div className="mb-2 flex justify-center text-brand-700"><Path size={36} aria-hidden="true" /></div>
             <div className="text-sm">No saved itineraries yet</div>
-            <div className="text-xs text-gray-600 mt-1 max-w-[260px]">
+            <div className="text-xs text-sand-600 mt-1 max-w-[260px]">
               Tap &ldquo;Plan a trip&rdquo; on the home screen, pick a city and dates, then save the
               plan to find it here.
             </div>
@@ -286,7 +287,7 @@ export function SavedItinerariesTab() {
           {savedItineraries.map((itinerary) => (
             <div
               key={itinerary.id}
-              className="bg-white border border-black/[0.08] hover:border-purple-600 hover:bg-purple-600/[0.02] rounded-xl p-4 flex flex-col gap-2 cursor-pointer transition-colors"
+              className="bg-white border border-black/[0.08] hover:border-brand-700 hover:bg-brand-50 rounded-xl p-4 flex flex-col gap-2 cursor-pointer transition-colors"
               onClick={() => setSelectedItinerary(itinerary)}
             >
               <div className="flex items-center gap-2 flex-wrap">
@@ -304,23 +305,23 @@ export function SavedItinerariesTab() {
               </div>
 
               <div className="text-[13px] text-muted flex flex-col gap-1">
-                <div>
-                  📍 {itinerary.arrival_location} → {itinerary.departure_location}
+                <div className="flex items-center gap-1.5">
+                  <MapPin size={14} className="shrink-0" aria-hidden="true" />{itinerary.arrival_location} → {itinerary.departure_location}
                 </div>
-                <div>
-                  📅 {formatDay(itinerary.start_date)} to{' '}
+                <div className="flex items-center gap-1.5">
+                  <CalendarBlank size={14} className="shrink-0" aria-hidden="true" />{formatDay(itinerary.start_date)} to{' '}
                   {formatDay(itinerary.end_date)}
                 </div>
                 {itinerary.travel_pace && (
-                  <div>
-                    ⚡{' '}
+                  <div className="flex items-center gap-1.5">
+                    <Lightning size={14} className="shrink-0" aria-hidden="true" />
                     {itinerary.travel_pace.charAt(0).toUpperCase() +
                       itinerary.travel_pace.slice(1)}{' '}
                     pace
                   </div>
                 )}
                 {itinerary.budget && (
-                  <div>💰 {itinerary.budget.replace(/-/g, ' ').toUpperCase()}</div>
+                  <div className="flex items-center gap-1.5"><Wallet size={14} className="shrink-0" aria-hidden="true" />{itinerary.budget.replace(/-/g, ' ').toUpperCase()}</div>
                 )}
               </div>
 
@@ -329,7 +330,7 @@ export function SavedItinerariesTab() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <button onClick={() => navigate(tripPath(itinerary.id))} className={mapBtnClass}>
-                  📖 Open
+                  <BookOpen size={16} aria-hidden="true" /> Open
                 </button>
                 <button
                   onClick={() => {
@@ -338,13 +339,13 @@ export function SavedItinerariesTab() {
                   }}
                   className={copyBtnClass}
                 >
-                  📋 Copy
+                  <Copy size={16} aria-hidden="true" /> Copy
                 </button>
                 <button
                   onClick={() => onDeleteItinerary(itinerary.id)}
                   className={deleteBtnClass}
                 >
-                  🗑️ Delete
+                  <Trash size={16} aria-hidden="true" /> Delete
                 </button>
               </div>
             </div>
@@ -446,7 +447,7 @@ function renderInlineMarkdown(text: string): ReactNode[] {
             }}
             className="text-brand-700 underline decoration-dotted underline-offset-2 cursor-pointer hover:decoration-solid"
           >
-            📍 {linkText}
+            <MapPin size={14} className="inline align-[-2px] mr-0.5" aria-hidden="true" />{linkText}
           </a>
         );
       }

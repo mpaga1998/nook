@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeft, Check, CheckCircle, Circle, NavigationArrow, Sparkle, Star } from "@phosphor-icons/react";
 import { toast } from 'sonner';
 import { getMapsUrl } from '../../../lib/mapsUtils';
 import { Skeleton } from '../../../components/Skeleton';
@@ -8,8 +9,7 @@ import {
   deleteSavedPlace,
   type SavedPlace,
 } from '../../savedPlaces/savedPlacesApi';
-import { categoryEmoji } from '../../map/mapConstants';
-import type { PinCategory } from '../../pins/pinTypes';
+import { CategoryIcon } from '../../../components/ui';
 
 const SOURCE_LABEL: Record<string, string> = {
   manual: 'Added manually',
@@ -37,20 +37,20 @@ function PlaceCard({
       tabIndex={0}
     >
       <div
-        className={`flex-1 bg-brand/10 flex items-center justify-center ${isMobile ? 'text-[28px]' : 'text-[32px]'} ${place.visited ? 'opacity-50' : ''}`}
+        className={`flex-1 bg-brand-50 text-brand-700 flex items-center justify-center ${place.visited ? 'opacity-50' : ''}`}
       >
-        {categoryEmoji((place.category as PinCategory) ?? 'other')}
+        <CategoryIcon category={place.category} size={isMobile ? 28 : 32} />
       </div>
 
       <div className={`${isMobile ? 'p-2' : 'p-2.5'} flex flex-col gap-0.5`}>
         <div
-          className={`${isMobile ? 'text-xs' : 'text-[13px]'} font-semibold text-slate-900 overflow-hidden text-ellipsis whitespace-nowrap`}
+          className={`${isMobile ? 'text-xs' : 'text-[13px]'} font-semibold text-sand-900 overflow-hidden text-ellipsis whitespace-nowrap`}
         >
           {place.title}
         </div>
 
         {place.city && (
-          <div className="text-[10px] text-slate-400 overflow-hidden text-ellipsis whitespace-nowrap">
+          <div className="text-[10px] text-sand-400 overflow-hidden text-ellipsis whitespace-nowrap">
             {place.city}
           </div>
         )}
@@ -58,10 +58,10 @@ function PlaceCard({
         <div className="flex items-center gap-1.5 mt-0.5">
           {place.visited && (
             <span className="text-[10px] bg-emerald-100 text-emerald-700 font-semibold px-1.5 py-0.5 rounded">
-              ✓ Visited
+              <Check size={10} weight="bold" className="inline align-[-1px] mr-0.5" aria-hidden="true" />Visited
             </span>
           )}
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-sand-400">
             {SOURCE_LABEL[place.source] ?? place.source}
           </span>
         </div>
@@ -128,22 +128,22 @@ function PlaceDetail({
     <div className="flex-1 overflow-auto p-4 flex flex-col gap-3">
       <button
         onClick={onBack}
-        className="bg-transparent border-none cursor-pointer text-base text-brand-700 font-semibold p-0 text-left"
+        className="bg-transparent border-none cursor-pointer text-base text-brand-700 font-semibold p-0 text-left inline-flex items-center gap-1.5 self-start min-h-[44px]"
       >
-        ← Back
+        <ArrowLeft size={18} weight="bold" aria-hidden="true" /> Back
       </button>
 
       {/* Header */}
       <div className="flex items-start gap-3">
-        <div className="text-4xl shrink-0">
-          {categoryEmoji((place.category as PinCategory) ?? 'other')}
+        <div className="w-12 h-12 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+          <CategoryIcon category={place.category} size={26} />
         </div>
         <div className="flex flex-col gap-1 min-w-0">
-          <div className={`${isMobile ? 'text-lg' : 'text-xl'} font-bold text-slate-900 break-words`}>
+          <div className={`${isMobile ? 'text-lg' : 'text-xl'} font-bold text-sand-900 break-words`}>
             {place.title}
           </div>
           {place.city && (
-            <div className="text-sm text-slate-400">{place.city}</div>
+            <div className="text-sm text-sand-400">{place.city}</div>
           )}
         </div>
       </div>
@@ -157,12 +157,12 @@ function PlaceDetail({
             : 'border-emerald-600 bg-white text-emerald-700'
         }`}
       >
-        {place.visited ? '✓ Visited' : '○ Mark as visited'}
+        {place.visited ? <><CheckCircle size={16} weight="fill" aria-hidden="true" /> Visited</> : <><Circle size={16} aria-hidden="true" /> Mark as visited</>}
       </button>
 
       {/* Note */}
       <div className="flex flex-col gap-1.5">
-        <div className="text-xs font-semibold text-slate-500 uppercase">Note</div>
+        <div className="text-xs font-semibold text-sand-500 uppercase">Note</div>
         {editingNote ? (
           <div className="flex flex-col gap-2">
             <textarea
@@ -192,9 +192,9 @@ function PlaceDetail({
         ) : (
           <div
             onClick={() => setEditingNote(true)}
-            className="px-3 py-2 rounded-lg border border-black/[0.08] bg-gray-50 text-sm text-slate-600 cursor-pointer min-h-[40px] hover:bg-gray-100 transition-colors"
+            className="px-3 py-2 rounded-lg border border-black/[0.08] bg-sand-50 text-sm text-sand-600 cursor-pointer min-h-[40px] hover:bg-sand-100 transition-colors"
           >
-            {place.note || <span className="text-slate-400 italic">Tap to add a note…</span>}
+            {place.note || <span className="text-sand-400 italic">Tap to add a note…</span>}
           </div>
         )}
       </div>
@@ -202,8 +202,8 @@ function PlaceDetail({
       {/* Source attribution */}
       {place.sourceUrl && (
         <div className="flex flex-col gap-1">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Source</div>
-          <div className="text-xs text-slate-500">
+          <div className="text-xs font-semibold text-sand-500 uppercase">Source</div>
+          <div className="text-xs text-sand-500">
             {SOURCE_LABEL[place.source] ?? place.source}
             {place.sourceAuthor && ` · @${place.sourceAuthor}`}
           </div>
@@ -224,7 +224,7 @@ function PlaceDetail({
           onClick={() => window.open(getMapsUrl(place.lat, place.lng, place.title), '_blank')}
           className="w-full px-4 py-2.5 rounded-[10px] border-2 border-brand bg-white text-brand-700 font-semibold text-sm cursor-pointer"
         >
-          📍 Open in Maps
+          <NavigationArrow size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />Open in Maps
         </button>
         <button
           onClick={remove}
@@ -313,13 +313,13 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
               filter === f
                 ? 'bg-brand-700 border-brand text-white'
-                : 'bg-white border-black/[0.18] text-slate-600'
+                : 'bg-white border-black/[0.18] text-sand-600'
             }`}
           >
             {f === 'all' ? 'All' : f === 'want' ? 'Want to visit' : 'Visited'}
           </button>
         ))}
-        <span className="ml-auto text-xs text-slate-400 self-center">
+        <span className="ml-auto text-xs text-sand-400 self-center">
           {places.length} place{places.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -330,15 +330,15 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
             onClick={() => onPlanTrip(places.filter((p) => !p.visited).map((p) => p.title))}
             className="w-full px-4 py-2.5 rounded-[10px] border-none bg-brand-700 text-white font-semibold text-sm cursor-pointer"
           >
-            🧭 Plan a trip around my saved places
+            <Sparkle size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />Plan a trip around my saved places
           </button>
         </div>
       )}
 
       {filtered.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-400 p-8 text-center">
-          <div className="text-4xl">⭐</div>
-          <div className="text-sm font-medium text-slate-500">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sand-400 p-8 text-center">
+          <Star size={40} className="text-brand-700" aria-hidden="true" />
+          <div className="text-sm font-medium text-sand-500">
             {places.length === 0
               ? 'No places saved yet'
               : filter === 'visited'
@@ -347,7 +347,7 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
           </div>
           {places.length === 0 && (
             <div className="text-xs opacity-75">
-              Tap ⭐ on any pin, or tap the map in My Map mode
+              Tap Save on any pin, or tap the map in My Map mode
             </div>
           )}
         </div>

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, CaretRight, Path, Star, UserCircle, WarningCircle, X } from '@phosphor-icons/react';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { supabase } from '../../lib/supabaseClient';
 import { Skeleton } from '../../components/Skeleton';
@@ -111,7 +112,7 @@ export function ProfileModal({ open, onClose, onSignedOut, onPlanTrip }: Props) 
         aria-label="Your profile"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-white p-0 shadow-[0_18px_48px_rgba(0,0,0,0.22)] text-slate-900 flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh]' : 'w-[min(720px,100%)] rounded-2xl'}`}
+        className={`bg-white p-0 shadow-[0_18px_48px_rgba(0,0,0,0.22)] text-sand-900 flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh]' : 'w-[min(720px,100%)] rounded-2xl'}`}
       >
         <ModalHeader
           selectedSection={selectedSection}
@@ -162,21 +163,21 @@ function ModalHeader({
   return (
     <div className="p-4 border-b border-black/[0.08] flex justify-between items-center gap-3 flex-shrink-0">
       {selectedSection === 'menu' ? (
-        <div className="font-extrabold text-base">Menu</div>
+        <div className="font-display text-xl">Your profile</div>
       ) : (
         <button
           onClick={onBackToMenu}
           className="border-none bg-transparent cursor-pointer text-base font-semibold text-brand-700 px-2 py-1 flex items-center gap-1"
         >
-          ← Back
+          <ArrowLeft size={18} weight="bold" aria-hidden="true" /> Back
         </button>
       )}
       <button
         onClick={onClose}
-        className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 flex items-center justify-center text-slate-900 leading-none"
+        className="border-none bg-transparent cursor-pointer w-11 h-11 !p-0 rounded-full flex items-center justify-center text-ink hover:bg-dusk/[0.08]"
         aria-label="Close"
       >
-        ✕
+        <X size={22} aria-hidden="true" />
       </button>
     </div>
   );
@@ -189,57 +190,46 @@ function MenuScreen({
   onPick: (s: Section) => void;
   savedPlacesCount: number | null;
 }) {
-  // Colours come from Tailwind tokens (brand palette); purple is Tailwind's purple-600.
   const items: Array<{
     section: Exclude<Section, 'menu'>;
-    emoji: string;
+    icon: ReactNode;
     label: string;
-    className: string;
+    hint: string;
   }> = [
-    {
-      section: 'profile',
-      emoji: '👤',
-      label: '👤 Profile Info',
-      className: 'border-dusk text-dusk shadow-[0_4px_12px_rgba(48,77,109,0.12)] hover:bg-dusk/5',
-    },
-    {
-      section: 'saved',
-      emoji: '⭐',
-      label: '⭐ My Places',
-      className: 'border-brand text-brand-700 shadow-[0_4px_12px_rgba(69,180,185,0.12)] hover:bg-brand/5',
-    },
-    {
-      section: 'itineraries',
-      emoji: '🎒',
-      label: '🎒 Itineraries',
-      className: 'border-purple-600 text-purple-600 shadow-[0_4px_12px_rgba(147,51,234,0.12)] hover:bg-purple-600/5',
-    },
+    { section: 'profile', icon: <UserCircle size={26} aria-hidden="true" />, label: 'Profile Info', hint: 'Name, photo, account' },
+    { section: 'saved', icon: <Star size={26} aria-hidden="true" />, label: 'My Places', hint: 'Places you saved' },
+    { section: 'itineraries', icon: <Path size={26} aria-hidden="true" />, label: 'Itineraries', hint: 'Trips you planned' },
   ];
 
   return (
-    <div className="flex-1 overflow-auto p-8 flex flex-col items-center justify-center gap-5">
+    <nav aria-label="Profile menu" className="flex-1 overflow-auto p-4 flex flex-col gap-2">
       {items.map((item) => (
-        <div key={item.section} className="flex flex-col items-center gap-4">
-          <div className="text-5xl" aria-hidden="true">{item.emoji}</div>
-          <button
-            onClick={() => onPick(item.section)}
-            onTouchStart={(e) => e.preventDefault()}
-            type="button"
-            className={`relative w-full max-w-[300px] px-6 py-5 rounded-2xl bg-white border-2 border-solid cursor-pointer text-base font-bold transition-all ${item.className}`}
-          >
-            {item.label}
-            {item.section === 'saved' && !!savedPlacesCount && (
-              <span
-                className="absolute -top-2 -right-2 min-w-[24px] h-6 px-1.5 rounded-full bg-brand-700 text-white text-xs font-bold flex items-center justify-center"
-                aria-label={`${savedPlacesCount} places saved`}
-              >
-                {savedPlacesCount > 99 ? '99+' : savedPlacesCount}
-              </span>
-            )}
-          </button>
-        </div>
+        <button
+          key={item.section}
+          onClick={() => onPick(item.section)}
+          onTouchStart={(e) => e.preventDefault()}
+          type="button"
+          className="w-full flex items-center gap-4 px-4 py-3.5 min-h-[64px] rounded-card bg-surface border border-black/[0.08] hover:bg-sand-50 cursor-pointer text-left text-ink transition-colors"
+        >
+          <span className="w-11 h-11 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            {item.icon}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-base font-semibold">{item.label}</span>
+            <span className="block text-xs text-muted">{item.hint}</span>
+          </span>
+          {item.section === 'saved' && !!savedPlacesCount && (
+            <span
+              className="min-w-[24px] h-6 px-1.5 rounded-full bg-brand-700 text-white text-xs font-bold flex items-center justify-center"
+              aria-label={`${savedPlacesCount} places saved`}
+            >
+              {savedPlacesCount > 99 ? '99+' : savedPlacesCount}
+            </span>
+          )}
+          <CaretRight size={18} className="text-muted shrink-0" aria-hidden="true" />
+        </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -271,9 +261,9 @@ function LoadingScreen({ isMobile }: { isMobile: boolean }) {
 function ErrorScreen({ message }: { message: string }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
-      <div className="text-4xl">⚠️</div>
+      <WarningCircle size={40} className="text-peach-700" aria-hidden="true" />
       <div className="text-sm text-red-900 font-semibold">Couldn't load your profile</div>
-      <div className="text-[13px] text-slate-500 max-w-[320px]">{message}</div>
+      <div className="text-[13px] text-sand-500 max-w-[320px]">{message}</div>
     </div>
   );
 }

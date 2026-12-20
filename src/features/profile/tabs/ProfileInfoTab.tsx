@@ -80,7 +80,7 @@ export function ProfileInfoTab({
   const [deleteErr, setDeleteErr] = useState<string | null>(null);
 
   const initials =
-    `${(firstName?.[0] ?? '').toUpperCase()}${(lastName?.[0] ?? '').toUpperCase()}` || '🙂';
+    `${(firstName?.[0] ?? '').toUpperCase()}${(lastName?.[0] ?? '').toUpperCase()}` || '?';
 
   const confirm = useConfirm();
 
@@ -106,7 +106,7 @@ export function ProfileInfoTab({
       }
       if (age > 100) {
         const confirmed = await confirm({
-          title: `${age} years old? 🎉`,
+          title: `${age} years old?`,
           message: "That's a remarkable age — double-check your date of birth, or continue if it's correct.",
           confirmLabel: 'Continue',
           cancelLabel: 'Let me fix it',
@@ -318,7 +318,7 @@ export function ProfileInfoTab({
               max={new Date().toISOString().split('T')[0]}
             />
             {dob && (
-              <div className="mt-1.5 text-xs opacity-85 text-slate-900">
+              <div className="mt-1.5 text-xs opacity-85 text-sand-900">
                 Age: {calculateAge(dob)} years old
               </div>
             )}
@@ -338,7 +338,7 @@ export function ProfileInfoTab({
               ))}
             </select>
             {countryCode && (
-              <div className="mt-1.5 text-xs opacity-85 text-slate-900">
+              <div className="mt-1.5 text-xs opacity-85 text-sand-900">
                 Selected: {COUNTRIES.find((x) => x.code === countryCode)?.flag}{' '}
                 {COUNTRIES.find((x) => x.code === countryCode)?.name}
               </div>
@@ -355,7 +355,7 @@ export function ProfileInfoTab({
 
           <Field label="Handle (for public profile URL)">
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-500">@</span>
+              <span className="text-sm text-sand-500">@</span>
               <input
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
@@ -372,7 +372,7 @@ export function ProfileInfoTab({
                 View public profile →
               </Link>
             )}
-            <div className="mt-1.5 text-xs text-gray-500">
+            <div className="mt-1.5 text-xs text-sand-500">
               3–30 characters, lowercase letters, numbers, _ or -.
             </div>
           </Field>
@@ -385,7 +385,7 @@ export function ProfileInfoTab({
               rows={3}
               className={`${inputClass} resize-y min-h-[72px]`}
             />
-            <div className="mt-1 text-xs text-gray-500 text-right">
+            <div className="mt-1 text-xs text-sand-500 text-right">
               {bio.length}/{BIO_MAX_LENGTH}
             </div>
           </Field>
@@ -409,8 +409,8 @@ export function ProfileInfoTab({
           className="mt-4 block px-3 py-2.5 rounded-lg border border-black/[0.08] bg-black/[0.02] text-[13px] text-ink no-underline hover:bg-black/[0.05]"
         >
           {profile.role === 'hostel'
-            ? `🏫 ${profile.hostel_name ?? 'Your hostel'} is a verified hostel →`
-            : '🏫 Run a hostel? Get a verified hostel account →'}
+            ? `${profile.hostel_name ?? 'Your hostel'} is a verified hostel →`
+            : 'Run a hostel? Get a verified hostel account →'}
         </Link>
 
         {err && <div className="mt-3 text-[crimson] text-[13px]">{err}</div>}
@@ -447,15 +447,15 @@ export function ProfileInfoTab({
             labelledBy="profile-signout-title"
             className="bg-white rounded-[20px] p-6 max-w-[300px] shadow-[0_12px_48px_rgba(0,0,0,0.3)]"
           >
-            <h3 id="profile-signout-title" className="m-0 mb-3 text-lg text-slate-900">Sign out?</h3>
-            <p className="m-0 mb-6 text-sm text-slate-500 leading-relaxed">
+            <h3 id="profile-signout-title" className="m-0 mb-3 text-lg text-sand-900">Sign out?</h3>
+            <p className="m-0 mb-6 text-sm text-sand-500 leading-relaxed">
               Are you sure you want to sign out? You'll need to sign in again to access your
               profile.
             </p>
             <div className="flex gap-2.5 justify-end">
               <button
                 onClick={() => setShowSignOutConfirm(false)}
-                className="px-5 py-2.5 rounded-lg border border-black/[0.18] bg-white cursor-pointer text-sm font-semibold text-slate-900"
+                className="px-5 py-2.5 rounded-lg border border-black/[0.18] bg-white cursor-pointer text-sm font-semibold text-sand-900"
               >
                 Cancel
               </button>
@@ -479,14 +479,14 @@ export function ProfileInfoTab({
             labelledBy="delete-account-title"
             className="bg-white rounded-[20px] p-6 max-w-[360px] w-full shadow-[0_12px_48px_rgba(0,0,0,0.3)]"
           >
-            <h3 id="delete-account-title" className="m-0 mb-3 text-lg text-slate-900">
+            <h3 id="delete-account-title" className="m-0 mb-3 text-lg text-sand-900">
               Delete your account?
             </h3>
-            <p className="m-0 mb-3 text-sm text-slate-500 leading-relaxed">
+            <p className="m-0 mb-3 text-sm text-sand-500 leading-relaxed">
               This permanently deletes your profile, pins, photos, comments, itineraries and saved
               places. It can't be undone. You can download your data first.
             </p>
-            <label className="block text-[13px] text-slate-700 mb-1.5" htmlFor="delete-account-confirm">
+            <label className="block text-[13px] text-sand-700 mb-1.5" htmlFor="delete-account-confirm">
               Type <strong>DELETE</strong> to confirm
             </label>
             <input
@@ -502,7 +502,7 @@ export function ProfileInfoTab({
               <button
                 onClick={closeDeleteConfirm}
                 disabled={deleting}
-                className="px-5 py-2.5 rounded-lg border border-black/[0.18] bg-white cursor-pointer text-sm font-semibold text-slate-900"
+                className="px-5 py-2.5 rounded-lg border border-black/[0.18] bg-white cursor-pointer text-sm font-semibold text-sand-900"
               >
                 Cancel
               </button>

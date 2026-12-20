@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { SealCheck } from "@phosphor-icons/react";
+import { PageHeader } from '../../components/ui';
 import { getMyProfile } from '../profile/profileApi';
 import {
   applyAsHostel,
@@ -42,13 +44,13 @@ export function HostelApplyPage({ onBack, onOpenMap }: { onBack: () => void; onO
 
   let body: React.ReactNode;
   if (loading) {
-    body = <div className="h-40 rounded-2xl bg-gray-100 animate-pulse" />;
+    body = <div className="h-40 rounded-2xl bg-sand-100 animate-pulse" />;
   } else if (isHostel) {
     body = (
       <Card>
-        <p className="font-semibold m-0">✓ {hostelName ?? 'Your hostel'} is a verified hostel.</p>
-        <p className="text-sm text-gray-600 mt-1 mb-3">
-          Your pins carry the hostel badge and show up under 🏫 Hostels on the map.
+        <p className="font-semibold m-0 flex items-center gap-1.5"><SealCheck size={18} weight="fill" className="text-brand-700" aria-hidden="true" />{hostelName ?? 'Your hostel'} is a verified hostel.</p>
+        <p className="text-sm text-sand-600 mt-1 mb-3">
+          Your pins carry the hostel badge and show up under Hostels on the map.
         </p>
         <button type="button" onClick={onOpenMap} className={primaryBtn}>
           Pin a spot for your guests
@@ -59,7 +61,7 @@ export function HostelApplyPage({ onBack, onOpenMap }: { onBack: () => void; onO
     body = (
       <Card>
         <p className="font-semibold m-0">We're checking {application.hostelName}.</p>
-        <p className="text-sm text-gray-600 mt-1 mb-0">
+        <p className="text-sm text-sand-600 mt-1 mb-0">
           We look at the website you gave us and may get in touch through it. Most checks take a
           day or two. This page shows the answer.
         </p>
@@ -69,7 +71,7 @@ export function HostelApplyPage({ onBack, onOpenMap }: { onBack: () => void; onO
     body = (
       <Card>
         <p className="font-semibold m-0">We couldn't verify {application.hostelName}.</p>
-        {application.reviewNote && <p className="text-sm text-gray-700 mt-1">{application.reviewNote}</p>}
+        {application.reviewNote && <p className="text-sm text-sand-700 mt-1">{application.reviewNote}</p>}
         <button type="button" onClick={() => setApplyAgain(true)} className={`${primaryBtn} mt-3`}>
           Apply again
         </button>
@@ -87,26 +89,17 @@ export function HostelApplyPage({ onBack, onOpenMap }: { onBack: () => void; onO
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-ink">
-      <header className="sticky top-0 z-10 flex items-center gap-3 px-4 sm:px-6 py-3 bg-white border-b border-black/[0.08]">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-3 py-1.5 rounded-md border border-black/15 bg-white text-sm font-medium hover:bg-gray-50"
-        >
-          ← Back
-        </button>
-        <h1 className="text-base font-semibold text-gray-700 m-0">Hostel accounts</h1>
-      </header>
+    <div className="min-h-screen bg-lace text-ink">
+      <PageHeader onBack={onBack} title="Hostel accounts" />
       <main className="max-w-xl mx-auto px-4 py-6 flex flex-col gap-4">
         <section>
           <h2 className="text-xl font-bold m-0">Run a hostel? Share your city with your guests.</h2>
-          <ul className="text-sm text-gray-700 mt-2 pl-5 list-disc space-y-1">
+          <ul className="text-sm text-sand-700 mt-2 pl-5 list-disc space-y-1">
             <li>Your pins get a verified hostel badge.</li>
-            <li>Travelers find them under 🏫 Hostels on the map.</li>
+            <li>Travelers find them under Hostels on the map.</li>
             <li>Your profile shows your hostel's name.</li>
           </ul>
-          <p className="text-xs text-gray-500 mt-2 mb-0">
+          <p className="text-xs text-sand-500 mt-2 mb-0">
             Free. We check every hostel by hand before the badge goes live.
           </p>
         </section>
@@ -202,7 +195,7 @@ function Field({
     <label className="flex flex-col gap-1 text-sm font-medium">
       {label}
       {children}
-      {hint && !error && <span className="text-xs font-normal text-gray-500">{hint}</span>}
+      {hint && !error && <span className="text-xs font-normal text-sand-500">{hint}</span>}
       {error && <span className="text-xs font-normal text-red-700">{error}</span>}
     </label>
   );

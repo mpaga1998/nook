@@ -1,20 +1,12 @@
+import { PageHeader } from '../../components/ui';
 interface GuidelinesPageProps {
   onBack: () => void;
 }
 
 export function GuidelinesPage({ onBack }: GuidelinesPageProps) {
   return (
-    <div className="h-screen overflow-y-auto bg-white text-gray-900">
-      <header className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 flex items-center gap-4 z-10">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1 shrink-0"
-        >
-          ← Back
-        </button>
-        <h1 className="text-lg font-semibold text-gray-900 m-0">Community Guidelines</h1>
-      </header>
+    <div className="h-screen overflow-y-auto bg-lace text-ink">
+      <PageHeader onBack={onBack} title="Community Guidelines" />
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         {/* Draft notice */}
@@ -22,10 +14,10 @@ export function GuidelinesPage({ onBack }: GuidelinesPageProps) {
           Draft pending legal review.
         </div>
 
-        <p className="text-sm text-gray-500 mb-8">Last updated: April 28, 2026</p>
+        <p className="text-sm text-sand-500 mb-8">Last updated: April 28, 2026</p>
 
         <h1 className="text-2xl font-bold mb-4">Community Guidelines</h1>
-        <p className="mb-8 leading-relaxed text-gray-700">
+        <p className="mb-8 leading-relaxed text-sand-700">
           nook exists to help travellers discover and share great experiences. These
           guidelines set out what kind of community we want to build — and what we won't tolerate.
           By using the platform you agree to follow them.
@@ -90,8 +82,8 @@ export function GuidelinesPage({ onBack }: GuidelinesPageProps) {
           including illegal content, may also be reported to the relevant authorities.
         </p>
 
-        <hr className="my-8 border-gray-200" />
-        <p className="text-sm text-gray-500">
+        <hr className="my-8 border-sand-200" />
+        <p className="text-sm text-sand-500">
           See something that violates these guidelines? Use the report button on any pin to flag
           it for review.
         </p>

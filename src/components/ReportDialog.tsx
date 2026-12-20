@@ -51,8 +51,8 @@ export function ReportDialog({
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl shadow-[0_18px_48px_rgba(0,0,0,0.22)] max-w-md w-full p-5 flex flex-col gap-3"
       >
-        <h3 className="text-lg font-bold text-slate-900 m-0">{title}</h3>
-        <p className="text-sm text-slate-600 m-0">{message}</p>
+        <h3 className="text-lg font-bold text-sand-900 m-0">{title}</h3>
+        <p className="text-sm text-sand-600 m-0">{message}</p>
         <textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -60,13 +60,13 @@ export function ReportDialog({
           aria-label="Reason"
           maxLength={500}
           rows={3}
-          className="px-3 py-2 rounded-lg border border-black/[0.18] text-sm text-slate-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 resize-none"
+          className="px-3 py-2 rounded-lg border border-black/[0.18] text-sm text-sand-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 resize-none"
         />
         <div className="flex gap-2 justify-end mt-1">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg border border-black/[0.18] bg-white hover:bg-gray-100 text-slate-900 font-semibold text-sm min-h-[40px] cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-black/[0.18] bg-white hover:bg-sand-100 text-sand-900 font-semibold text-sm min-h-[40px] cursor-pointer"
           >
             Cancel
           </button>

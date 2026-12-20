@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { WarningCircle } from '@phosphor-icons/react';
 import * as Sentry from '@sentry/react';
 
 /**
@@ -68,16 +69,16 @@ export class FeatureErrorBoundary extends Component<Props, State> {
         role="alert"
         className="flex flex-col items-center justify-center gap-3 p-6 min-h-[200px] text-center"
       >
-        <div className="text-4xl">⚠️</div>
-        <div className="text-base font-semibold text-slate-900">
+        <WarningCircle size={40} className="text-peach-700" aria-hidden="true" />
+        <div className="text-base font-semibold text-sand-900">
           Something went wrong in {featureName}.
         </div>
-        <div className="max-w-[440px] text-sm text-slate-600">
+        <div className="max-w-[440px] text-sm text-sand-600">
           The rest of the app is still usable. You can try again — if the
           problem keeps happening, refresh the page.
         </div>
         {import.meta.env.DEV && (
-          <pre className="mt-2 max-w-[440px] overflow-auto rounded-md bg-slate-100 p-3 text-left text-xs text-slate-700">
+          <pre className="mt-2 max-w-[440px] overflow-auto rounded-md bg-sand-100 p-3 text-left text-xs text-sand-700">
             {error.message}
           </pre>
         )}

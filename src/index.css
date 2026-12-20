@@ -56,7 +56,7 @@ body {
 }
 
 /* Prevent default zoom on double tap & mobile optimizations */
-input,
+input:not([type="checkbox"]):not([type="radio"]),
 textarea,
 select,
 button {
@@ -138,7 +138,7 @@ a:focus-visible,
 }
 
 /* Mobile optimizations */
-input,
+input:not([type="checkbox"]):not([type="radio"]),
 textarea,
 select {
   border-radius: 8px;
@@ -150,6 +150,12 @@ select {
   /* Remove default styling on iOS */
   -webkit-appearance: none;
   appearance: none;
+}
+
+/* Checkboxes and radios keep their native look, in brand teal. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: theme('colors.brand.700');
 }
 
 /* Remove default search input styling */

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { Wordmark } from "../../components/ui";
 import { supabase } from "../../lib/supabaseClient";
 import { track } from '../../lib/analytics';
 import { errorMessage } from '../../lib/errors';
@@ -18,15 +19,15 @@ function GoogleMark() {
 }
 
 const inputClass =
-  "px-3 py-2.5 rounded-[10px] border border-black/20 outline-none text-slate-900 bg-white";
+  "px-3 py-2.5 rounded-[10px] border border-black/20 outline-none text-sand-900 bg-white";
 
 const secondaryBtnClass =
-  "px-3 py-2.5 rounded-[10px] border border-black/20 bg-white text-slate-900 font-bold cursor-pointer";
+  "px-4 py-3 min-h-[48px] rounded-full border border-black/20 bg-white text-ink font-bold cursor-pointer";
 
 function primaryBtnClass(disabled: boolean): string {
   return [
-    "px-3 py-2.5 rounded-[10px] border-none text-white font-extrabold",
-    disabled ? "bg-black/25 cursor-not-allowed" : "bg-slate-900 cursor-pointer",
+    "px-4 py-3 min-h-[48px] rounded-full border-none text-white font-bold",
+    disabled ? "bg-black/25 cursor-not-allowed" : "bg-brand-700 hover:bg-brand-800 cursor-pointer",
   ].join(" ");
 }
 
@@ -138,8 +139,15 @@ export function AuthPage() {
   }
 
   return (
-    <div className="max-w-[min(420px,100vw-20px)] mx-auto my-10 p-4 bg-white rounded-xl border border-black/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.10)] text-slate-900">
-      <h2 className="m-0">{mode === "signin" ? "Sign in" : "Create account"}</h2>
+    <div className="min-h-screen bg-lace px-4 py-10">
+    <div className="max-w-[420px] mx-auto mb-6 flex flex-col items-center text-center gap-3">
+      <Wordmark className="text-2xl" />
+      <p className="m-0 font-display text-xl text-ink leading-snug">
+        Hidden corners, shared by travelers who actually went.
+      </p>
+    </div>
+    <div className="max-w-[420px] mx-auto p-5 bg-white rounded-card border border-black/[0.08] shadow-card text-ink">
+      <h2 className="m-0 text-lg font-semibold">{mode === "signin" ? "Sign in" : "Create account"}</h2>
 
       <button
         type="button"
@@ -151,7 +159,7 @@ export function AuthPage() {
         Continue with Google
       </button>
 
-      <div className="flex items-center gap-2 mt-3 text-xs text-slate-500" aria-hidden="true">
+      <div className="flex items-center gap-2 mt-3 text-xs text-sand-500" aria-hidden="true">
         <span className="flex-1 h-px bg-black/10" />
         or with email
         <span className="flex-1 h-px bg-black/10" />
@@ -188,7 +196,7 @@ export function AuthPage() {
         />
 
         {mode === "signup" && (
-          <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+          <label className="flex items-start gap-2 text-sm text-sand-700 cursor-pointer">
             <input
               type="checkbox"
               checked={isAdult}
@@ -200,7 +208,7 @@ export function AuthPage() {
         )}
 
         {mode === "signup" && (
-          <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+          <label className="flex items-start gap-2 text-sm text-sand-700 cursor-pointer">
             <input
               type="checkbox"
               checked={agreedToTerms}
@@ -213,7 +221,7 @@ export function AuthPage() {
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline text-slate-900"
+                className="underline text-sand-900"
               >
                 Terms of Service
               </a>
@@ -222,7 +230,7 @@ export function AuthPage() {
                 href="/guidelines"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline text-slate-900"
+                className="underline text-sand-900"
               >
                 Community Guidelines
               </a>
@@ -231,7 +239,7 @@ export function AuthPage() {
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline text-slate-900"
+                className="underline text-sand-900"
               >
                 Privacy Policy
               </a>
@@ -262,7 +270,7 @@ export function AuthPage() {
         </button>
       </form>
 
-      <div className="mt-2.5 text-xs opacity-75">
+      <div className="mt-2.5 text-xs text-muted">
         If you don't receive the confirmation email, check spam/junk.
       </div>
 
@@ -276,6 +284,7 @@ export function AuthPage() {
           Browse the map first
         </button>
       )}
+    </div>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ArrowClockwise, MapPin } from "@phosphor-icons/react";
+import { IconButton, PageHeader } from '../../components/ui';
 import { toast } from 'sonner';
 import { useConfirm, usePrompt } from '../../components/dialogContext';
 import { imgThumbnail } from '../../lib/imageTransforms';
@@ -168,43 +170,26 @@ export function AdminPage({ onBack }: AdminPageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 text-ink">
-      <header className="sticky top-0 z-10 flex items-center gap-3 px-5 py-3 bg-white border-b border-black/[0.08]">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-3 py-1.5 rounded-md border border-black/15 bg-white text-sm font-medium hover:bg-gray-50"
-        >
-          ← Back
-        </button>
-        <h1 className="text-lg font-bold">🛡️ Moderation</h1>
-        <div className="ml-auto flex items-center gap-2 text-xs text-gray-500">
-          {data && (
-            <>
-              <span>{data.reported.length} reported</span>
-              <span>·</span>
-              <span>{data.hidden.length} hidden</span>
-              <span>·</span>
-              <span>{data.reports.length} other reports</span>
-              <span>·</span>
-              <span>{data.hostelApplications.length} hostel applications</span>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={reload}
-            disabled={loading}
-            className="ml-2 px-3 py-1.5 rounded-md border border-black/15 bg-white text-xs font-medium disabled:opacity-50"
-          >
-            {loading ? 'Loading…' : 'Refresh'}
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-lace text-ink">
+      <PageHeader
+        onBack={onBack}
+        title="Moderation"
+        subtitle={
+          data
+            ? `${data.reported.length} reported · ${data.hidden.length} hidden · ${data.reports.length} other reports · ${data.hostelApplications.length} hostel applications`
+            : undefined
+        }
+        right={
+          <IconButton label={loading ? 'Loading…' : 'Refresh'} onClick={reload} disabled={loading}>
+            <ArrowClockwise size={20} />
+          </IconButton>
+        }
+      />
 
       <main className="px-5 py-6 max-w-6xl mx-auto">
         {error && (
           <div className="mb-4 px-3.5 py-3 rounded-[10px] bg-red-100 text-red-900 text-sm border border-red-200">
-            ❌ {error}
+            {error}
           </div>
         )}
 
@@ -278,17 +263,17 @@ interface SectionProps {
 function Section({ title, empty, pins, loading, renderActions }: SectionProps) {
   return (
     <section>
-      <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-3">
-        {title} {pins.length > 0 && <span className="text-gray-500">({pins.length})</span>}
+      <h2 className="text-sm font-bold uppercase tracking-wide text-sand-500 mb-3">
+        {title} {pins.length > 0 && <span className="text-sand-500">({pins.length})</span>}
       </h2>
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-32 rounded-xl bg-gray-200 animate-pulse" />
+            <div key={i} className="h-32 rounded-xl bg-sand-200 animate-pulse" />
           ))}
         </div>
       ) : pins.length === 0 ? (
-        <p className="text-sm text-gray-500 italic">{empty}</p>
+        <p className="text-sm text-sand-500 italic">{empty}</p>
       ) : (
         <div className="space-y-3">
           {pins.map((pin) => (
@@ -315,18 +300,18 @@ function PinCard({ pin, actions }: PinCardProps) {
           alt=""
           loading="lazy"
           decoding="async"
-          className="w-20 h-20 rounded-lg object-cover bg-gray-100 flex-shrink-0"
+          className="w-20 h-20 rounded-lg object-cover bg-sand-100 flex-shrink-0"
         />
       ) : (
-        <div className="w-20 h-20 rounded-lg bg-gray-100 flex items-center justify-center text-2xl flex-shrink-0">
-          📍
+        <div className="w-20 h-20 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center flex-shrink-0">
+          <MapPin size={28} aria-hidden="true" />
         </div>
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="font-semibold text-sm truncate">{pin.title}</h3>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-sand-500 mt-0.5">
               {pin.category} · by {pin.authorLabel} · {pin.reportCount} report
               {pin.reportCount === 1 ? '' : 's'}
             </p>
@@ -334,14 +319,14 @@ function PinCard({ pin, actions }: PinCardProps) {
           <div className="flex-shrink-0">{actions}</div>
         </div>
         {pin.description && (
-          <p className="text-xs text-gray-700 mt-1.5 line-clamp-2">{pin.description}</p>
+          <p className="text-xs text-sand-700 mt-1.5 line-clamp-2">{pin.description}</p>
         )}
         {pin.recentReports.length > 0 && (
           <ul className="mt-2 space-y-1">
             {pin.recentReports.map((r, i) => (
               <li
                 key={i}
-                className="text-xs text-gray-600 italic before:content-['—_'] before:text-gray-500"
+                className="text-xs text-sand-600 italic before:content-['—_'] before:text-sand-500"
               >
                 {r.reason || '(no reason given)'}
               </li>
@@ -365,28 +350,28 @@ function ReportsSection({
   const btn = 'px-3 py-1.5 rounded-md text-xs font-semibold';
   return (
     <section className="mt-8">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-3">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-sand-500 mb-3">
         Comments and profiles {reports.length > 0 && <span>({reports.length})</span>}
       </h2>
       {loading ? (
-        <div className="h-24 rounded-xl bg-gray-200 animate-pulse" />
+        <div className="h-24 rounded-xl bg-sand-200 animate-pulse" />
       ) : reports.length === 0 ? (
-        <p className="text-sm text-gray-500 italic">No open reports on comments or profiles.</p>
+        <p className="text-sm text-sand-500 italic">No open reports on comments or profiles.</p>
       ) : (
         <ul className="space-y-3">
           {reports.map((r) => (
             <li key={r.id} className="bg-white rounded-xl border border-black/[0.08] p-3 shadow-sm">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-sand-500">
                     {r.targetType === 'comment' ? 'Comment' : 'Profile'} by {r.targetUserLabel}
                     {r.pinTitle && <> on “{r.pinTitle}”</>} · reported by {r.reporterLabel} ·{' '}
                     {new Date(r.createdAt).toLocaleDateString()}
                   </p>
                   {r.commentBody && (
-                    <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap break-words">{r.commentBody}</p>
+                    <p className="text-sm text-sand-900 mt-1 whitespace-pre-wrap break-words">{r.commentBody}</p>
                   )}
-                  <p className="text-xs text-gray-600 italic mt-1.5">— {r.reason}</p>
+                  <p className="text-xs text-sand-600 italic mt-1.5">— {r.reason}</p>
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   <button type="button" onClick={() => onAction(r, 'dismiss')} className={`${btn} border border-black/15 bg-white`}>
@@ -424,16 +409,16 @@ function HostelApplicationsSection({
   const btn = 'px-3 py-1.5 rounded-md text-xs font-semibold';
   return (
     <section className="mt-8">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-1">
+      <h2 className="text-sm font-bold uppercase tracking-wide text-sand-500 mb-1">
         Hostel applications {applications.length > 0 && <span>({applications.length})</span>}
       </h2>
-      <p className="text-xs text-gray-500 mb-3">
+      <p className="text-xs text-sand-500 mb-3">
         Check the website is a real hostel in that city and that the applicant can be reached through it before approving.
       </p>
       {loading ? (
-        <div className="h-24 rounded-xl bg-gray-200 animate-pulse" />
+        <div className="h-24 rounded-xl bg-sand-200 animate-pulse" />
       ) : applications.length === 0 ? (
-        <p className="text-sm text-gray-500 italic">No hostel applications waiting.</p>
+        <p className="text-sm text-sand-500 italic">No hostel applications waiting.</p>
       ) : (
         <ul className="space-y-3">
           {applications.map((a) => (
@@ -443,7 +428,7 @@ function HostelApplicationsSection({
                   <p className="text-sm font-semibold m-0">
                     {a.hostelName} · {a.city}
                   </p>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="text-xs text-sand-500 mt-0.5">
                     by {a.applicantLabel} · {new Date(a.createdAt).toLocaleDateString()}
                   </p>
                   <p className="text-xs mt-1.5 break-all">
@@ -455,7 +440,7 @@ function HostelApplicationsSection({
                       </>
                     )}
                   </p>
-                  {a.message && <p className="text-xs text-gray-700 mt-1.5 whitespace-pre-wrap">{a.message}</p>}
+                  {a.message && <p className="text-xs text-sand-700 mt-1.5 whitespace-pre-wrap">{a.message}</p>}
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   <button type="button" onClick={() => onDecide(a, 'reject')} className={`${btn} border border-black/15 bg-white`}>

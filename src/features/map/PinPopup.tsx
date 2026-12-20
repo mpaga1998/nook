@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { ArrowSquareOut, Clock, FolderSimple, Heart, HeartBreak, Lightbulb, MapPin, NavigationArrow, PencilSimple, Flag, ShareNetwork, Star, CheckCircle, ListBullets, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
 import { reportPin } from "../pins/pinApi";
 import { track } from '../../lib/analytics';
 import { PinComments } from "../pins/PinComments";
-import { categoryEmoji, MOBILE_BREAKPOINT } from "./mapConstants";
+import { MOBILE_BREAKPOINT } from "./mapConstants";
+import { CategoryIcon } from "../../components/ui";
 import { getMapsUrl } from "../../lib/mapsUtils";
 import { imgPopup } from "../../lib/imageTransforms";
 import { promptSignIn } from "../../lib/guest";
@@ -65,8 +67,13 @@ const SOCIAL_PLATFORM_LABEL: Record<string, string> = {
 // Shared pill-button class. Accepts an extra string to compose variants
 // (e.g. tip button uses a yellow palette). Kept as a helper so the class
 // list doesn't need to be repeated on every button.
+/** Seed credits already start with "Photo:"; the popup adds its own label. */
+function creditText(credit: string) {
+  return credit.replace(/^\s*photo:\s*/i, "");
+}
+
 function pillBtnClass(extra = "") {
-  return `flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border border-black/[0.18] bg-white cursor-pointer font-extrabold text-ink text-[13px] outline-none ${extra}`;
+  return `flex-[1_1_100px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-full border border-black/[0.12] bg-white hover:bg-sand-50 cursor-pointer font-semibold text-ink text-[13px] outline-none transition-colors ${extra}`;
 }
 
 /**
@@ -137,14 +144,17 @@ export function PinPopup({
         </div>
       )}
       {pin.imageUrls && pin.imageUrls.length > 0 && pin.photoCredit && (
-        <p className="m-0 px-3 pt-1 text-[11px] leading-tight text-slate-600 truncate" title={`Photo: ${pin.photoCredit}`}>
-          Photo: {pin.photoCredit}
+        <p className="m-0 px-3 pt-1 text-[11px] leading-tight text-sand-600 truncate" title={`Photo: ${creditText(pin.photoCredit)}`}>
+          Photo: {creditText(pin.photoCredit)}
         </p>
       )}
 
       <div className="p-3 overflow-y-auto flex-1 break-words">
-        <div className={`font-extrabold mb-1.5 ${isMobile ? "text-[15px]" : "text-base"}`}>
-          {categoryEmoji(pin.category)} {pin.title}
+        <div className={`flex items-start gap-2 font-display mb-1.5 leading-snug ${isMobile ? "text-[17px]" : "text-lg"}`}>
+          <span className="mt-0.5 w-7 h-7 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            <CategoryIcon category={pin.category} size={16} weight="bold" />
+          </span>
+          <span className="min-w-0">{pin.title}</span>
         </div>
 
         <div className="text-[13px] opacity-90 mb-2.5">
@@ -156,21 +166,21 @@ export function PinPopup({
         </div>
 
         {(pin.address || pin.bestTime) && (
-          <div className="grid gap-1 mb-2.5 text-xs text-slate-700">
-            {pin.address && <div>📍 {pin.address}</div>}
-            {pin.bestTime && <div>🕒 Best time: {pin.bestTime}</div>}
+          <div className="grid gap-1 mb-2.5 text-xs text-sand-700">
+            {pin.address && <div className="flex items-start gap-1.5"><MapPin size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{pin.address}</div>}
+            {pin.bestTime && <div className="flex items-start gap-1.5"><Clock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />Best time: {pin.bestTime}</div>}
           </div>
         )}
 
         {!isItineraryPin && !isMyMapPin && pin.bookmarkCount > 0 && (
-          <p className="m-0 mb-2.5 text-xs font-semibold text-brand-700">
-            ⭐ Saved by {pin.bookmarkCount} {pin.bookmarkCount === 1 ? "traveler" : "travelers"}
+          <p className="m-0 mb-2.5 text-xs font-semibold text-brand-700 flex items-center gap-1">
+            <Star size={14} weight="fill" aria-hidden="true" />Saved by {pin.bookmarkCount} {pin.bookmarkCount === 1 ? "traveler" : "travelers"}
           </p>
         )}
 
         {listPicker && !isItineraryPin && (
-          <label className="flex items-center gap-2 mb-2.5 text-xs font-semibold text-slate-700">
-            <span aria-hidden="true">🗂️</span>
+          <label className="flex items-center gap-2 mb-2.5 text-xs font-semibold text-sand-700">
+            <FolderSimple size={16} aria-hidden="true" />
             <span className="sr-only">Trip list</span>
             <select
               aria-label="Trip list"
@@ -194,12 +204,12 @@ export function PinPopup({
 
         <div className="flex gap-2 flex-wrap mb-2.5">
           {isMyMapPin ? (
-            <span className="px-2 py-1 rounded-full bg-brand/15 text-brand-700 text-xs font-semibold">
-              ⭐ My Map
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-brand/15 text-brand-700 text-xs font-semibold">
+              <Star size={14} weight="fill" aria-hidden="true" />My Map
             </span>
           ) : isItineraryPin ? (
-            <span className="px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-800 text-xs font-semibold">
-              📋 From your itinerary
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-800 text-xs font-semibold">
+              <ListBullets size={14} aria-hidden="true" />From your itinerary
             </span>
           ) : pin.createdByHandle ? (
             // 5.1: when the author has a handle, the attribution is a link
@@ -213,15 +223,25 @@ export function PinPopup({
               }}
               className="px-2 py-1 rounded-full bg-brand/10 text-xs cursor-pointer border-none hover:bg-brand/20 transition-colors"
             >
-              {pin.createdByType === "hostel"
-                ? `✓ Recommended by ${pin.createdByLabel} (verified hostel)`
-                : `Pinned by ${pin.createdByLabel}`}
+              {pin.createdByType === "hostel" ? (
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle size={14} weight="fill" className="text-brand-700" aria-hidden="true" />
+                  Recommended by {pin.createdByLabel} (verified hostel)
+                </span>
+              ) : (
+                `Pinned by ${pin.createdByLabel}`
+              )}
             </button>
           ) : (
             <span className="px-2 py-1 rounded-full bg-brand/10 text-xs">
-              {pin.createdByType === "hostel"
-                ? `✓ Recommended by ${pin.createdByLabel} (verified hostel)`
-                : `Pinned by ${pin.createdByLabel}`}
+              {pin.createdByType === "hostel" ? (
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle size={14} weight="fill" className="text-brand-700" aria-hidden="true" />
+                  Recommended by {pin.createdByLabel} (verified hostel)
+                </span>
+              ) : (
+                `Pinned by ${pin.createdByLabel}`
+              )}
             </span>
           )}
 
@@ -232,15 +252,16 @@ export function PinPopup({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="inline-block max-w-full truncate px-2 py-1 rounded-full bg-black/[0.05] text-xs text-slate-600 no-underline hover:bg-black/[0.1] transition-colors"
+              className="inline-block max-w-full truncate px-2 py-1 rounded-full bg-black/[0.05] text-xs text-sand-600 no-underline hover:bg-black/[0.1] transition-colors"
               title="View the original post"
             >
               via {SOCIAL_PLATFORM_LABEL[pin.sourcePlatform ?? ''] ?? 'social'}
-              {pin.sourceAuthor ? ` · @${pin.sourceAuthor}` : ''}{' ↗'}
+              {pin.sourceAuthor ? ` · @${pin.sourceAuthor}` : ''}
+              <ArrowSquareOut size={12} className="inline ml-1 align-[-1px]" aria-hidden="true" />
             </a>
           )}
           {!pin.sourceUrl && pin.sourcePlatform && (
-            <span className="inline-block max-w-full truncate px-2 py-1 rounded-full bg-black/[0.05] text-xs text-slate-600">
+            <span className="inline-block max-w-full truncate px-2 py-1 rounded-full bg-black/[0.05] text-xs text-sand-600">
               via {SOCIAL_PLATFORM_LABEL[pin.sourcePlatform] ?? 'social'}
               {pin.sourceAuthor ? ` · @${pin.sourceAuthor}` : ''}
             </span>
@@ -252,8 +273,9 @@ export function PinPopup({
             <button
               onClick={(e) => { e.stopPropagation(); onReact?.("like"); }}
               className={pillBtnClass()}
+              aria-label={`Like (${pin.likesCount})`}
             >
-              ❤️ <span className="ml-1">{pin.likesCount}</span>
+              <Heart size={18} className="text-peach-700" aria-hidden="true" /> <span>{pin.likesCount}</span>
             </button>
           )}
 
@@ -266,16 +288,16 @@ export function PinPopup({
               aria-label="Not for me"
               title="Not for me"
             >
-              💔
+              <HeartBreak size={18} aria-hidden="true" />
             </button>
           )}
 
           {pin.tips && pin.tips.length > 0 && (
             <button
               onClick={(e) => { e.stopPropagation(); onShowTips(pin.tips ?? []); }}
-              className={pillBtnClass("!bg-amber-50 !text-amber-700 flex-[1_1_140px]")}
+              className={pillBtnClass("!bg-amber-50 !border-amber-200 !text-amber-900 flex-[1_1_140px]")}
             >
-              💡 Tips ({pin.tips.length})
+              <Lightbulb size={18} aria-hidden="true" /> Tips ({pin.tips.length})
             </button>
           )}
 
@@ -294,11 +316,12 @@ export function PinPopup({
               }}
               disabled={saveToMyMapBusy}
               aria-label={isSavedOnMyMap ? "Saved to My Map" : "Save to My Map"}
-              className={`flex-[1_1_100px] px-2.5 py-2 rounded-[10px] border-2 font-extrabold text-[13px] outline-none transition-all ${
+              className={`flex-[1_1_100px] inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-full border-2 font-semibold text-[13px] outline-none transition-all ${
                 saveToMyMapBusy ? "cursor-wait" : isSavedOnMyMap ? "cursor-default" : "cursor-pointer"
-              } ${isSavedOnMyMap ? "border-brand bg-brand-700 text-white" : "border-brand bg-white text-ink"}`}
+              } ${isSavedOnMyMap ? "border-brand-700 bg-brand-50 text-brand-800" : "border-brand-700 bg-brand-700 text-white hover:bg-brand-800"}`}
             >
-              {saveToMyMapBusy ? "⏳" : isSavedOnMyMap ? "⭐ Saved" : "⭐ My Map"}
+              <Star size={18} weight={isSavedOnMyMap ? "fill" : "bold"} aria-hidden="true" className={saveToMyMapBusy ? "animate-pulse" : ""} />
+              {saveToMyMapBusy ? "Saving…" : isSavedOnMyMap ? "Saved" : "Save"}
             </button>
           )}
 
@@ -309,7 +332,7 @@ export function PinPopup({
             }}
             className={pillBtnClass("flex-[1_1_120px]")}
           >
-            📍 Maps
+            <NavigationArrow size={18} aria-hidden="true" /> Directions
           </button>
 
           {!isItineraryPin && !isMyMapPin && (
@@ -318,7 +341,7 @@ export function PinPopup({
               onClick={(e) => { e.stopPropagation(); void sharePin(pin); }}
               className={pillBtnClass()}
             >
-              🔗 Share
+              <ShareNetwork size={18} aria-hidden="true" /> Share
             </button>
           )}
 
@@ -328,16 +351,17 @@ export function PinPopup({
               onClick={(e) => { e.stopPropagation(); onRequestEdit(); }}
               className={pillBtnClass()}
             >
-              ✏️ Edit
+              <PencilSimple size={18} aria-hidden="true" /> Edit
             </button>
           )}
 
           {!isItineraryPin && !isMyMapPin && isOwnPin && (
             <button
               onClick={(e) => { e.stopPropagation(); onRequestDelete?.(); }}
-              className="px-2.5 py-2 rounded-[10px] border-none bg-red-600 text-white cursor-pointer font-extrabold outline-none"
+              className={pillBtnClass("!flex-none !text-red-700 hover:!bg-red-50")}
+              aria-label="Delete"
             >
-              Delete
+              <Trash size={18} aria-hidden="true" /> Delete
             </button>
           )}
 
@@ -350,10 +374,10 @@ export function PinPopup({
                 else setReportDialogOpen(true);
               }}
               disabled={reportBusy}
-              className="px-2.5 py-2 rounded-[10px] border border-black/[0.12] bg-white text-slate-400 hover:text-slate-600 cursor-pointer text-[12px] font-semibold outline-none flex-none"
+              className="inline-flex items-center gap-1 px-2.5 py-2 min-h-[40px] rounded-full border-none bg-transparent text-sand-500 hover:text-sand-700 cursor-pointer text-[12px] font-semibold outline-none flex-none"
               title="Report this pin"
             >
-              🚩 Report
+              <Flag size={14} aria-hidden="true" /> Report
             </button>
           )}
         </div>

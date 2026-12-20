@@ -1,4 +1,5 @@
 import type { TripList } from "./tripListsApi";
+import { PencilSimple, Sparkle, Trash } from "@phosphor-icons/react";
 
 type Props = {
   lists: ReadonlyArray<TripList>;
@@ -14,7 +15,7 @@ type Props = {
 };
 
 const chip =
-  "shrink-0 px-3 py-1.5 rounded-full border text-[13px] font-semibold cursor-pointer whitespace-nowrap min-h-[34px] shadow-[0_2px_8px_rgba(0,0,0,0.08)]";
+  "shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-[13px] font-semibold cursor-pointer whitespace-nowrap min-h-[34px] shadow-[0_2px_8px_rgba(0,0,0,0.08)]";
 
 /**
  * Batch 10: My Map's trip lists ("Lisbon, March"). Picking a list shows only
@@ -55,10 +56,10 @@ export function TripListBar({
             onClick={() => onSelect(l.id === selectedListId ? null : l.id)}
             className={pill(l.id === selectedListId)}
           >
-            🗂️ {l.name} · {counts.get(l.id) ?? 0}
+            {l.name} · {counts.get(l.id) ?? 0}
           </button>
         ))}
-        <button type="button" onClick={onCreate} className={`${chip} bg-white/95 border-dashed border-black/[0.25] text-slate-700`}>
+        <button type="button" onClick={onCreate} className={`${chip} bg-white/95 border-dashed border-black/[0.25] text-sand-700`}>
           ＋ New list
         </button>
       </div>
@@ -72,20 +73,20 @@ export function TripListBar({
             aria-label={`Plan a trip from ${selected.name}`}
             className={`${chip} bg-white border-brand text-ink disabled:opacity-60 disabled:cursor-not-allowed`}
           >
-            ✨ Plan a trip
+            <Sparkle size={14} aria-hidden="true" /> Plan a trip
           </button>
           <button type="button" onClick={() => onRename(selected)} className={pill(false)} aria-label={`Rename ${selected.name}`}>
-            ✏️ Rename
+            <PencilSimple size={14} aria-hidden="true" /> Rename
           </button>
           <button type="button" onClick={() => onDelete(selected)} className={pill(false)} aria-label={`Delete ${selected.name}`}>
-            🗑️ Delete
+            <Trash size={14} aria-hidden="true" /> Delete
           </button>
         </div>
       )}
 
       {selected && selectedCount === 0 && (
-        <p className="m-0 self-start px-3 py-2 rounded-xl bg-white/95 text-xs text-slate-700 shadow-[0_2px_8px_rgba(0,0,0,0.08)] pointer-events-auto">
-          This list is empty. Open a saved place, or ⭐ save a pin, and pick “{selected.name}” under 🗂️.
+        <p className="m-0 self-start px-3 py-2 rounded-xl bg-white/95 text-xs text-sand-700 shadow-[0_2px_8px_rgba(0,0,0,0.08)] pointer-events-auto">
+          This list is empty. Open a saved place, or save a pin, and pick “{selected.name}” in its trip list menu.
         </p>
       )}
     </div>

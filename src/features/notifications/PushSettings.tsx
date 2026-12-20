@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Bell } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import {
   currentSubscription,
@@ -55,7 +56,7 @@ export function PushSettings() {
         await enablePush();
         setEnabled(true);
         track('push_enabled');
-        toast.success('🔔 Push notifications are on.');
+        toast.success('Push notifications are on.');
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't change notifications.");
@@ -78,10 +79,10 @@ export function PushSettings() {
   return (
     <section aria-labelledby="push-heading" className="mb-4 bg-white rounded-2xl border border-black/[0.08] shadow-sm p-4">
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="text-xl leading-none mt-0.5">🔔</span>
+        <Bell size={22} className="text-brand-700 shrink-0 mt-0.5" aria-hidden="true" />
         <div className="flex-1 min-w-0">
           <h2 id="push-heading" className="m-0 text-sm font-semibold text-ink">Push notifications</h2>
-          <p className="m-0 mt-0.5 text-xs text-slate-600 leading-relaxed">
+          <p className="m-0 mt-0.5 text-xs text-sand-600 leading-relaxed">
             {support === 'ok'
               ? enabled
                 ? 'On for this device.'
@@ -98,7 +99,7 @@ export function PushSettings() {
             onClick={() => void toggle()}
             disabled={busy}
             className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border-none cursor-pointer min-h-[32px] disabled:opacity-60 ${
-              enabled ? 'bg-brand-700 text-white' : 'bg-gray-100 text-ink'
+              enabled ? 'bg-brand-700 text-white' : 'bg-sand-100 text-ink'
             }`}
           >
             {busy ? '…' : enabled ? 'On' : 'Turn on'}
@@ -110,7 +111,7 @@ export function PushSettings() {
         <fieldset className="mt-3 border-none p-0 m-0 grid gap-2">
           <legend className="sr-only">Notify me about</legend>
           {KINDS.map((k) => (
-            <label key={k.key} className="flex items-center gap-2 text-sm text-slate-800 cursor-pointer">
+            <label key={k.key} className="flex items-center gap-2 text-sm text-sand-800 cursor-pointer">
               <input
                 type="checkbox"
                 checked={prefs[k.key]}
