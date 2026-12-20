@@ -29,9 +29,13 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   // Keep the latest resolver in a ref so stray keydown handlers that fire
   // after state resets don't resolve a stale promise.
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
+  // The dialog's Cancel button autofocuses before the focus trap can note
+  // the opener, so remember it here and hand focus back on close.
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const confirm: ConfirmFn = useCallback((opts) => {
     return new Promise<boolean>((resolve) => {
+      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       resolverRef.current = resolve;
       setPending({ opts, resolve });
     });
@@ -40,8 +44,14 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const close = useCallback((value: boolean) => {
     const resolver = resolverRef.current;
     resolverRef.current = null;
+    const opener = openerRef.current;
+    openerRef.current = null;
     setPending(null);
     resolver?.(value);
+    // After the dialog unmounts: back to whatever opened it, if still on screen.
+    window.setTimeout(() => {
+      if (opener && document.contains(opener)) opener.focus();
+    }, 0);
   }, []);
 
   return (

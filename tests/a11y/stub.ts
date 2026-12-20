@@ -41,6 +41,8 @@ const profile = {
 export async function stubSupabase(page: Page, signedIn: boolean, tables: Record<string, unknown[]> = {}) {
   // Answer the measurement banner up front; the consent test clears it again.
   await page.addInitScript(() => localStorage.setItem('nook_consent_v1', 'essential'));
+  // Skip the first-run tour on the map; the tour test clears this again.
+  await page.addInitScript(() => localStorage.setItem('nook_tour_done', '1'));
   if (signedIn) {
     await page.addInitScript(
       ([key, session]) => localStorage.setItem(key, session),

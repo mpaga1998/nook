@@ -689,7 +689,7 @@ export function MapView({
         }
       `}</style>
 
-      <div className="flex flex-col h-screen">
+      <div className="flex flex-col h-full">
         <FilterBar
           onBack={onBack}
           onLogoClick={() => {

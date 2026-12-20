@@ -9,8 +9,10 @@
 import { test, expect } from '@playwright/test';
 import { stubSupabase } from './stub';
 
-const home = (page: import('@playwright/test').Page) =>
-  page.getByRole('button', { name: /Where next/i });
+/** Signed in, home is the map. */
+const home = (page: import('@playwright/test').Page) => page.getByText(/quiet here/);
+const tab = (page: import('@playwright/test').Page, name: string) =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp(`^${name}`) });
 
 test.describe('routing: signed in', () => {
   test.beforeEach(async ({ page }) => {
@@ -28,48 +30,57 @@ test.describe('routing: signed in', () => {
     await expect(page.getByText(/haven't shared any pins|No pins yet/)).toBeVisible();
   });
 
-  test('browser back and forward move between pages', async ({ page }) => {
+  test('home is the map, and the tab bar moves between tabs', async ({ page }) => {
     await page.goto('/');
+    await expect(page).toHaveURL(/\/map$/);
     await home(page).waitFor();
-    await page.getByRole('button', { name: /feed/i }).first().click();
+    await tab(page, 'Feed').click();
+    await expect(page).toHaveURL(/\/feed$/);
+    await expect(page.getByRole('heading', { name: 'Feed', exact: true }).first()).toBeVisible();
+    await tab(page, 'Plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
+    await tab(page, 'Profile').click();
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(tab(page, 'Profile')).toHaveAttribute('aria-current', 'page');
+    await tab(page, 'Explore').click();
+    await expect(page).toHaveURL(/\/map$/);
+    await expect(home(page)).toBeVisible();
+  });
+
+  test('browser back and forward move between tabs', async ({ page }) => {
+    await page.goto('/map');
+    await home(page).waitFor();
+    await tab(page, 'Feed').click();
     await expect(page).toHaveURL(/\/feed$/);
     await page.getByRole('button', { name: 'Explore the map' }).click();
     await expect(page).toHaveURL(/\/map$/);
-    await expect(page.getByText(/quiet here/)).toBeVisible();
+    await expect(home(page)).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/feed$/);
     await expect(page.getByRole('heading', { name: 'Feed', exact: true }).first()).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(home(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/map$/);
     await page.goForward();
     await expect(page).toHaveURL(/\/feed$/);
   });
 
   test('in-page Back returns to the previous page', async ({ page }) => {
-    await page.goto('/feed');
-    await page.getByRole('button', { name: 'Explore the map' }).click();
-    await expect(page).toHaveURL(/\/map$/);
-    // The feed stays on screen while the map chunk loads; wait for the map.
-    await page.getByText(/quiet here/).waitFor();
+    await page.goto('/me');
+    await page.getByRole('button', { name: /Notifications/ }).click();
+    await expect(page).toHaveURL(/\/notifications$/);
+    await page.getByText('No notifications yet').waitFor();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await expect(page).toHaveURL(/\/feed$/);
+    await expect(page).toHaveURL(/\/me$/);
   });
 
-  test('in-page Back on a deep link goes home', async ({ page }) => {
+  test('in-page Back on a deep link goes home (the map)', async ({ page }) => {
     await page.goto('/notifications');
     await page.getByText('No notifications yet').waitFor();
     await page.getByRole('button', { name: /back/i }).first().click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(home(page)).toBeVisible();
-  });
-
-  test('home has an Open map button', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Open map' }).click();
     await expect(page).toHaveURL(/\/map$/);
-    await expect(page.getByText(/quiet here/)).toBeVisible();
+    await expect(home(page)).toBeVisible();
   });
 
   test('a saved trip opens on its map with places grouped by day', async ({ page }) => {

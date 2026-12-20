@@ -1,7 +1,7 @@
 // B4: nook's custom pin mark.
 //
 // The pin body is the teardrop-and-needle mark from the nook logo (the same
-// paths as the compass icon on InitialPage), filled with a tone that says who
+// paths as src/theme/logo.ts), filled with a tone that says who
 // made the pin, with a white disc in the head that carries the category
 // emoji. Each tone × category combination is drawn once to a canvas and
 // registered as a Mapbox image, so the GL symbol layer just picks one by id.

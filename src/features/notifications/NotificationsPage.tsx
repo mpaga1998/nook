@@ -118,7 +118,7 @@ export function NotificationsPage({ onBack, onOpenMap }: NotificationsPageProps)
   );
 
   return (
-    <div className="min-h-screen bg-lace text-ink">
+    <div className="min-h-full bg-lace text-ink">
       <PageHeader
         onBack={onBack}
         title={

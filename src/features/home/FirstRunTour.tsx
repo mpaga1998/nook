@@ -9,7 +9,7 @@ const STEPS: Step[] = [
     icon: <MapTrifold size={20} aria-hidden="true" />,
     title: "Browse the map",
     body: "Every pin is a corner a traveler actually went to. Tap one for tips, photos and how to get there.",
-    cta: "Show me the map",
+    cta: "Start exploring",
   },
   {
     icon: <Star size={20} aria-hidden="true" />,
@@ -51,7 +51,7 @@ export function FirstRunTour({
   return (
     <section
       aria-label="Getting started"
-      className="w-full max-w-[380px] bg-white/80 border border-dusk/10 rounded-2xl p-4 flex flex-col gap-2"
+      className="w-full max-w-[380px] bg-white border border-dusk/10 rounded-2xl shadow-card p-4 flex flex-col gap-2"
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-dusk">
