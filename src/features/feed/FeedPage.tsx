@@ -26,7 +26,7 @@ import { CategoryIcon } from '../../components/ui';
  */
 
 interface FeedPageProps {
-  onBack: () => void;
+  onBack?: () => void;
   /** Open the map view (no specific pin centering yet). */
   onOpenMap: () => void;
 }
@@ -76,7 +76,7 @@ export function FeedPage({ onBack, onOpenMap }: FeedPageProps) {
   }, [loadInitial]);
 
   return (
-    <div className="min-h-screen bg-lace text-ink">
+    <div className="min-h-full bg-lace text-ink">
       <PageHeader
         onBack={onBack}
         title="Feed"

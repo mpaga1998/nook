@@ -65,43 +65,52 @@ test.describe('axe: signed out', () => {
 });
 
 test.describe('axe: signed in', () => {
-  test('home', async ({ page }) => {
+  test('map is home, with the first-run tour', async ({ page }) => {
     await stubSupabase(page, true);
+    await page.addInitScript(() => localStorage.removeItem('nook_tour_done'));
     await page.goto('/');
-    await page.getByRole('button', { name: /Where next/i }).waitFor();
-    await expectNoSeriousViolations(page, 'home');
+    await expect(page).toHaveURL(/\/map$/);
+    await page.getByRole('region', { name: 'Getting started' }).waitFor();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    await expectNoSeriousViolations(page, 'map home + tour');
   });
 
-  test('profile menu', async ({ page }) => {
+  test('profile tab', async ({ page }) => {
     await stubSupabase(page, true);
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Open profile' }).click();
-    await page.getByRole('button', { name: /Profile Info/ }).waitFor();
-    await expectNoSeriousViolations(page, 'profile menu');
+    await page.goto('/map');
+    await page.getByRole('link', { name: 'Profile' }).click();
+    await expect(page).toHaveURL(/\/me$/);
+    await page.getByRole('button', { name: /Profile info/ }).waitFor();
+    await expectNoSeriousViolations(page, 'profile tab');
   });
 
   test('profile info and my places', async ({ page }) => {
     await stubSupabase(page, true);
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Open profile' }).click();
-    await page.getByRole('button', { name: /Profile Info/ }).click();
+    await page.goto('/me');
+    await page.getByRole('button', { name: /Profile info/ }).click();
     await page.getByRole('button', { name: /Delete account/i }).waitFor();
     await expectNoSeriousViolations(page, 'profile info');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: /My places/ }).click();
+    await page.getByRole('button', { name: 'Back' }).waitFor();
+    await expectNoSeriousViolations(page, 'my places');
   });
 
-  test('trip planner', async ({ page }) => {
+  test('plan tab and trip planner', async ({ page }) => {
     await stubSupabase(page, true);
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Find your nook' }).last().click();
-    await page.getByRole('dialog').or(page.getByText(/where|destination/i).first()).first().waitFor();
+    await page.goto('/plan');
+    await page.getByRole('heading', { name: 'My saved trips' }).waitFor();
+    await expectNoSeriousViolations(page, 'plan tab');
+    await page.getByRole('button', { name: 'Start a new plan' }).click();
+    await page.getByRole('dialog').first().waitFor();
     await page.waitForTimeout(500);
     await expectNoSeriousViolations(page, 'trip planner');
   });
 
   test('dialogs trap focus and close on Escape', async ({ page }) => {
     await stubSupabase(page, true);
-    await page.goto('/');
-    const opener = page.getByRole('button', { name: 'Sign out' });
+    await page.goto('/me');
+    const opener = page.getByRole('button', { name: /Sign out/ });
     await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Sign out?' });
     await expect(dialog).toBeVisible();
@@ -170,8 +179,7 @@ test.describe('axe: signed in', () => {
         created_at: '2026-12-05T10:00:00Z', list_id: 'aaaaaaaa-0000-4000-8000-000000000001',
       }],
     });
-    await page.goto('/feed');
-    await page.getByRole('button', { name: 'Explore the map' }).click();
+    await page.goto('/map');
     await page.getByRole('button', { name: 'Filters' }).click();
     await page.getByRole('button', { name: /My Map/ }).first().click();
     await page.keyboard.press('Escape');
@@ -183,10 +191,7 @@ test.describe('axe: signed in', () => {
 
   test('map overlay', async ({ page }) => {
     await stubSupabase(page, true);
-    // Home reaches the map through search (Mapbox geocoding, stubbed out
-    // here), so enter it from the feed's "Explore the map" button instead.
-    await page.goto('/feed');
-    await page.getByRole('button', { name: 'Explore the map' }).click();
+    await page.goto('/map');
     await page.getByText(/quiet here/).waitFor();
     await expectNoSeriousViolations(page, 'map');
   });

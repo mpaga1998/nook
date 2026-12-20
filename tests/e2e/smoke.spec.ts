@@ -125,21 +125,20 @@ test.describe('authenticated flows', () => {
     await page.getByPlaceholder('Email').fill(E2E_EMAIL!);
     await page.getByPlaceholder('Password').fill(E2E_PASSWORD!);
     await page.getByRole('button', { name: /^sign in$/i }).click();
-    // Post-signin lands on InitialPage which renders the "nook" wordmark
-    // as an h1 and the "Where next?" CTA — wait for the CTA so we know
-    // the page is interactive, not just rendered.
-    await expect(page.getByRole('button', { name: /where next/i })).toBeVisible({
+    // Post-signin lands on the map (home) with the main tab bar.
+    await expect(page).toHaveURL(/\/map$/, { timeout: 15_000 });
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({
       timeout: 15_000,
     });
   }
 
-  test('sign in lands on the home page with CTA visible', async ({ page }) => {
+  test('sign in lands on the map with the tab bar', async ({ page }) => {
     await signIn(page);
   });
 
-  test('feed link from home navigates to /feed', async ({ page }) => {
+  test('Feed tab navigates to /feed', async ({ page }) => {
     await signIn(page);
-    await page.getByRole('button', { name: /feed/i }).first().click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Feed/ }).click();
     await expect(page).toHaveURL(/\/feed$/);
     // The feed page header reads "Feed" (case-sensitive in the UI).
     await expect(page.getByRole('heading', { name: 'Feed' })).toBeVisible({
@@ -147,19 +146,14 @@ test.describe('authenticated flows', () => {
     });
   });
 
-  test('notifications bell from home navigates to /notifications', async ({ page }) => {
+  test('Profile tab leads to /notifications', async ({ page }) => {
     await signIn(page);
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Profile/ }).click();
     await page.getByRole('button', { name: /notifications/i }).click();
     await expect(page).toHaveURL(/\/notifications$/);
     await expect(page.getByRole('heading', { name: /notifications/i })).toBeVisible({
       timeout: 10_000,
     });
-  });
-
-  test('"Where next?" expands a search bar', async ({ page }) => {
-    await signIn(page);
-    await page.getByRole('button', { name: /where next/i }).click();
-    await expect(page.getByPlaceholder(/search location/i)).toBeVisible();
   });
 });
 

@@ -35,9 +35,9 @@ const TRIP_TYPE_LABELS: Record<string, string> = {
 
 // Shared action-button classes. Copy = neutral, Delete = destructive red.
 const copyBtnClass =
-  'flex-1 px-3 py-2 rounded-lg border border-black/[0.18] bg-white hover:bg-sand-100 cursor-pointer text-[13px] font-semibold text-ink transition-colors';
+  'flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-black/[0.18] bg-white hover:bg-sand-100 cursor-pointer text-[13px] font-semibold text-ink transition-colors';
 const deleteBtnClass =
-  'flex-1 px-3 py-2 rounded-lg border border-red-100 bg-red-50 hover:bg-red-100 cursor-pointer text-[13px] font-semibold text-red-600 transition-colors';
+  'flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-black/[0.18] bg-white hover:bg-red-50 cursor-pointer text-[13px] font-semibold text-red-600 transition-colors';
 
 /**
  * Itineraries tab. Loads the user's saved itineraries on mount, renders the
@@ -89,7 +89,7 @@ export function SavedItinerariesTab() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const mapBtnClass =
-    'flex-1 px-3 py-2 rounded-lg border-none bg-brand-700 hover:bg-brand-800 cursor-pointer text-[13px] font-semibold text-white transition-colors';
+    'flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border-none bg-brand-700 hover:bg-brand-800 cursor-pointer text-[13px] font-semibold text-white transition-colors';
 
   /**
    * 5.1: flip an itinerary's is_public flag. Optimistic — we update the

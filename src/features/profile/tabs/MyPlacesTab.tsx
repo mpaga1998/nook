@@ -319,7 +319,7 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
             {f === 'all' ? 'All' : f === 'want' ? 'Want to visit' : 'Visited'}
           </button>
         ))}
-        <span className="ml-auto text-xs text-sand-400 self-center">
+        <span className="ml-auto text-xs text-muted self-center">
           {places.length} place{places.length !== 1 ? 's' : ''}
         </span>
       </div>
@@ -346,7 +346,7 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
               : 'No want-to-visit places'}
           </div>
           {places.length === 0 && (
-            <div className="text-xs opacity-75">
+            <div className="text-xs text-muted">
               Tap Save on any pin, or tap the map in My Map mode
             </div>
           )}

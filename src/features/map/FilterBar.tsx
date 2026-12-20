@@ -62,9 +62,14 @@ export function FilterBar({
             : "gap-3 px-3 py-2.5 max-w-[1100px] justify-start"
         }`}
       >
-        <IconButton label="Back" onClick={onBack} disabled={!onBack}>
-          <ArrowLeft size={22} weight="bold" />
-        </IconButton>
+        {onBack ? (
+          <IconButton label="Back" onClick={onBack}>
+            <ArrowLeft size={22} weight="bold" />
+          </IconButton>
+        ) : (
+          // The map is a tab root: no back button, keep the logo centred.
+          <span className="w-11 h-11 shrink-0" aria-hidden="true" />
+        )}
 
         <button
           onClick={onLogoClick}

@@ -5,7 +5,10 @@ import { Toaster } from "sonner";
 // ── Eager imports — shown on the critical path (every visit) ────────────────
 import { AuthPage }    from "./features/auth/AuthPage";
 import { LoadingPage } from "./features/auth/LoadingPage";
-import { InitialPage } from "./features/auth/InitialPage";
+import { AppTabBar } from "./components/shell/AppTabBar";
+import { FirstRunTour } from "./features/home/FirstRunTour";
+import { shouldShowTour } from "./features/home/tour";
+import type { PlanRouteState } from "./features/plan/PlanPage";
 import { FeatureErrorBoundary } from "./components/FeatureErrorBoundary";
 import { ConfirmDialogProvider } from "./components/ConfirmDialog";
 import { PromptDialogProvider } from "./components/PromptDialog";
@@ -42,6 +45,10 @@ const NotificationsPage = lazy(() => import("./features/notifications/Notificati
   .then(m => ({ default: m.NotificationsPage })));
 const ItineraryMapPage  = lazy(() => import("./features/itinerary/ItineraryMapPage")
   .then(m => ({ default: m.ItineraryMapPage })));
+const PlanPage          = lazy(() => import("./features/plan/PlanPage")
+  .then(m => ({ default: m.PlanPage })));
+const ProfilePage       = lazy(() => import("./features/profile/ProfilePage")
+  .then(m => ({ default: m.ProfilePage })));
 const HostelApplyPage   = lazy(() => import("./features/hostels/HostelApplyPage")
   .then(m => ({ default: m.HostelApplyPage })));
 const MapLab            = lazy(() => import("./features/dev/MapLab")
@@ -57,7 +64,10 @@ const noop = () => {};
  * Routes (F24, React Router):
  *   public      /terms  /guidelines  /privacy  /u/:handle  /map  /trip/:id  /p/:id  /t/:id
  *               /signin?next=<path>  (sign-in page, then back to <path>)
- *   signed in   /  (home)  /feed  /notifications  /admin  /hostels/apply
+ *   signed in   /feed  /plan  /me  /notifications  /admin  /hostels/apply
+ *   /           the map for signed-in people (map is home), sign-in page for guests
+ * /map, /feed, /plan, /me and /notifications sit in the tab shell (bottom tab
+ * bar on phones, left rail on wide screens).
  *   anything else → 404
  * Signed-out visitors on a signed-in route see the sign-in page at that URL,
  * so a deep link still lands where it pointed once they sign in.
@@ -92,7 +102,6 @@ function AppRoutes() {
       <Route path="/guidelines" element={<LegalRoute page="guidelines" />} />
       <Route path="/privacy" element={<LegalRoute page="privacy" />} />
       <Route path="/u/:handle" element={<ProfileRoute />} />
-      <Route path="/map" element={<MapRoute />} />
       <Route path="/trip/:id" element={<TripRoute />} />
       <Route path="/p/:id" element={<SharedPinRoute />} />
       <Route path="/t/:id" element={<SharedTripRoute />} />
@@ -100,10 +109,19 @@ function AppRoutes() {
       <Route path="/signin" element={<SignInRoute />} />
       {MAP_LAB_ENABLED && <Route path="/dev/map-lab" element={<MapLab />} />}
 
+      <Route path="/" element={<HomeRoute />} />
+
+      <Route element={<TabsLayout />}>
+        <Route path="/map" element={<MapRoute />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/feed" element={<FeedRoute />} />
+          <Route path="/plan" element={<PlanRoute />} />
+          <Route path="/me" element={<MeRoute />} />
+          <Route path="/notifications" element={<NotificationsRoute />} />
+        </Route>
+      </Route>
+
       <Route element={<RequireAuth />}>
-        <Route path="/" element={<HomeRoute />} />
-        <Route path="/feed" element={<FeedRoute />} />
-        <Route path="/notifications" element={<NotificationsRoute />} />
         <Route path="/admin" element={<AdminRoute />} />
         <Route path="/hostels/apply" element={<HostelApplyRoute />} />
       </Route>
@@ -148,46 +166,86 @@ function ProfileRoute() {
   );
 }
 
-function HomeRoute() {
-  const navigate = useNavigate();
+/**
+ * The tab shell: the page above, the tab bar below (or the rail on the left
+ * on wide screens). Pages inside scroll in <main>, so they use h-full /
+ * min-h-full rather than the screen height.
+ */
+function TabsLayout() {
   return (
-    <FeatureErrorBoundary featureName="Home">
-      <InitialPage
-        onGoToMap={(center) => {
-          const state: MapRouteState = { center };
-          navigate("/map", { state });
-        }}
-        onOpenMap={() => {
-          const state: MapRouteState = { center: null, locate: true };
-          navigate("/map", { state });
-        }}
-      />
+    <div className="h-[100dvh] flex flex-col lg:flex-row bg-lace overflow-hidden">
+      <main className="relative flex-1 min-h-0 min-w-0 overflow-y-auto">
+        <Suspense fallback={<LoadingPage onLoadingComplete={noop} />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <AppTabBar />
+    </div>
+  );
+}
+
+/** "/": the map is home once signed in; guests get the sign-in page. */
+function HomeRoute() {
+  const { session, loading } = useSession();
+  const location = useLocation();
+  if (loading) return <LoadingPage onLoadingComplete={noop} />;
+  if (!session) return <AuthPage />;
+  return <Navigate to="/map" replace state={location.state} />;
+}
+
+function PlanRoute() {
+  return (
+    <FeatureErrorBoundary featureName="Plan">
+      <PlanPage />
+    </FeatureErrorBoundary>
+  );
+}
+
+function MeRoute() {
+  return (
+    <FeatureErrorBoundary featureName="Profile">
+      <ProfilePage />
     </FeatureErrorBoundary>
   );
 }
 
 function MapRoute() {
   const location = useLocation();
-  const goBack = useGoBack();
   const [params] = useSearchParams();
+  const { session } = useSession();
   const state = location.state as MapRouteState | null;
   const center = state?.center ?? null;
   const focusPinId = params.get("pin");
   const importRequest = params.get("import");
   const navigate = useNavigate();
+  const [tourOpen, setTourOpen] = useState(shouldShowTour);
   const clearImport = useCallback(() => {
     navigate({ pathname: "/map", search: "" }, { replace: true, state: location.state });
   }, [navigate, location.state]);
   return (
     <FeatureErrorBoundary featureName="Map">
       <MapView
-        onBack={goBack}
         initialCenter={center}
         locateUser={!!state?.locate}
         focusPinId={focusPinId}
         importRequest={importRequest}
         onImportHandled={clearImport}
       />
+      {/* First-run tour, once, for signed-in people (not on a shared-pin link). */}
+      {session && tourOpen && !focusPinId && !importRequest && (
+        <div className="absolute inset-x-0 bottom-4 z-30 px-4 flex justify-center pointer-events-none">
+          <div className="w-full max-w-[375px] pointer-events-auto">
+            <FirstRunTour
+              onOpenMap={() => setTourOpen(false)}
+              onPlanTrip={() => {
+                const planState: PlanRouteState = { openPlanner: true };
+                navigate("/plan", { state: planState });
+              }}
+              onDone={() => setTourOpen(false)}
+            />
+          </div>
+        </div>
+      )}
     </FeatureErrorBoundary>
   );
 }
@@ -225,10 +283,9 @@ function TripRoute() {
 
 function FeedRoute() {
   const navigate = useNavigate();
-  const goBack = useGoBack();
   return (
     <FeatureErrorBoundary featureName="Feed">
-      <FeedPage onBack={goBack} onOpenMap={() => navigate("/map")} />
+      <FeedPage onOpenMap={() => navigate("/map")} />
     </FeatureErrorBoundary>
   );
 }

@@ -204,7 +204,10 @@ export function PinListPanel({
   isMobile: boolean;
   onSelectPin: (pin: Pin) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  // Wide screens (lg+) start with the list docked open beside the map.
+  const [open, setOpen] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches === true,
+  );
   const bounds = useMapBounds(map);
   const visible = useMemo(() => pinsInView(pins, bounds), [pins, bounds]);
 
