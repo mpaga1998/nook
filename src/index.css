@@ -192,21 +192,11 @@ select {
   }
 }
 
-/* ===== MAPBOX POPUP OVERFLOW FIXES ===== */
-/* Ensure the popup measures correctly and doesn't overflow the viewport */
-.mapboxgl-popup {
-  max-width: min(420px, 92vw) !important;
-}
-
-.mapboxgl-popup-content {
-  padding: 0 !important;              /* you already pad inside your container */
-  overflow: hidden;                   /* prevents content spilling outside */
-  border-radius: 12px;                /* nicer rounded corners */
-  box-sizing: border-box;
-  max-width: 100%;
-}
-
-/* Important: allow flex children to shrink instead of forcing overflow */
-.mapboxgl-popup-content * {
-  box-sizing: border-box;
+/* Pin sheet (map): slides up on phones, in from the right on wider screens. */
+@keyframes pin-sheet-up { from { transform: translateY(32px); opacity: 0; } }
+@keyframes pin-sheet-in { from { transform: translateX(24px); opacity: 0; } }
+.pin-sheet-up { animation: pin-sheet-up 0.2s ease-out; }
+.pin-sheet-in { animation: pin-sheet-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .pin-sheet-up, .pin-sheet-in { animation: none; }
 }
