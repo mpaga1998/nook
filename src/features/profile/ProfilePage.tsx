@@ -18,7 +18,7 @@ import type { PlanRouteState } from '../plan/PlanPage';
 type Section = 'menu' | 'profile' | 'saved';
 
 const SECTION_TITLE: Record<Section, string> = {
-  menu: 'Profile',
+  menu: 'Settings',
   profile: 'Profile info',
   saved: 'My places',
 };
@@ -37,10 +37,10 @@ function normalizeDobForDateInput(raw: string | null | undefined): string {
 }
 
 /**
- * The Profile tab (/me): a menu of your account, saved places, notifications
- * and sign-out. Trips you planned live on the Plan tab.
+ * Settings (/me/settings, from the gear on your profile): your account,
+ * saved places, notifications and sign-out. Trips live on the Plan tab.
  */
-export function ProfilePage() {
+export function ProfilePage({ onBack }: { onBack?: () => void }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
@@ -91,7 +91,7 @@ export function ProfilePage() {
     <div className="min-h-full bg-lace text-ink">
       <PageHeader
         title={SECTION_TITLE[section]}
-        onBack={section === 'menu' ? undefined : () => setSection('menu')}
+        onBack={section === 'menu' ? onBack : () => setSection('menu')}
       />
       <div className="max-w-2xl mx-auto pb-8">
         {section === 'menu' ? (

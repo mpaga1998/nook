@@ -23,6 +23,7 @@ import { shareTargetDestination } from "./features/import/shareTarget";
 // adminApi is called in a useEffect (not render), so we import it statically.
 // The heavy AdminPage component itself is lazy.
 import { isCurrentUserAdmin } from "./features/admin/adminApi";
+import { getMyProfile } from "./features/profile/profileApi";
 
 // ── Lazy imports — loaded only when the user navigates to that route ─────────
 // Named-export components need the `.then(m => ({ default: m.X }))` wrapper
@@ -117,6 +118,7 @@ function AppRoutes() {
           <Route path="/feed" element={<FeedRoute />} />
           <Route path="/plan" element={<PlanRoute />} />
           <Route path="/me" element={<MeRoute />} />
+          <Route path="/me/settings" element={<SettingsRoute />} />
           <Route path="/notifications" element={<NotificationsRoute />} />
         </Route>
       </Route>
@@ -201,10 +203,32 @@ function PlanRoute() {
   );
 }
 
+/** The Profile tab: your own public profile, with a gear for settings. */
 function MeRoute() {
+  const navigate = useNavigate();
+  const [handle, setHandle] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    getMyProfile()
+      .then((p) => { if (!cancelled) setHandle(p.handle ?? null); })
+      .catch(() => { if (!cancelled) setHandle(null); });
+    return () => { cancelled = true; };
+  }, []);
+  if (handle === undefined) return <LoadingPage onLoadingComplete={noop} />;
+  // No handle yet (very old accounts): settings is the useful page.
+  if (handle === null) return <Navigate to="/me/settings" replace />;
   return (
     <FeatureErrorBoundary featureName="Profile">
-      <ProfilePage />
+      <PublicProfilePage handle={handle} onOpenSettings={() => navigate("/me/settings")} />
+    </FeatureErrorBoundary>
+  );
+}
+
+function SettingsRoute() {
+  const navigate = useNavigate();
+  return (
+    <FeatureErrorBoundary featureName="Settings">
+      <ProfilePage onBack={() => navigate("/me")} />
     </FeatureErrorBoundary>
   );
 }

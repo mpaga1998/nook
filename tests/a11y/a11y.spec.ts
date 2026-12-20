@@ -75,18 +75,22 @@ test.describe('axe: signed in', () => {
     await expectNoSeriousViolations(page, 'map home + tour');
   });
 
-  test('profile tab', async ({ page }) => {
+  test('profile tab and settings', async ({ page }) => {
     await stubSupabase(page, true);
     await page.goto('/map');
     await page.getByRole('link', { name: 'Profile' }).click();
     await expect(page).toHaveURL(/\/me$/);
-    await page.getByRole('button', { name: /Profile info/ }).waitFor();
+    await page.getByRole('tab', { name: /Pins/ }).waitFor();
     await expectNoSeriousViolations(page, 'profile tab');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/me\/settings$/);
+    await page.getByRole('button', { name: /Profile info/ }).waitFor();
+    await expectNoSeriousViolations(page, 'settings');
   });
 
   test('profile info and my places', async ({ page }) => {
     await stubSupabase(page, true);
-    await page.goto('/me');
+    await page.goto('/me/settings');
     await page.getByRole('button', { name: /Profile info/ }).click();
     await page.getByRole('button', { name: /Delete account/i }).waitFor();
     await expectNoSeriousViolations(page, 'profile info');
@@ -109,7 +113,7 @@ test.describe('axe: signed in', () => {
 
   test('dialogs trap focus and close on Escape', async ({ page }) => {
     await stubSupabase(page, true);
-    await page.goto('/me');
+    await page.goto('/me/settings');
     const opener = page.getByRole('button', { name: /Sign out/ });
     await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Sign out?' });

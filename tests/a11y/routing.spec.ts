@@ -68,9 +68,12 @@ test.describe('routing: signed in', () => {
 
   test('in-page Back returns to the previous page', async ({ page }) => {
     await page.goto('/me');
+    await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('button', { name: /Notifications/ }).click();
     await expect(page).toHaveURL(/\/notifications$/);
     await page.getByText('No notifications yet').waitFor();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page).toHaveURL(/\/me\/settings$/);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(/\/me$/);
   });
