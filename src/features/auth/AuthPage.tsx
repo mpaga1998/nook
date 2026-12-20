@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { MapTrifold } from "@phosphor-icons/react";
 import { CategoryIcon, Wordmark } from "../../components/ui";
@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { track } from '../../lib/analytics';
 import { errorMessage } from '../../lib/errors';
 import { safeNextPath } from '../../lib/guest';
+import { getConsent, onConsentChange } from '../../lib/consent';
 
 /** Google's "G" mark, as their sign-in branding guidelines ask for. */
 function GoogleMark() {
@@ -84,6 +85,11 @@ export function AuthPage() {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isAdult, setIsAdult] = useState(false);
   const signupReady = agreedToTerms && isAdult;
+
+  // While the privacy banner is up it covers the bottom of the screen on
+  // phones, so leave room to scroll the last buttons clear of it.
+  const [bannerUp, setBannerUp] = useState(() => getConsent() === null);
+  useEffect(() => onConsentChange((c) => setBannerUp(c === null)), []);
 
   async function handleGoogle() {
     setErr(null);
@@ -184,9 +190,11 @@ export function AuthPage() {
 
   return (
     <div className="min-h-[100dvh] bg-lace text-ink lg:grid lg:grid-cols-2">
+      {/* On desktop the form sits on the left, so the privacy banner
+          (bottom-right) covers only the decorative collage. */}
       <HeroCollage />
 
-      <div className="relative px-6 pb-10 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:py-12">
+      <div className="relative px-6 pb-10 lg:mt-0 lg:order-first lg:flex lg:items-center lg:justify-center lg:py-12">
         <div className="w-full max-w-[400px] mx-auto flex flex-col gap-3.5">
           <Wordmark className="text-[28px] [&>svg]:h-8" />
           <h1 className="m-0 font-display text-[28px] leading-tight font-semibold text-ink">
@@ -319,6 +327,7 @@ export function AuthPage() {
               Browse the map first
             </button>
           )}
+          {bannerUp && <div aria-hidden="true" className="h-44 shrink-0 lg:hidden" />}
         </div>
       </div>
     </div>
