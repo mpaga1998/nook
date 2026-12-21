@@ -113,7 +113,7 @@ export function PinPopup({
   // The "More" list opens below the sticky actions bar, which may be off the
   // bottom of the sheet: bring it into view so the tap visibly does something.
   useEffect(() => {
-    if (moreOpen) moreListRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (moreOpen) moreListRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [moreOpen]);
   const [saveToMyMapBusy, setSaveToMyMapBusy] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
