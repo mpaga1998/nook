@@ -76,7 +76,8 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           </li>
           <li>
             <strong>Measurement (only if you allow it):</strong> anonymous page visits and app
-            events (Vercel Web Analytics), and crash reports (Sentry). See Section 6.
+            events (Vercel Web Analytics), page speed timings (Vercel Speed Insights), and crash
+            reports (Sentry). See Section 6.
           </li>
         </ul>
         <p className="mb-4 leading-relaxed">
@@ -139,6 +140,11 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           <li>
             <strong>Vercel Web Analytics</strong> (only if you allow measurement) — counts page
             visits without cookies and without storing your IP address.
+          </li>
+          <li>
+            <strong>Vercel Speed Insights</strong> (only if you allow measurement) — records how
+            long pages take to load and respond on your device, without cookies and without
+            identifying you.
           </li>
           <li>
             <strong>Your browser's push service</strong> (Google, Apple or Mozilla, depending on

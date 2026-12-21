@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { getConsent, onConsentChange, setConsent, type ConsentChoice } from '../lib/consent';
 
 /**
@@ -15,7 +16,9 @@ export function ConsentBanner({ onAllow }: { onAllow: () => void }) {
     if (choice === 'all') onAllow();
   }, [choice, onAllow]);
 
-  if (choice === 'all') return <Analytics />;
+  // Speed E: Speed Insights reports real load and interaction times from
+  // visitors' devices. It's measurement too, so it waits for the same "Allow".
+  if (choice === 'all') return <><Analytics /><SpeedInsights /></>;
   if (choice === 'essential') return null;
 
   return (
