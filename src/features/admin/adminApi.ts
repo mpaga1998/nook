@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 
 /**
  * 4.5: Frontend client for the admin endpoints.
@@ -177,7 +177,7 @@ export async function decideHostelApplication(
  * RLS, etc.) — we'd rather hide the admin route than expose it on a fluke.
  */
 export async function isCurrentUserAdmin(): Promise<boolean> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const userId = userData.user?.id;
   if (!userId) return false;
 

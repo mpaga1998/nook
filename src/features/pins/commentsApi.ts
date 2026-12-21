@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
@@ -91,7 +91,7 @@ export async function addComment(pinId: string, body: string): Promise<PinCommen
     throw new Error(`Comment must be ${COMMENT_MAX_LENGTH} characters or fewer.`);
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const me = userData.user;
   if (!me) throw new Error('Not authenticated');
@@ -112,7 +112,7 @@ export async function addComment(pinId: string, body: string): Promise<PinCommen
  * comment id will return success with 0 rows affected, which is fine.
  */
 export async function deleteComment(commentId: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const me = userData.user;
   if (!me) throw new Error('Not authenticated');

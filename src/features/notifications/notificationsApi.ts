@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
@@ -81,7 +81,7 @@ function mapRow(row: DbNotificationRow): AppNotification {
  * Returns [] for unauthenticated callers.
  */
 export async function fetchNotifications(limit = 50): Promise<AppNotification[]> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   if (!userData.user) return [];
 
   const { data, error } = await supabase
@@ -104,7 +104,7 @@ export async function fetchNotifications(limit = 50): Promise<AppNotification[]>
  * rather hide a stale badge than show a wrong count).
  */
 export async function countUnread(): Promise<number> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   if (!userData.user) return 0;
 
   const { count, error } = await supabase
@@ -128,7 +128,7 @@ export async function countUnread(): Promise<number> {
  * notifications (cheaper write).
  */
 export async function markAllAsRead(): Promise<void> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const me = userData.user;
   if (!me) return;
 

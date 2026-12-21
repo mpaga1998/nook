@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Map as MapboxMap } from "mapbox-gl";
 import { track } from '../../lib/analytics';
 
@@ -8,14 +8,17 @@ import {
   updatePin,
   deletePin,
   toggleReaction,
+  applyReactionChange,
   uploadPinImage,
 } from "../pins/pinApi";
 import { compressImage } from "../../lib/imageCompress";
 import { checkContent } from "../../lib/moderation";
 import { toast } from "sonner";
 
-import { ItineraryModal } from "../itinerary/ItineraryModal";
-import { ImportFromLinkModal } from "../import/ImportFromLinkModal";
+// Opened from a button, so they load when first opened instead of holding
+// up the map (the planner pulls in the Markdown renderer).
+const ItineraryModal = lazy(() => import("../itinerary/ItineraryModal").then((m) => ({ default: m.ItineraryModal })));
+const ImportFromLinkModal = lazy(() => import("../import/ImportFromLinkModal").then((m) => ({ default: m.ImportFromLinkModal })));
 import type { SocialCandidate, SocialAttribution } from "../import/socialImportApi";
 import { useSession } from "../../lib/session";
 import { promptSignIn, signInPath } from "../../lib/guest";
@@ -137,6 +140,8 @@ export function MapView({
     loading,
     limitReached,
     reload,
+    updatePin: patchPin,
+    removePin,
     mapType,
     setMapType: setMapTypeRaw,
     activeCategory,
@@ -327,12 +332,15 @@ export function MapView({
       return;
     }
     try {
-      await toggleReaction(pin.id, kind);
-      await reload();
+      // Patch the one pin instead of refetching the whole viewport: the
+      // count changes as soon as the write lands, and the map doesn't redraw.
+      const change = await toggleReaction(pin.id, kind);
+      patchPin(pin.id, (p) => applyReactionChange(p, change));
     } catch (e) {
       console.error("Reaction failed:", e);
+      toast.error("Couldn't save your reaction.");
     }
-  }, [reload, requireSignIn]);
+  }, [patchPin, requireSignIn]);
 
   // Search result or list row: fly to the pin and open its popup.
   const focusPin = useCallback((pin: Pin) => {
@@ -369,11 +377,11 @@ export function MapView({
       setSelectedPinId(null);
       setDeleteConfirmOpen(false);
       setDeleteConfirmPinId(null);
-      await reload();
+      removePin(pinId);
     } catch (e) {
       console.error("Delete failed:", e);
     }
-  }, [reload]);
+  }, [removePin]);
 
   // --- Social import (C4.1 — persist confirmed places to saved_places) -----
   // A1: the modal stays OPEN after selection so it can offer "share as a
@@ -815,6 +823,7 @@ export function MapView({
 
           {ITINERARY_FEATURE_ENABLED && itineraryModalOpen && (
             <FeatureErrorBoundary featureName="Itinerary">
+              <Suspense fallback={null}>
               <ItineraryModal
                 open={itineraryModalOpen}
                 onClose={() => {
@@ -824,11 +833,13 @@ export function MapView({
                 initialAttractions={planFromList?.attractions}
                 initialDestination={planFromList?.destination ?? undefined}
               />
+              </Suspense>
             </FeatureErrorBoundary>
           )}
 
           {importModalOpen && (
             <FeatureErrorBoundary featureName="Import">
+              <Suspense fallback={null}>
               <ImportFromLinkModal
                 initialRequest={importInitial}
                 onClose={() => {
@@ -838,6 +849,7 @@ export function MapView({
                 onPlaceSelected={handlePlaceSelected}
                 onShareAsPin={handleShareAsPin}
               />
+              </Suspense>
             </FeatureErrorBoundary>
           )}
 

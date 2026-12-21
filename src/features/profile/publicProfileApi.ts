@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { toUserRole, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
@@ -216,7 +216,7 @@ export async function fetchPublicItinerariesByUserId(
  * the unique-violation surface in updateMyProfile.
  */
 export async function isHandleAvailable(handle: string): Promise<boolean> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const myUserId = userData.user?.id ?? null;
 
   const { data, error } = await supabase
@@ -238,7 +238,7 @@ export async function setItineraryPublic(
   itineraryId: string,
   isPublic: boolean
 ): Promise<void> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const userId = userData.user?.id;
   if (!userId) throw new Error('Not authenticated');
 

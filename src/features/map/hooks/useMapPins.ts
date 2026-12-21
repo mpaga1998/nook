@@ -19,15 +19,15 @@ import { isSavedByMany, type MapType } from "../mapConstants";
 const VIEWPORT_BUFFER = 0.2; // fraction of visible span to pad on each edge
 const DEBOUNCE_MS = 400;
 
-function getBoundsWithBuffer(map: MapboxMap): PinBounds | null {
+function getBoundsWithBuffer(map: MapboxMap, buffer = VIEWPORT_BUFFER): PinBounds | null {
   const b = map.getBounds();
   if (!b) return null;
   const west = b.getWest();
   const east = b.getEast();
   const south = b.getSouth();
   const north = b.getNorth();
-  const dLat = (north - south) * VIEWPORT_BUFFER;
-  const dLng = (east - west) * VIEWPORT_BUFFER;
+  const dLat = (north - south) * buffer;
+  const dLng = (east - west) * buffer;
   // Clamp to valid coordinate ranges so Supabase's .gte/.lte comparisons
   // don't silently return 0 rows when the buffer pushes past ±180 or ±90.
   return {
@@ -45,6 +45,32 @@ const UNBOUNDED_ZOOM_THRESHOLD = 8;
 function getBoundsForZoom(map: MapboxMap): PinBounds | undefined {
   if (map.getZoom() < UNBOUNDED_ZOOM_THRESHOLD) return undefined;
   return getBoundsWithBuffer(map) ?? undefined;
+}
+
+/** What the last finished fetch covered, so a pan inside it needs no refetch. */
+type Coverage = {
+  /** undefined = the whole world (wide zoom, no bbox filter). */
+  bounds: PinBounds | undefined;
+  /** The result hit the row limit, so it may be missing pins: always refetch. */
+  capped: boolean;
+  /** When it was loaded: older than COVERAGE_TTL_MS counts as stale. */
+  at: number;
+};
+
+/** After this long a pan refetches anyway, so new pins from others show up. */
+const COVERAGE_TTL_MS = 5 * 60 * 1000;
+
+/** True when pins already loaded for `have` include everything in `want`. */
+export function coversView(have: Coverage | null, want: PinBounds | undefined, now = Date.now()): boolean {
+  if (!have || have.capped || now - have.at > COVERAGE_TTL_MS) return false;
+  if (!have.bounds) return true; // the whole world is loaded
+  if (!want) return false;
+  return (
+    want.west >= have.bounds.west &&
+    want.east <= have.bounds.east &&
+    want.south >= have.bounds.south &&
+    want.north <= have.bounds.north
+  );
 }
 
 export function useMapPins(map: MapboxMap | null) {
@@ -69,6 +95,9 @@ export function useMapPins(map: MapboxMap | null) {
   // races, rapid pan/filter changes) can't overwrite newer state. Each call
   // bumps the counter; the result is dropped if a newer call has started.
   const reqIdRef = useRef(0);
+  // What the pins in state cover. Reset by every reload; filter changes call
+  // reload directly, so a stale coverage never hides a different filter.
+  const coverageRef = useRef<Coverage | null>(null);
   // Synced with pins[] state so reload() can read the previous count without
   // capturing stale closure values (the ref is updated every render below).
   const pinsRef = useRef<Pin[]>([]);
@@ -111,6 +140,7 @@ export function useMapPins(map: MapboxMap | null) {
 
       setPins(data);
       setLimitReached(lr);
+      coverageRef.current = { bounds, capped: lr, at: Date.now() };
     } finally {
       // Only clear loading if we're still the latest request.
       if (reqId === reqIdRef.current) setLoading(false);
@@ -124,6 +154,7 @@ export function useMapPins(map: MapboxMap | null) {
   useEffect(() => {
     // My Map mode: data comes from useSavedPlaces in MapView, not from pins.
     if (mapType === "my_map") {
+      coverageRef.current = null;
       setPins([]);
       setLimitReached(false);
       setLoading(false);
@@ -149,6 +180,10 @@ export function useMapPins(map: MapboxMap | null) {
       if (!e.originalEvent) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        // Panning or zooming inside the area we already loaded (always the
+        // case after a world-wide load that wasn't capped) needs no request.
+        const visible = map.getZoom() < UNBOUNDED_ZOOM_THRESHOLD ? undefined : getBoundsWithBuffer(map, 0) ?? undefined;
+        if (coversView(coverageRef.current, visible)) return;
         reload(getBoundsForZoom(map));
       }, DEBOUNCE_MS);
     };
@@ -159,6 +194,16 @@ export function useMapPins(map: MapboxMap | null) {
       if (timer) clearTimeout(timer);
     };
   }, [map, reload]);
+
+  /** Update one pin in place (e.g. after a like) without refetching the viewport. */
+  const updatePin = useCallback((id: string, update: (pin: Pin) => Pin) => {
+    setPins((prev) => prev.map((p) => (p.id === id ? update(p) : p)));
+  }, []);
+
+  /** Drop one pin locally (e.g. after deleting it). */
+  const removePin = useCallback((id: string) => {
+    setPins((prev) => prev.filter((p) => p.id !== id));
+  }, []);
 
   // Category and creator type are filtered server-side in listPins; the
   // "saved by travelers" toggle is applied here on bookmark_count.
@@ -172,6 +217,8 @@ export function useMapPins(map: MapboxMap | null) {
     loading,
     limitReached,
     reload,
+    updatePin,
+    removePin,
 
     // filter state
     mapType,

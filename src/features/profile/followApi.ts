@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 
 /**
  * 5.2: Follow / unfollow primitives.
@@ -17,7 +17,7 @@ import { supabase } from '../../lib/supabaseClient';
  * Throws on auth failure or any non-23505 DB error.
  */
 export async function followUser(userId: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const me = userData.user;
   if (!me) throw new Error('Not authenticated');
@@ -39,7 +39,7 @@ export async function followUser(userId: string): Promise<void> {
  * an error, which is the behavior we want).
  */
 export async function unfollowUser(userId: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const me = userData.user;
   if (!me) throw new Error('Not authenticated');
@@ -61,7 +61,7 @@ export async function unfollowUser(userId: string): Promise<void> {
  * defensive belt-and-suspenders.
  */
 export async function isFollowing(userId: string): Promise<boolean> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const me = userData.user;
   if (!me) return false;
   if (me.id === userId) return false;

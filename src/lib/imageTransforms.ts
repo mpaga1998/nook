@@ -31,11 +31,32 @@ export type ImageTransformOpts = {
   quality?: number;
 };
 
+// Seed pin photos are Wikimedia Commons `Special:FilePath/<file>?width=N`
+// links. Wikimedia resizes them for free, so we ask for the size the box
+// needs instead of the 1280px the links were stored with. Only its standard
+// thumbnail widths are served cheaply (others are rounded up or throttled),
+// so the request is rounded up to the next one.
+const WIKIMEDIA_FILEPATH = /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\//;
+const WIKIMEDIA_STEPS = [120, 250, 330, 500, 960, 1280, 1920];
+
+function wikimediaAtWidth(url: string, width: number | undefined): string {
+  if (!width) return url;
+  const step = WIKIMEDIA_STEPS.find((w) => w >= width) ?? WIKIMEDIA_STEPS[WIKIMEDIA_STEPS.length - 1];
+  try {
+    const u = new URL(url);
+    u.searchParams.set('width', String(step));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 export function transformImageUrl(
   url: string | null | undefined,
   opts: ImageTransformOpts = {},
 ): string {
   if (!url) return '';
+  if (WIKIMEDIA_FILEPATH.test(url)) return wikimediaAtWidth(url, opts.width);
   if (!TRANSFORMS_ENABLED) return url;
   if (!/\/storage\/v1\/(object|render\/image)\/public\//.test(url)) return url;
 
@@ -66,11 +87,20 @@ export const imgAvatar = (url: string | null | undefined) =>
 export const imgThumbnail = (url: string | null | undefined) =>
   transformImageUrl(url, { width: 320, height: 320, resize: 'cover', quality: 75 });
 
+/** Small square thumbnails in lists (48–64px boxes). */
+export const imgListThumb = (url: string | null | undefined) =>
+  transformImageUrl(url, { width: 120, height: 120, resize: 'cover', quality: 75 });
+
+/** Wide cards in the feed (full column width, ~120–200px tall). */
+export const imgCard = (url: string | null | undefined) =>
+  transformImageUrl(url, { width: 500, height: 300, resize: 'cover', quality: 75 });
+
 export const imgDetail = (url: string | null | undefined) =>
   transformImageUrl(url, { width: 800, height: 600, resize: 'cover', quality: 80 });
 
+// The pin sheet's photo spans the phone's width, so it needs ~2x a 400px box.
 export const imgPopup = (url: string | null | undefined) =>
-  transformImageUrl(url, { width: 480, height: 240, resize: 'cover', quality: 80 });
+  transformImageUrl(url, { width: 960, height: 480, resize: 'cover', quality: 80 });
 
 export const imgLightbox = (url: string | null | undefined) =>
   transformImageUrl(url, { width: 1600, height: 1200, resize: 'contain', quality: 85 });

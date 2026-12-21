@@ -16,7 +16,7 @@ import { blockUser, isBlocked, reportErrorMessage, reportProfile, unblockUser } 
 import { ReportDialog } from '../../components/ReportDialog';
 import { useConfirm } from '../../components/dialogContext';
 import { track } from '../../lib/analytics';
-import { supabase } from '../../lib/supabaseClient';
+import { getAuthUser } from '../../lib/supabaseClient';
 import { imgAvatar, imgThumbnail } from '../../lib/imageTransforms';
 import { useNavigate } from 'react-router';
 import { pinMapPath, tripPath } from '../../lib/navigation';
@@ -82,7 +82,7 @@ export function PublicProfilePage({ handle, onBack, onOpenSettings }: PublicProf
       const [pinsData, itinData, viewerData, followingData, blockedData] = await Promise.all([
         fetchPublicPinsByUserId(profileData.id),
         fetchPublicItinerariesByUserId(profileData.id),
-        supabase.auth.getUser(),
+        getAuthUser(),
         isFollowing(profileData.id),
         isBlocked(profileData.id),
       ]);

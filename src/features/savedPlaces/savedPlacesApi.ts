@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import type { Tables } from '../../lib/dbRows';
 import type { Pin } from '../pins/pinTypes';
 
@@ -113,7 +113,7 @@ export async function listSavedPlaces(opts?: { visited?: boolean }): Promise<Sav
  * wrong count).
  */
 export async function countSavedPlaces(): Promise<number> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   if (!userData.user) return 0;
 
   const { count, error } = await supabase
@@ -128,7 +128,7 @@ export async function countSavedPlaces(): Promise<number> {
 }
 
 export async function addSavedPlace(input: AddSavedPlaceInput): Promise<SavedPlace> {
-  const { data: auth } = await supabase.auth.getUser();
+  const { data: auth } = await getAuthUser();
   const user = auth.user;
   if (!user) throw new Error('Not authenticated');
 

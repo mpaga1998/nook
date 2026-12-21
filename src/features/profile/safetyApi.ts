@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 
 /**
  * Batch 12: blocking people and reporting comments / profiles.
@@ -21,7 +21,7 @@ export function cleanReportReason(raw: string): string | null {
 }
 
 async function myId(): Promise<string | null> {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await getAuthUser();
   return data.user?.id ?? null;
 }
 

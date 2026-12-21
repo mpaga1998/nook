@@ -5,7 +5,7 @@ import type { Pin } from "../pins/pinTypes";
 import { CategoryIcon } from "../../components/ui";
 import { Crosshair, ListBullets, MapTrifold, Star, X } from "@phosphor-icons/react";
 import { searchPlaces, type PlaceResult } from "../../lib/mapbox";
-import { imgThumbnail } from "../../lib/imageTransforms";
+import { imgListThumb } from "../../lib/imageTransforms";
 import { matchPins, pinsInView } from "./pinSearch";
 
 /**
@@ -260,7 +260,7 @@ export function PinListPanel({
                     className="w-full flex gap-3 items-center text-left p-2 rounded-xl border-none bg-transparent hover:bg-brand/10 cursor-pointer"
                   >
                     {pin.imageUrls && pin.imageUrls[0] ? (
-                      <img src={imgThumbnail(pin.imageUrls[0])} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                      <img src={imgListThumb(pin.imageUrls[0])} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover shrink-0" />
                     ) : (
                       <span aria-hidden="true" className="w-12 h-12 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
                         <CategoryIcon category={pin.category} size={22} />
