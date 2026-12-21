@@ -137,6 +137,9 @@ export function MapCanvas({
     map.on("zoomend", onZoomEnd);
 
     map.on("load", () => {
+      // Mapbox Standard ships its own terrain (on between zoom 6 and ~14);
+      // the lite map turns it off as well as ours.
+      if (lite) map.setTerrain(null);
       if (useTerrain) {
         if (!map.getSource("mapbox-dem")) {
           map.addSource("mapbox-dem", {
