@@ -3,10 +3,10 @@ import mapboxgl, { Map as MapboxMap, LngLat } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "./mapConstants";
 import { BASEMAP_CONFIG, BASEMAP_IMPORT_ID, MAP_FOG, MAP_STYLE_URL } from "./mapTheme";
+import { mapQuality, PITCH_BY_QUALITY } from "./mapQuality";
 
 mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
-const DEFAULT_PITCH = 30;
 const TERRAIN_EXAGGERATION = 1.3;
 /** Below this zoom the map is a globe and the camera is levelled (pitch 0). */
 const GLOBE_LEVEL_ZOOM = 4;
@@ -53,6 +53,10 @@ export function MapCanvas({
     }
 
     const center = initialCenter || DEFAULT_CENTER;
+    // Speed C: phones get the lite map (no terrain or 3D buildings, less tilt).
+    const lite = mapQuality() === "lite";
+    const defaultPitch = PITCH_BY_QUALITY[lite ? "lite" : "full"];
+    const useTerrain = terrain && !lite;
 
     const map = new mapboxgl.Map({
       container: containerRef.current,
@@ -60,11 +64,11 @@ export function MapCanvas({
       // B4: nook colours for the Standard basemap, applied before the first
       // frame. Ignored by non-Standard styles passed via styleUrl.
       ...(styleUrl === MAP_STYLE_URL
-        ? { config: { [BASEMAP_IMPORT_ID]: BASEMAP_CONFIG } }
+        ? { config: { [BASEMAP_IMPORT_ID]: lite ? { ...BASEMAP_CONFIG, show3dObjects: false } : BASEMAP_CONFIG } }
         : {}),
       center: [center.lng, center.lat],
       zoom: DEFAULT_ZOOM,
-      pitch: DEFAULT_PITCH,
+      pitch: defaultPitch,
     });
 
     // Disable Mapbox's built-in doubleClickZoom so we own the full flow.
@@ -114,7 +118,7 @@ export function MapCanvas({
     // globe sits well below the middle of the screen. When a zoom settles
     // at globe scale we level the camera; when it settles back at street
     // scale we restore the pitch the user had (30° unless they changed it).
-    let preferredPitch = DEFAULT_PITCH;
+    let preferredPitch = defaultPitch;
     let autoLevelled = false;
     const onPitchEnd = () => {
       if (map.getZoom() >= GLOBE_LEVEL_ZOOM && !autoLevelled) preferredPitch = map.getPitch();
@@ -133,7 +137,7 @@ export function MapCanvas({
     map.on("zoomend", onZoomEnd);
 
     map.on("load", () => {
-      if (terrain) {
+      if (useTerrain) {
         if (!map.getSource("mapbox-dem")) {
           map.addSource("mapbox-dem", {
             type: "raster-dem",
