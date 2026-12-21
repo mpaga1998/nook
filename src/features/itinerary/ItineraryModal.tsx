@@ -3,7 +3,7 @@ import { X } from "@phosphor-icons/react";
 import { toast } from 'sonner';
 import { saveItineraryToProfile } from './itineraryApi';
 import { track } from '../../lib/analytics';
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
@@ -43,7 +43,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
   useEffect(() => {
     if (!open) return;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getAuthUser();
       if (user) {
         setCurrentUserId(user.id);
         // Fetch the role separately — supabase.auth doesn't expose it.

@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { getOfflineTrip, keepOffline, type OfflineTrip } from './offlineTrips';
 
 /** One trip as the trip page shows it. */
@@ -41,7 +41,7 @@ export async function loadTrip(id: string): Promise<TripLoad> {
 
 /** Copy someone's public trip into your own trips (private). Returns the new id. */
 export async function copyTrip(trip: Trip): Promise<string> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const userId = userData.user?.id;
   if (!userId) throw new Error('Sign in to save a copy.');
   const { data, error } = await supabase

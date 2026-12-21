@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { toUserRole, type ProfileChip, type Tables, type UserRole } from '../../lib/dbRows';
 
 /**
@@ -88,7 +88,7 @@ function toFeedPin(row: DbFeedPinRow): FeedPin {
  * nextCursor to walk backwards in time.
  */
 export async function fetchFeed(before?: string): Promise<FeedPage> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const me = userData.user;
   if (!me) {
     return { pins: [], nextCursor: null, noFollows: false };
@@ -212,7 +212,7 @@ export function pickSuggestions(
  * while the map has pins.
  */
 export async function fetchDiscovery(): Promise<Discovery> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const me = userData.user?.id ?? null;
 
   const centre = me ? await savedPlacesCentre() : null;
@@ -290,7 +290,7 @@ export async function fetchDiscovery(): Promise<Discovery> {
  * nearby). `nearby` says which one it is, for the heading.
  */
 export async function fetchPopularNear(limit = 8): Promise<{ pins: FeedPin[]; nearby: boolean }> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const centre = userData.user ? await savedPlacesCentre() : null;
 
   const query = () =>

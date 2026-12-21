@@ -1,4 +1,4 @@
-import { supabase } from "../../lib/supabaseClient";
+import { supabase, getAuthUser } from "../../lib/supabaseClient";
 import { toUserRole, type Tables, type UserRole } from "../../lib/dbRows";
 
 export type Profile = {
@@ -57,7 +57,7 @@ function toProfile(row: Tables<"profiles">): Profile {
 }
 
 export async function getMyProfile(): Promise<Profile> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
@@ -98,7 +98,7 @@ export async function getMyProfile(): Promise<Profile> {
 }
 
 export async function updateMyProfile(patch: Partial<Profile>): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const user = userData.user;
   if (!user) throw new Error("Not authenticated");
@@ -108,7 +108,7 @@ export async function updateMyProfile(patch: Partial<Profile>): Promise<void> {
 }
 
 export async function uploadMyAvatar(file: File): Promise<string> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const user = userData.user;
   if (!user) throw new Error("Not authenticated");
@@ -143,7 +143,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
 export type SavedItinerary = Tables<"itineraries">;
 
 export async function getMyItineraries(): Promise<SavedItinerary[]> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
@@ -161,7 +161,7 @@ export async function getMyItineraries(): Promise<SavedItinerary[]> {
 }
 
 export async function deleteItinerary(itineraryId: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
@@ -202,7 +202,7 @@ export async function needsAdultConfirmation(): Promise<boolean> {
 
 /** Record the 18+ confirmation and terms acceptance (the DB stamps the time). */
 export async function confirmAdultAndTerms(): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const user = userData.user;
   if (!user) throw new Error("Not authenticated");

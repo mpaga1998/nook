@@ -75,6 +75,10 @@ export default defineConfig({
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
           if (id.includes('node_modules/@supabase/')) return 'supabase'
           if (id.includes('node_modules/@sentry')) return 'sentry'
+          // Without this, Rollup folds mapbox-gl (~470 KB gzip) into a chunk
+          // shared with small app modules, so any app deploy changed its hash
+          // and every visitor downloaded the map library again.
+          if (id.includes('node_modules/mapbox-gl/')) return 'mapbox'
           return undefined
         },
       },

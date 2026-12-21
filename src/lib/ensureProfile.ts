@@ -1,7 +1,7 @@
-import { supabase } from "./supabaseClient";
+import { supabase, getAuthUser } from "./supabaseClient";
 
 export async function ensureProfile() {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
   const user = userData.user;
   if (!user) throw new Error("No user");

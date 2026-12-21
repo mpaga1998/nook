@@ -7,7 +7,7 @@ import { pinMapPath, profilePath } from '../../lib/navigation';
 import { fetchDiscovery, fetchFeed, type Discovery, type FeedPin, type FollowSuggestion } from './feedApi';
 import { followUser } from '../profile/followApi';
 import { toast } from 'sonner';
-import { imgAvatar, imgPopup, imgThumbnail } from '../../lib/imageTransforms';
+import { imgAvatar, imgCard, imgThumbnail } from '../../lib/imageTransforms';
 import { CategoryIcon } from '../../components/ui';
 import { categoryLabel } from '../pins/categories';
 import { addSavedPlace } from '../savedPlaces/savedPlacesApi';
@@ -316,7 +316,7 @@ function FollowSuggestions({ people }: { people: FollowSuggestion[] }) {
 function FeedCard({ pin }: { pin: FeedPin }) {
   const displayName =
     pin.authorRole === 'hostel' ? pin.authorHostelName ?? pin.authorUsername : pin.authorUsername;
-  const heroImage = pin.imageUrls[0] ? imgPopup(pin.imageUrls[0]) : null;
+  const heroImage = pin.imageUrls[0] ? imgCard(pin.imageUrls[0]) : null;
   const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);

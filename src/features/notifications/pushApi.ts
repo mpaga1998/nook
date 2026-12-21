@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { isIosSafari, isStandalone } from '../../lib/installHint';
 
 /**
@@ -90,7 +90,7 @@ export async function loadPrefs(): Promise<PushPrefs> {
 }
 
 export async function savePrefs(prefs: PushPrefs): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser();
+  const { data: auth } = await getAuthUser();
   if (!auth.user) throw new Error('Not signed in');
   const { error } = await supabase
     .from('notification_settings')

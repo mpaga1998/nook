@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabaseClient';
+import { supabase, getAuthUser } from '../../lib/supabaseClient';
 
 /**
  * Batch 13: hostel accounts. A traveler applies; an admin checks the hostel
@@ -79,7 +79,7 @@ function mapRow(r: Row): HostelApplication {
 
 /** The caller's latest application, or null. */
 export async function fetchMyHostelApplication(): Promise<HostelApplication | null> {
-  const { data: u } = await supabase.auth.getUser();
+  const { data: u } = await getAuthUser();
   if (!u.user) return null;
   const { data, error } = await supabase
     .from('hostel_applications')
@@ -93,7 +93,7 @@ export async function fetchMyHostelApplication(): Promise<HostelApplication | nu
 }
 
 export async function applyAsHostel(input: HostelApplicationInput): Promise<HostelApplication> {
-  const { data: u } = await supabase.auth.getUser();
+  const { data: u } = await getAuthUser();
   if (!u.user) throw new Error('Sign in to apply.');
   const website = normalizeUrl(input.websiteUrl);
   if (!website) throw new Error("Add the hostel's website.");

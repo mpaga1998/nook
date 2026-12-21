@@ -1,5 +1,5 @@
 import type { Pin, PinCategory } from "./pinTypes";
-import { supabase } from "../../lib/supabaseClient";
+import { supabase, getAuthUser } from "../../lib/supabaseClient";
 import { toUserRole, type Tables } from "../../lib/dbRows";
 import { toPinCategory } from "./categories";
 
@@ -67,7 +67,7 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
 
   // Resolve the current user so the author can still see their own hidden pin.
   // Failures (unauthenticated, network) fall back to filtering hidden pins for everyone.
-  const { data: authData } = await supabase.auth.getUser();
+  const { data: authData } = await getAuthUser();
   const currentUserId = authData?.user?.id ?? null;
 
   let query = supabase
@@ -147,7 +147,7 @@ export async function listPins(opts: PinFilters = {}): Promise<{ pins: Pin[]; li
 }
 
 export async function uploadPinImage(file: File): Promise<string> {
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await getAuthUser();
   const user = userData.user;
   if (!user) throw new Error("Not authenticated");
 
@@ -182,7 +182,7 @@ export async function createPin(input: {
   sourceAuthor?: string;
   sourcePlatform?: 'tiktok' | 'pinterest' | 'instagram';
 }): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
@@ -250,8 +250,13 @@ export async function updatePin(
  * - click same -> remove
  * - click other -> switch
  */
-export async function toggleReaction(pinId: string, kind: "like" | "dislike"): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+export type ReactionKind = "like" | "dislike";
+
+/** What a toggle changed: the viewer's reaction before and after. */
+export type ReactionChange = { previous: ReactionKind | null; next: ReactionKind | null };
+
+export async function toggleReaction(pinId: string, kind: ReactionKind): Promise<ReactionChange> {
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
@@ -266,15 +271,17 @@ export async function toggleReaction(pinId: string, kind: "like" | "dislike"): P
 
   if (selErr) throw selErr;
 
+  const previous = (existing?.kind as ReactionKind | undefined) ?? null;
+
   // Same reaction exists => toggle off
-  if (existing?.kind === kind) {
+  if (previous === kind) {
     const { error } = await supabase
       .from("pin_reactions")
       .delete()
       .eq("pin_id", pinId)
       .eq("user_id", user.id);
     if (error) throw error;
-    return;
+    return { previous, next: null };
   }
 
   // Otherwise upsert (switch or create)
@@ -288,10 +295,21 @@ export async function toggleReaction(pinId: string, kind: "like" | "dislike"): P
   );
 
   if (error) throw error;
+  return { previous, next: kind };
+}
+
+/** A pin's counts after a reaction change, so the map can update without a refetch. */
+export function applyReactionChange(pin: Pin, change: ReactionChange): Pin {
+  const delta = (k: ReactionKind) => (change.next === k ? 1 : 0) - (change.previous === k ? 1 : 0);
+  return {
+    ...pin,
+    likesCount: Math.max(0, pin.likesCount + delta("like")),
+    dislikesCount: Math.max(0, pin.dislikesCount + delta("dislike")),
+  };
 }
 
 export async function deletePin(pinId: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
@@ -315,7 +333,7 @@ export async function deletePin(pinId: string): Promise<void> {
  * non-empty CHECK constraint, so an empty string is valid.
  */
 export async function reportPin(pinId: string, reason: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
+  const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
