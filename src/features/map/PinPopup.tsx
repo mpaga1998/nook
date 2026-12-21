@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowSquareOut, Clock, DotsThree, FolderSimple, Heart, HeartBreak, Lightbulb, MapPin, NavigationArrow, PencilSimple, Flag, ShareNetwork, Star, CheckCircle, ListBullets, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
@@ -109,6 +109,12 @@ export function PinPopup({
   const isMobile = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
 
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreListRef = useRef<HTMLDivElement>(null);
+  // The "More" list opens below the sticky actions bar, which may be off the
+  // bottom of the sheet: bring it into view so the tap visibly does something.
+  useEffect(() => {
+    if (moreOpen) moreListRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [moreOpen]);
   const [saveToMyMapBusy, setSaveToMyMapBusy] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
@@ -271,8 +277,14 @@ export function PinPopup({
           )}
         </div>
 
+        {/* Actions bar: main actions + reactions/tips/More. Sticky to the
+            bottom of the sheet so on a phone they're visible without
+            scrolling, right above the tab bar, instead of being cut off at
+            the sheet's lower edge. Once scrolled past (comments below), it
+            settles back into the flow. */}
+        <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-3 pb-3 mt-1 bg-surface border-t border-black/[0.06]">
         {/* Main actions: one row, equal widths. */}
-        <div className="flex gap-2 mt-3">
+        <div className="flex gap-2">
           {/* ★ Save to My Map — community pins */}
           {!isItineraryPin && !isMyMapPin && onSaveToMyMap && (
             <button
@@ -376,9 +388,10 @@ export function PinPopup({
             )}
           </div>
         )}
+        </div>
 
         {hasSocial && moreOpen && (
-          <div role="group" aria-label="More options" className="mt-2 p-1 rounded-2xl border border-black/[0.08] bg-white">
+          <div ref={moreListRef} role="group" aria-label="More options" className="mt-2 p-1 rounded-2xl border border-black/[0.08] bg-white">
             {isOwnPin && onRequestEdit && (
               <button
                 type="button"
