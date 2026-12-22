@@ -26,7 +26,7 @@
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import { logger } from './log.js';
-import { anthropicModel, openaiEffort, openaiModel } from './models.js';
+import { anthropicModel, openaiEffort, openaiModel, openaiTier } from './models.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -40,6 +40,8 @@ export interface LLMMessage {
 export interface StreamOptions {
   maxTokens: number;
   temperature?: number;
+  /** Hold the answer to this JSON schema. The caller still has to check it. */
+  schema?: { name: string; schema: Record<string, unknown> };
 }
 
 // ---------------------------------------------------------------------------
@@ -114,15 +116,21 @@ async function initiateOpenAI(
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
     max_completion_tokens: maxTokens,
     reasoning_effort: effort,
+    ...(openaiTier() && { service_tier: openaiTier() }),
     // A model that thinks first refuses a custom temperature.
     ...(effort === 'none' && options.temperature !== undefined && { temperature: options.temperature }),
+    ...(options.schema && {
+      response_format: { type: 'json_schema' as const, json_schema: { ...options.schema, strict: true } },
+    }),
   });
 
   return (async function* () {
     let usage: OpenAI.CompletionUsage | undefined;
     let finishReason: string | null = null;
+    let tier: string | null = null;
     for await (const chunk of stream) {
       if (chunk.usage) usage = chunk.usage;
+      if (chunk.service_tier) tier = chunk.service_tier;
       if (chunk.choices[0]?.finish_reason) finishReason = chunk.choices[0].finish_reason;
       const delta = chunk.choices[0]?.delta?.content;
       if (delta) yield delta;
@@ -133,6 +141,7 @@ async function initiateOpenAI(
       {
         provider: 'openai',
         model,
+        tier,
         promptTokens: usage?.prompt_tokens ?? null,
         completionTokens: usage?.completion_tokens ?? null,
         totalTokens: usage?.total_tokens ?? null,
@@ -173,7 +182,10 @@ async function initiateAnthropic(
     messages: userMessages,
     // Current Claude models refuse a custom temperature. Low effort keeps the
     // wait short: the traveler is watching the text arrive.
-    output_config: { effort: 'low' },
+    output_config: {
+      effort: 'low',
+      ...(options.schema && { format: { type: 'json_schema' as const, schema: options.schema.schema } }),
+    },
     stream: true,
   });
 

@@ -230,15 +230,15 @@ export default async function handler(
     );
     log.info({ hasPractical: !!practicalContext, hasBudget: !!budgetContext, costBand: budgetContext?.costBand }, 'ITINERARY: Practical + budget context ready');
 
-    // If the client asked for streaming (default for our UI), push tokens as
-    // they arrive. Otherwise fall back to the old JSON-blob response for any
+    // If the client asked for streaming (default for our UI), push each day as
+    // soon as it is finished. Otherwise fall back to the old JSON-blob response for any
     // legacy caller. The client opts in via Accept: text/plain, which our
     // itineraryApi.ts sets.
     const wantsStream = (req.headers.accept ?? '').includes('text/plain');
 
     if (wantsStream) {
       // text/plain + chunked transfer encoding. We ignore the shape of
-      // ItineraryResponse here and write raw tokens — the client reads them
+      // ItineraryResponse here and write raw text — the client reads them
       // off a ReadableStream.
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -255,8 +255,7 @@ export default async function handler(
       const firstName = await firstNamePromise;
       log.info('ITINERARY: Starting stream');
 
-      let streamedMarkdown = '';
-      await generateItinerary(tripInput, {
+      const result = await generateItinerary(tripInput, {
         firstName,
         travelContext,
         placesContext,
@@ -265,30 +264,27 @@ export default async function handler(
         practicalContext,
         budgetContext,
         regenerateDay,
-        onToken: (delta) => {
-          streamedMarkdown += delta;
-          res.write(delta);
-        },
+        onToken: (text) => res.write(text),
       });
 
       const generationTime = Date.now() - routeStartTime;
       log.info({ durationMs: generationTime }, 'ITINERARY: Stream complete');
       res.end();
 
-      // Write to cache after the response is sent (non-blocking). A single
-      // rewritten day is not a whole itinerary, so it is never cached.
-      if (!regenerateDay) void setCachedItinerary(user.id, tripKey, streamedMarkdown);
+      // Write to cache after the response is sent (non-blocking). A rewritten
+      // day, or a trip with a day missing, is not a whole itinerary.
+      if (!regenerateDay && result.failedDays.length === 0) void setCachedItinerary(user.id, tripKey, result.markdown);
       return;
     }
 
     // Legacy JSON path — buffer the full result, return one response.
     const firstName = await firstNamePromise;
     log.info('ITINERARY: Starting non-stream generation');
-    const itinerary = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay });
+    const { markdown: itinerary, failedDays } = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay });
     const generationTime = Date.now() - routeStartTime;
     log.info({ durationMs: generationTime }, 'ITINERARY: Non-stream generation complete');
     // Cache the result (non-blocking).
-    if (!regenerateDay) void setCachedItinerary(user.id, tripKey, itinerary);
+    if (!regenerateDay && failedDays.length === 0) void setCachedItinerary(user.id, tripKey, itinerary);
 
     const response: ItineraryResponse = {
       success: true,

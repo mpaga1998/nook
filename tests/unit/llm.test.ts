@@ -69,8 +69,21 @@ describe('OpenAI thinking', () => {
     openaiCreate.mockResolvedValue((async function* () {})());
     await run();
     const { reasoning_effort, temperature, max_completion_tokens } = openaiCreate.mock.calls[0][0];
+    expect(openaiCreate.mock.calls[0][0]).not.toHaveProperty('service_tier');
     expect(JSON.parse(JSON.stringify({ reasoning_effort, temperature, max_completion_tokens }))).toEqual(wanted);
   });
+});
+
+it.each([
+  ['gpt-6-luna', '', 'fast'],
+  ['gpt-6-luna', 'default', undefined],
+  ['gpt-5.4-mini', '', undefined],
+])('%s with tier setting "%s" uses %s', async (model, setting, tier) => {
+  vi.stubEnv('OPENAI_FALLBACK_MODEL', model);
+  vi.stubEnv('OPENAI_SERVICE_TIER', setting);
+  openaiCreate.mockResolvedValue((async function* () {})());
+  await run();
+  expect(openaiCreate.mock.calls[0][0].service_tier).toBe(tier);
 });
 
 describe('streamCompletion backup', () => {
@@ -82,6 +95,17 @@ describe('streamCompletion backup', () => {
     // Current Claude models answer 400 to a custom temperature.
     expect(request).not.toHaveProperty('temperature');
     expect(request.max_tokens).toBeGreaterThan(7000);
+  });
+
+  it('holds both providers to the schema', async () => {
+    const schema = { name: 'day', schema: { type: 'object' } };
+    openaiCreate.mockRejectedValue(new FakeAPIError(503));
+    anthropicCreate.mockResolvedValue(events('end_turn'));
+    for await (const _ of streamCompletion([{ role: 'user', content: 'plan' }], { maxTokens: 100, schema })) void _;
+    expect(openaiCreate.mock.calls[0][0].response_format).toEqual({
+      type: 'json_schema', json_schema: { ...schema, strict: true },
+    });
+    expect(anthropicCreate.mock.calls[0][0].output_config.format).toEqual({ type: 'json_schema', schema: schema.schema });
   });
 
   it('does not switch on a bad request', async () => {

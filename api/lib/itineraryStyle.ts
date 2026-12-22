@@ -4,11 +4,8 @@
  * The system prompt already bans postcard vocabulary and asks for full month
  * names, but the model still slips occasionally (eval misses: "iconic" twice,
  * "Sep 10" instead of "September 10"). This pass fixes those slips on the way
- * out, so the user, the cache and the evals all see the corrected text.
- *
- * It runs on a token stream: `createItineraryStyleFilter()` holds back a short
- * tail so a word split across chunks is still caught, and never cuts inside a
- * markdown link, whose venue name and mapbox target are left untouched.
+ * out, so the user, the cache and the evals all see the corrected text. Venue
+ * names are never passed through it.
  */
 
 /** Words the prompt bans. Kept in sync with tests/evals/rubric.ts. */
@@ -118,89 +115,17 @@ function fixArticle(before: string, next: string): string {
   return before.slice(0, before.length - m[0].length) + cased + m[2];
 }
 
-/**
- * Rewrite every match that starts before `limit`. Lookarounds see the whole
- * text, and a match that runs past `limit` is finished, so `consumed` can be
- * a little larger than `limit`.
- */
-function rewrite(text: string, limit: number, fixes: string[]): { out: string; consumed: number } {
-  const re = new RegExp(PATTERN.source, PATTERN.flags);
+/** Rewrite banned words and abbreviated month names. */
+export function fixItineraryStyle(text: string): StyleFixResult {
+  const fixes: string[] = [];
   let out = '';
   let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null && m.index < limit) {
+  for (const m of text.matchAll(PATTERN)) {
     const rep = replacement(m[1], m[2], m[3], fixes);
     out += text.slice(last, m.index);
     if (rep && m[2]) out = fixArticle(out, rep);
     out += rep ?? m[0];
     last = m.index + m[0].length;
   }
-  const consumed = Math.max(limit, last);
-  return { out: out + text.slice(last, consumed), consumed };
-}
-
-/** Rewrite banned words and abbreviated month names in a complete text. */
-export function fixItineraryStyle(text: string): StyleFixResult {
-  const fixes: string[] = [];
-  return { text: rewrite(text, text.length, fixes).out, fixes };
-}
-
-/** Longest thing that has to be fully present before it can be rewritten. */
-const HOLD_BACK = 24;
-
-/**
- * Stream-safe wrapper around fixItineraryStyle. Feed each delta to `push`
- * and forward what it returns; call `flush` once at the end for the rest.
- */
-export function createItineraryStyleFilter() {
-  let pending = '';
-  const fixes: string[] = [];
-
-  function safeCut(text: string): number {
-    const limit = text.length - HOLD_BACK;
-    if (limit <= 0) return 0;
-    // Cut on whitespace so no word or phrase straddles the cut.
-    let cut = -1;
-    for (let i = limit; i > 0; i--) {
-      if (/\s/.test(text[i])) {
-        cut = i;
-        break;
-      }
-    }
-    if (cut <= 0) return 0;
-    // Keep "a"/"an" and a day number with the next word, so the article
-    // ("an amazing") and the day-before-month form ("10 Sep") still match.
-    const sticky = text.slice(0, cut).match(/(?:^|\s)(an?|\d{1,2}(?:st|nd|rd|th)?)$/i);
-    if (sticky) cut -= sticky[1].length;
-    // Never cut inside a markdown link that is still open on this line.
-    const lineStart = text.lastIndexOf('\n', cut - 1) + 1;
-    const line = text.slice(lineStart, cut);
-    let open = line.lastIndexOf('[');
-    while (open >= 0) {
-      const rest = text.slice(lineStart + open);
-      const link = rest.match(new RegExp(`^${LINK}`));
-      if (!link || lineStart + open + link[0].length > cut) return lineStart + open;
-      open = open === 0 ? -1 : line.lastIndexOf('[', open - 1);
-    }
-    return cut;
-  }
-
-  return {
-    push(delta: string): string {
-      pending += delta;
-      const cut = safeCut(pending);
-      if (cut === 0) return '';
-      const { out, consumed } = rewrite(pending, cut, fixes);
-      pending = pending.slice(consumed);
-      return out;
-    },
-    flush(): string {
-      const { out } = rewrite(pending, pending.length, fixes);
-      pending = '';
-      return out;
-    },
-    get fixes(): readonly string[] {
-      return fixes;
-    },
-  };
+  return { text: out + text.slice(last), fixes };
 }

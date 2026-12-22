@@ -3,7 +3,7 @@
  * times, wrong towns and impossible days. No network and no model, so the
  * same itinerary always gets the same score.
  *
- * It reads the format the planner writes today (`- **09:00** [Name](mapbox:Venue|City) …`).
+ * It reads the text version of a trip (`- **09:00** [Name](mapbox:Venue|City) …`).
  * When unsure it stays silent: a missed mistake is better than a false one.
  */
 import type { TripInput } from '../../api/lib/types.js';

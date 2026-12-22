@@ -1,8 +1,8 @@
 /**
  * AI Eval Runner
  *
- * Runs each case in EVAL_CASES through the real OpenAI API using the same
- * system + user prompts as production, then scores the output against the rubric.
+ * Plans each case in EVAL_CASES with the real planner, without the nearby
+ * places, pins and weather, then scores the text against the rubric.
  *
  * Usage:
  *   npm run eval                  # run all cases
@@ -14,15 +14,12 @@
  */
 
 import 'dotenv/config';
-import OpenAI from 'openai';
 import { EVAL_CASES, type EvalCase } from './cases.js';
 import { scoreOutput, scoreRegeneratedDay, type CheckResult } from './rubric.js';
-import { buildSystemPrompt, buildUserPrompt } from '../../api/lib/prompts.js';
+import { generateItinerary } from '../../api/lib/openai.js';
 import { buildTravelContext } from '../../api/lib/travelContext.js';
-import { fixItineraryStyle } from '../../api/lib/itineraryStyle.js';
-import { computeMaxTokens, tripDays } from '../../api/lib/itineraryBudget.js';
+import { tripDays } from '../../api/lib/itineraryBudget.js';
 import { openaiModel } from '../../api/lib/models.js';
-import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS } from '../../api/lib/regenerateDay.js';
 import { daySection, venueNames } from '../../src/features/itinerary/itinerarySections.js';
 
 // ---------------------------------------------------------------------------
@@ -31,7 +28,6 @@ import { daySection, venueNames } from '../../src/features/itinerary/itinerarySe
 
 const MODEL       = openaiModel();
 const CONCURRENCY = 3;    // parallel API calls
-const TIMEOUT_MS  = 180_000; // a 15-day trip streams for about 2 minutes
 /** Cases (in list order) that also rewrite day 2, as "New plan for this day" does. */
 const REGEN_CASES = 4;
 
@@ -69,34 +65,6 @@ const dim    = (s: string) => `${C.dim}${s}${C.reset}`;
 // Types
 // ---------------------------------------------------------------------------
 
-async function complete(client: OpenAI, system: string, user: string, maxTokens: number): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let output = '';
-  try {
-    const stream = await client.chat.completions.create(
-      {
-        model: MODEL,
-        stream: true,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user',   content: user   },
-        ],
-        max_completion_tokens: maxTokens,
-        temperature: 0.7,
-      },
-      { signal: controller.signal as AbortSignal },
-    );
-    for await (const chunk of stream) {
-      output += chunk.choices[0]?.delta?.content ?? '';
-    }
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!output) throw new Error('Empty response from OpenAI');
-  return output;
-}
-
 interface CaseResult {
   id: string;
   description: string;
@@ -110,7 +78,7 @@ interface CaseResult {
 // Run a single case
 // ---------------------------------------------------------------------------
 
-async function runCase(evalCase: EvalCase, client: OpenAI): Promise<CaseResult> {
+async function runCase(evalCase: EvalCase): Promise<CaseResult> {
   const start = Date.now();
 
   try {
@@ -124,29 +92,18 @@ async function runCase(evalCase: EvalCase, client: OpenAI): Promise<CaseResult> 
       [input.arrival.location, ...(input.stops ?? []), input.departure.location],
     );
 
-    const systemPrompt = buildSystemPrompt();
-    const userPrompt   = buildUserPrompt(input, undefined, travelContext);
-
-    const output = await complete(client, systemPrompt, userPrompt, computeMaxTokens(input));
-
-    // Score what users see: production runs the same style post-check.
-    const styled = fixItineraryStyle(output);
-    if (styled.fixes.length > 0) {
-      console.log(grey(`  [${evalCase.id}] post-check rewrote: ${styled.fixes.join(', ')}`));
-    }
-    const checks = scoreOutput(styled.text, evalCase);
+    const { markdown } = await generateItinerary(input, { travelContext });
+    const checks = scoreOutput(markdown, evalCase);
 
     // "New plan for this day": rewrite day 2 and score the single section.
     const caseIndex = EVAL_CASES.indexOf(evalCase);
-    const current = daySection(styled.text, 2);
+    const current = daySection(markdown, 2);
     if (caseIndex < REGEN_CASES && tripDays(input) >= 3 && current) {
-      const regenPrompt = userPrompt + renderRegenerateDayBlock({
-        day: 2,
-        current,
-        otherPlaces: venueNames(styled.text, 2),
+      const regen = await generateItinerary(input, {
+        travelContext,
+        regenerateDay: { day: 2, current, otherPlaces: venueNames(markdown, 2) },
       });
-      const regen = fixItineraryStyle(await complete(client, systemPrompt, regenPrompt, REGENERATE_MAX_TOKENS));
-      checks.push(...scoreRegeneratedDay(regen.text, 2, current));
+      checks.push(...scoreRegeneratedDay(regen.markdown, 2, current));
     }
 
     const pass   = checks.every((c) => c.pass);
@@ -275,9 +232,8 @@ async function main() {
     return;
   }
 
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   const results: CaseResult[] = new Array(cases.length);
-  const tasks = cases.map((c) => () => runCase(c, client));
+  const tasks = cases.map((c) => () => runCase(c));
 
   console.log(`Running ${cases.length} cases with concurrency=${CONCURRENCY}...\n`);
 

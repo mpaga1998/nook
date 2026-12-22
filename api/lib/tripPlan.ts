@@ -1,0 +1,334 @@
+/**
+ * The form the planner fills in: a trip as days, and a day as stops, meals,
+ * transport legs and short hops. The model gets the JSON schema; every day it
+ * sends goes through checkDay() before anyone sees it, because not every
+ * provider holds a model to a schema.
+ */
+
+export type StopKind = 'sight' | 'activity' | 'nightlife' | 'stay' | 'rest' | 'hub';
+export type MealKind = 'breakfast' | 'lunch' | 'dinner';
+export type TransportMode = 'train' | 'bus' | 'flight' | 'ferry' | 'car';
+export type HopMode = 'walk' | 'metro' | 'tram' | 'bus' | 'train' | 'taxi' | 'boat' | 'bike';
+
+export interface StopItem {
+  type: 'stop';
+  /** "09:00" */
+  time: string;
+  /** Words that read before the name, such as "Arrive at". */
+  lead?: string;
+  name: string;
+  town: string;
+  /** A `rest` has no place of its own, and a `hub` is a station, port or airport. */
+  kind: StopKind;
+  why: string;
+  minutes?: number;
+  /** Per person, in the trip's currency. 0 is free, missing is unknown. */
+  price?: number;
+  /** At most one per trip. */
+  dontMiss?: boolean;
+  /** The nook pin with this name, if there is one. Set by our code. */
+  pinId?: string;
+}
+
+export interface MealChoice {
+  name: string;
+  why: string;
+  price?: number;
+  pinId?: string;
+}
+
+export interface MealItem {
+  type: 'meal';
+  time: string;
+  meal: MealKind;
+  town: string;
+  pick: MealChoice;
+  second?: MealChoice;
+}
+
+export interface TransportEnd {
+  name: string;
+  town: string;
+}
+
+export interface TransportItem {
+  type: 'transport';
+  time: string;
+  mode: TransportMode;
+  from: TransportEnd;
+  to: TransportEnd;
+  minutes?: number;
+  price?: number;
+  note?: string;
+  /** "checked" means our code found this departure in a timetable. The model can't say so. */
+  timing: 'estimated' | 'checked';
+}
+
+/** Getting from the item before to the item after, inside one town. */
+export interface HopItem {
+  type: 'hop';
+  mode: HopMode;
+  /** "line 28", "tram M10" */
+  line?: string;
+  minutes: number;
+}
+
+export type TripItem = StopItem | MealItem | TransportItem | HopItem;
+
+export interface TripDay {
+  /** 1-based. */
+  day: number;
+  /** YYYY-MM-DD */
+  date: string;
+  title: string;
+  /** Missing on the last day. */
+  sleepIn?: string;
+  /** A closure or holiday that touches this day. */
+  warning?: string;
+  items: TripItem[];
+}
+
+export interface TripPlan {
+  version: 1;
+  title: string;
+  summary: string;
+  /** ISO 4217 */
+  currency: string;
+  days: TripDay[];
+  tips: string[];
+}
+
+const STOP_KINDS: StopKind[] = ['sight', 'activity', 'nightlife', 'stay', 'rest', 'hub'];
+const MEALS: MealKind[] = ['breakfast', 'lunch', 'dinner'];
+const TRANSPORT_MODES: TransportMode[] = ['train', 'bus', 'flight', 'ferry', 'car'];
+const HOP_MODES: HopMode[] = ['walk', 'metro', 'tram', 'bus', 'train', 'taxi', 'boat', 'bike'];
+
+// ---------------------------------------------------------------------------
+// Schema for the model. Only keywords every provider takes: no lengths,
+// ranges or patterns. checkDay() covers those. "" stands for "none".
+// ---------------------------------------------------------------------------
+
+type Schema = Record<string, unknown>;
+const text = (description: string): Schema => ({ type: 'string', description });
+const oneOf = (values: string[], description?: string): Schema => ({ type: 'string', enum: values, ...(description && { description }) });
+const amount = (description: string): Schema => ({ type: ['number', 'null'], description });
+const list = (items: Schema, description?: string): Schema => ({ type: 'array', items, ...(description && { description }) });
+const object = (properties: Record<string, Schema>): Schema => ({
+  type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
+});
+
+const TIME = text('24-hour start time, HH:MM');
+const PRICE = amount("Price per person as a plain number in the trip's currency; 0 if free, null if unknown");
+const TOWN = text('The town or city this is really in, in English, without the country');
+const choice = () => object({
+  name: text('Full name of the place, nothing else'),
+  why: text('A few words: dish, vibe or who goes there'),
+  price: PRICE,
+});
+const end = () => object({ name: text('Full name of the station, port, airport or stop'), town: TOWN });
+
+const ITEM: Schema = {
+  anyOf: [
+    object({
+      type: oneOf(['stop']),
+      time: TIME,
+      lead: text('Words to read before the name, such as "Arrive at" or "Check in at"; "" if none'),
+      name: text('Full name of the place, nothing else'),
+      town: TOWN,
+      kind: oneOf(STOP_KINDS, 'hub is a station, port or airport; stay is a named hostel or hotel; rest is free time, or a check-in with no named place'),
+      why: text('Why it is worth it, 15 words or fewer'),
+      minutes: amount('How long to stay, in minutes; null if open'),
+      price: PRICE,
+      dontMiss: { type: 'boolean', description: 'true for exactly one stop in the whole trip' },
+    }),
+    object({
+      type: oneOf(['meal']),
+      time: TIME,
+      meal: oneOf(MEALS),
+      town: text('The town the traveler is in at this time. Both places are in it'),
+      pick: choice(),
+      second: choice(),
+    }),
+    object({
+      type: oneOf(['transport']),
+      time: text('24-hour departure time, HH:MM'),
+      mode: oneOf(TRANSPORT_MODES),
+      from: end(),
+      to: end(),
+      minutes: amount('Length of the ride itself, in minutes'),
+      price: PRICE,
+      note: text('Train name, change or booking tip, 12 words or fewer; "" if none'),
+    }),
+    object({
+      type: oneOf(['hop']),
+      mode: oneOf(HOP_MODES),
+      line: text('Line number or name; "" if none'),
+      minutes: { type: 'number' },
+    }),
+  ],
+};
+
+const DAY: Schema = object({
+  day: { type: 'integer', description: 'Day number, from 1' },
+  title: text('Short theme of the day'),
+  sleepIn: text('Town where the traveler sleeps that night; "" on the last day'),
+  warning: text('A holiday or closure on this exact date that changes the plan; "" on a normal day'),
+  items: list(ITEM, 'In time order'),
+});
+
+export const TRIP_SCHEMA = {
+  name: 'trip',
+  schema: object({
+    title: text('Trip title, without dates'),
+    summary: text("One or two sentences on the trip's shape"),
+    days: list(DAY),
+    tips: list(text('One line'), 'At most 4'),
+  }),
+};
+
+export const DAY_SCHEMA = { name: 'day', schema: object({ days: list(DAY, 'Exactly one day') }) };
+
+// ---------------------------------------------------------------------------
+// Checking what came back
+// ---------------------------------------------------------------------------
+
+const MAX_ITEMS = 30;
+const MAX_TEXT = 300;
+const MAX_NAME = 120;
+
+type Raw = Record<string, unknown>;
+const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export function cleanText(v: unknown, max = MAX_TEXT): string {
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+/** Zero or more, otherwise unknown. */
+function cleanNumber(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
+function cleanTime(v: unknown): string | undefined {
+  const m = typeof v === 'string' ? v.trim().match(/^(\d{1,2}):(\d{2})$/) : null;
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return undefined;
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
+const oneOfThese = <T extends string>(v: unknown, values: T[]): T | undefined => values.find((x) => x === v);
+
+function cleanChoice(v: unknown): MealChoice | undefined {
+  if (!isObject(v)) return undefined;
+  const name = cleanText(v.name, MAX_NAME);
+  return name ? { name, why: cleanText(v.why), price: cleanNumber(v.price) } : undefined;
+}
+
+function checkItem(raw: unknown, index: number, problems: string[]): TripItem | undefined {
+  const first = index === 0;
+  const bad = (what: string) => { problems.push(`item ${index + 1}: ${what}`); return undefined; };
+  if (!isObject(raw)) return bad('is not an object');
+
+  if (raw.type === 'hop') {
+    const mode = oneOfThese(raw.mode, HOP_MODES);
+    const minutes = cleanNumber(raw.minutes);
+    if (!mode || minutes === undefined) return bad('a hop needs a mode and minutes');
+    return { type: 'hop', mode, line: cleanText(raw.line, MAX_NAME) || undefined, minutes };
+  }
+
+  const time = cleanTime(raw.time);
+  if (!time) return bad(`needs a time as HH:MM, not "${cleanText(raw.time, 20)}"`);
+
+  if (raw.type === 'stop') {
+    const name = cleanText(raw.name, MAX_NAME);
+    const town = cleanText(raw.town, MAX_NAME);
+    // "Your hostel" can't be looked up on a map.
+    const kind = /^your\b/i.test(name) ? 'rest' : oneOfThese(raw.kind, STOP_KINDS);
+    if (!name) return bad('needs a name');
+    if (!town) return bad(`${name} needs its town`);
+    if (!kind) return bad(`${name} needs a kind`);
+    return {
+      type: 'stop', time, lead: cleanText(raw.lead, 40) || undefined, name, town, kind, why: cleanText(raw.why),
+      minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price), dontMiss: raw.dontMiss === true || undefined,
+    };
+  }
+  if (raw.type === 'meal') {
+    const meal = oneOfThese(raw.meal, MEALS);
+    const town = cleanText(raw.town, MAX_NAME);
+    const pick = cleanChoice(raw.pick);
+    if (!meal) return bad('needs to be breakfast, lunch or dinner');
+    if (!town) return bad(`${meal} needs its town`);
+    if (!pick) return bad(`${meal} needs a named place`);
+    return { type: 'meal', time, meal, town, pick, second: cleanChoice(raw.second) };
+  }
+  if (raw.type === 'transport') {
+    const mode = oneOfThese(raw.mode, TRANSPORT_MODES);
+    const ends = [raw.from, raw.to].map((e) => (isObject(e)
+      ? { name: cleanText(e.name, MAX_NAME), town: cleanText(e.town, MAX_NAME) }
+      : { name: '', town: '' }));
+    if (!mode) return bad('transport needs a mode');
+    if (ends.some((e) => !e.town)) return bad('transport needs the town at both ends');
+    const [from, to] = ends.map((e) => ({ name: e.name || e.town, town: e.town }));
+    // Landing or leaving, written as a ride: the traveler is just there.
+    if (from.name === to.name) {
+      return { type: 'stop', time, lead: first ? 'Arrive at' : 'Depart from', ...from, kind: 'hub', why: cleanText(raw.note) };
+    }
+    if (mode === 'flight' && from.town === to.town) return bad(`no flight goes from ${from.name} to ${to.name}; say how the traveler gets there`);
+    return {
+      type: 'transport', time, mode, from, to, minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price),
+      note: cleanText(raw.note) || undefined, timing: 'estimated',
+    };
+  }
+  return bad('has an unknown type');
+}
+
+/**
+ * The model sometimes lists a ride after the place it leads to. Items go by
+ * their time; a hop stays in front of the item it leads to, and a night out
+ * past midnight stays at the end.
+ */
+function inTimeOrder(items: TripItem[]): TripItem[] {
+  const groups: { at: number; items: TripItem[] }[] = [];
+  let hops: TripItem[] = [];
+  let evening = false;
+  for (const item of items) {
+    if (item.type === 'hop') { hops.push(item); continue; }
+    const [h, m] = item.time.split(':').map(Number);
+    groups.push({ at: h * 60 + m + (evening && h < 5 ? 24 * 60 : 0), items: [...hops, item] });
+    hops = [];
+    evening ||= h >= 18;
+  }
+  return [...groups.sort((a, b) => a.at - b.at).flatMap((g) => g.items), ...hops];
+}
+
+/** A clean day, or everything that is wrong with it. The date is ours, never the model's. */
+export function checkDay(raw: unknown, day: number, date: string): { day: TripDay } | { problems: string[] } {
+  if (!isObject(raw)) return { problems: ['the day is missing'] };
+  const problems: string[] = [];
+  const list = Array.isArray(raw.items) ? raw.items.slice(0, MAX_ITEMS) : [];
+  const items = list
+    .map((item, i) => checkItem(item, i, problems))
+    .filter((i): i is TripItem => i !== undefined);
+  if (!items.some((i) => i.type !== 'hop') && problems.length === 0) problems.push('the day has no stops');
+  if (problems.length > 0) return { problems };
+  return {
+    day: {
+      day, date, title: cleanText(raw.title, MAX_NAME), sleepIn: cleanText(raw.sleepIn, MAX_NAME) || undefined,
+      warning: cleanText(raw.warning) || undefined, items: inTimeOrder(items),
+    },
+  };
+}
+
+/** The date of a day of the trip, as YYYY-MM-DD. */
+export function dateOfDay(arrival: string, day: number): string {
+  const date = new Date(`${arrival}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + day - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Every named place of a day. */
+export function placesOf(day: TripDay): string[] {
+  return day.items.flatMap((i) => {
+    if (i.type === 'stop') return i.kind === 'rest' ? [] : [i.name];
+    if (i.type === 'meal') return [i.pick.name, ...(i.second ? [i.second.name] : [])];
+    return [];
+  });
+}
