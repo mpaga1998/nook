@@ -45,12 +45,13 @@ export interface DayRules {
 const SAME_TOWN_KM = 15;
 /** An airport can be this far from its town. */
 const SAME_AREA_KM = 40;
-/** The prompt asks for 2 hours. */
+/** What the prompt asks for, and the least that is still fine. */
+const AIRPORT_LEAD_ASKED = 120;
 const AIRPORT_LEAD = 90;
 const STATION_LEAD = 10;
 const SLACK = 5;
 const MEAL_MINUTES = 30;
-const MEAL_TIMES = { breakfast: [5 * 60, 11.5 * 60], lunch: [11 * 60, 16 * 60], dinner: [17 * 60, 24 * 60] };
+const MEAL_TIMES = { breakfast: [4 * 60, 11.5 * 60], lunch: [11 * 60, 16 * 60], dinner: [17 * 60, 24 * 60] };
 /** Faster than any real service, in a straight line. */
 const TOP_KMH: Record<TransportMode, number> = { train: 300, bus: 100, car: 110, ferry: 75, flight: 900 };
 const ARRIVES = { morning: 0, afternoon: 12 * 60, night: 18 * 60 };
@@ -63,7 +64,7 @@ export const townOf = (place: string) => place.split(',')[0].trim();
 
 const isAirport = (name: string) => /\b(airport|aeroporto|aeropuerto|aeroport|flughafen)\b/i.test(plain(name));
 /** Walking through the old town again on another day is normal, seeing a museum again is not. */
-const OPEN_PLACE = /\b(old town|medina|town cent(er|re)|square|beach|street|market|promenade|waterfront|plaza|piazza|campo|playa|praia|boulevard|rynek)\b/i;
+const OPEN_PLACE = /\b(old town|ancient town|medina|park|parc|parque|parco|town cent(er|re)|square|beach|street|market|promenade|waterfront|plaza|piazza|campo|playa|praia|boulevard|rynek)\b/i;
 const GENERIC = /^(airport|station|international|terminal|central|bus|train|the)$/;
 /** "Schiphol station" is at "Amsterdam Airport Schiphol", "Porto Campanhã station" is not at "Porto Airport". */
 function isAtAirport(stop: { name: string; town: string }, airport: string): boolean {
@@ -126,6 +127,49 @@ export function trimStays(day: TripDay): TripDay {
   return { ...day, items };
 }
 
+/**
+ * Starts the ride to the airport on the last day 2 hours before the flight, and
+ * drops what no longer fits. The model tends to send the same late ride again.
+ */
+export function leaveInTime(day: TripDay, trip: TripInput): TripDay {
+  const line = timeline(day);
+  const closing = line[line.length - 1];
+  if (closing?.item.type !== 'stop' || closing.item.kind !== 'hub' || !isAirport(closing.item.name)) return day;
+
+  // The rides and stations just before it move together.
+  let start = line.length - 1;
+  while (start > 0 && (line[start - 1].item.type === 'transport' || (line[start - 1].item as { kind?: string }).kind === 'hub')) start--;
+  const rides = line.slice(start, -1);
+  const last = rides.filter((l) => l.item.type === 'transport').pop();
+  if (last?.item.type !== 'transport' || last.item.minutes === undefined) return day;
+  const lead = closing.at - (last.at + last.item.minutes + (closing.hop ?? 0));
+  if (lead >= AIRPORT_LEAD) return day;
+  const earlier = AIRPORT_LEAD_ASKED - lead;
+  const leaves = rides[0].at - earlier;
+  // Before 3 in the morning, something else is wrong with the day.
+  if (leaves < 3 * 60) return day;
+
+  const wished = (trip.desiredAttractions ?? []).map(key);
+  const items: (TripItem | undefined)[] = [...day.items];
+  for (const { item, at, index } of rides) items[index] = { ...item, time: clock(at - earlier) };
+  let until = leaves - (rides[0].hop ?? 0);
+  for (const { item, at, hop, index } of line.slice(0, start).reverse()) {
+    const room = until - at;
+    const wants = item.type === 'stop' ? item.minutes ?? 0 : item.type === 'meal' ? MEAL_MINUTES : item.minutes ?? 0;
+    if (room >= wants && room >= 0) break;
+    if (item.type === 'stop' && room >= Math.max(15, wants / 2)) {
+      items[index] = { ...item, minutes: room };
+      break;
+    }
+    // Not ours to drop: the model has to rearrange the day.
+    if (item.type === 'transport' || (item.type === 'stop' && wished.includes(key(item.name)))) return day;
+    items[index] = undefined;
+    if (hop !== undefined) for (let i = index - 1; items[i]?.type === 'hop'; i--) items[i] = undefined;
+    until = leaves;
+  }
+  return { ...day, items: items.filter((i) => i !== undefined) };
+}
+
 export function checkOrder(
   day: TripDay, before: TripState, trip: TripInput, at: Positions, rules: DayRules,
 ): { problems: Problem[]; after: TripState } {
@@ -158,7 +202,7 @@ export function checkOrder(
       add(`there is no ride to ${airport}: add a transport item that arrives 2 hours before ${clock(leaves)}`,
         `This plan doesn't say how to get to ${airport}. Aim to be there 2 hours before you leave.`);
     } else if (leaves - since < AIRPORT_LEAD) {
-      add(`the traveler reaches ${airport} at ${clock(since)}, but leaves at ${clock(leaves)}: they must be there 2 hours before, so start the ride there earlier and drop what no longer fits`,
+      add(`the traveler reaches ${airport} at ${clock(since)}, but leaves at ${clock(leaves)}: they must be there 2 hours before, so start the ride there ${AIRPORT_LEAD_ASKED - (leaves - since)} minutes earlier and drop what no longer fits`,
         `Leave for ${airport} earlier than shown: be there 2 hours before you fly.`);
     }
   };
@@ -181,7 +225,10 @@ export function checkOrder(
 
     // --- Is the traveler there?
     const hopped = hop !== undefined || (item.type === 'transport' && item.mode === 'flight') || hub || (item.type === 'transport' && isAirport(item.from.name));
-    if (!near(town, here, hopped ? SAME_AREA_KM : SAME_TOWN_KM)) {
+    // We may not know where a town is, but a later ride there says that it is somewhere else.
+    const early = !hub && item.type !== 'transport' && hop === undefined && key(town) !== key(here) && !(at.has(town) && at.has(here))
+      && line.slice(i + 1).some((l) => l.item.type === 'transport' && key(l.item.to.town) === key(town));
+    if (early || !near(town, here, hopped ? SAME_AREA_KM : SAME_TOWN_KM)) {
       if (jumpedFrom !== undefined && near(town, jumpedFrom)) {
         jumpedFrom = undefined;
       } else {
@@ -209,7 +256,8 @@ export function checkOrder(
       const [from, to] = [at.get(item.from.town), at.get(item.to.town)];
       const km = from && to ? distanceKm(from, to) : 0;
       const least = (km / TOP_KMH[item.mode]) * 60;
-      if (item.minutes !== undefined && km > SAME_AREA_KM && item.minutes < least) {
+      // Far too fast means that we have the wrong town, not that the plan does.
+      if (item.minutes !== undefined && km > SAME_AREA_KM && item.minutes < least && item.minutes > least / 3) {
         add(`${item.minutes} minutes is too short for the ${item.mode} from ${item.from.town} to ${item.to.town}, ${Math.round(km)} km in a straight line`,
           `Check the ${item.mode} from ${item.from.town} to ${item.to.town}: it takes longer than shown.`);
       }

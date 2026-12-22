@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { distanceKm, nameMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch.js';
 import type { GenerationResult } from '../../api/lib/openai.js';
-import { isSerious, checkOrder, missedStops, startState, townOf, townsIn, trimStays } from '../../api/lib/tripChecks.js';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays } from '../../api/lib/tripChecks.js';
 import { townFinder } from '../../api/lib/tripTowns.js';
 import { readPlan, type TripPlan } from '../../api/lib/tripPlan.js';
 import { tripDays } from '../../api/lib/itineraryBudget.js';
@@ -89,8 +89,12 @@ async function search(venue: string, near: LatLng, tries = 3): Promise<SearchFea
   const params = new URLSearchParams({
     q: venue.slice(0, 200), access_token: process.env.MAPBOX_TOKEN!, limit: '10', proximity: `${near.lng},${near.lat}`,
   });
-  const res = await fetch(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`);
-  if (res.status === 429 && tries > 1) {
+  // A dropped connection must not lose a run that was paid for.
+  const res = await fetch(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`).catch((error) => {
+    if (tries > 1) return null;
+    throw error;
+  });
+  if (!res || (res.status === 429 && tries > 1)) {
     await new Promise((r) => setTimeout(r, 1100));
     return search(venue, near, tries - 1);
   }
@@ -171,7 +175,7 @@ async function ownChecks(input: TripInput, plan: TripPlan): Promise<string[]> {
   const left: string[] = [];
   for (const day of plan.days) {
     if (day.items.length === 0) { left.push(`day ${day.day}: empty`); state = { ...state, here: undefined, freeAt: 0 }; continue; }
-    const { problems, after } = checkOrder(trimStays(day), state, input, await findTowns(townsIn(day)), { lastDay: plan.days.length });
+    const { problems, after } = checkOrder(trimStays(day.day === plan.days.length ? leaveInTime(day, input) : day), state, input, await findTowns(townsIn(day)), { lastDay: plan.days.length });
     left.push(...problems.filter(isSerious).map((p) => `day ${day.day}: ${p.fix}`));
     state = after;
   }

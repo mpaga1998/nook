@@ -20,7 +20,7 @@ import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
 import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
-import { isSerious, checkOrder, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
 import { townFinder } from './tripTowns.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
@@ -203,7 +203,7 @@ export async function generateItinerary(
   const check = async (raw: unknown, day: number): Promise<Version> => {
     const checked = checkDay(raw, day, dateOfDay(input.arrival.date, day));
     if ('problems' in checked) return { problems: checked.problems.map((fix) => ({ fix })) };
-    const trimmed = trimStays(checked.day);
+    const trimmed = trimStays(day === total ? leaveInTime(checked.day, input) : checked.day);
     const at = await findTowns(townsIn(trimmed));
     return { day: trimmed, ...checkOrder(trimmed, state, input, at, { lastDay: total, endsIn: options.regenerateDay?.endsIn }) };
   };

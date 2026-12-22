@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TripInput } from '../../api/lib/types';
 import type { HopItem, MealItem, StopItem, TransportItem, TripDay, TripItem } from '../../api/lib/tripPlan';
-import { checkOrder, isSerious, missedStops, startState, trimStays, type TripState } from '../../api/lib/tripChecks';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, trimStays, type TripState } from '../../api/lib/tripChecks';
 
 const at = new Map(Object.entries({
   Rome: [41.9, 12.5], Florence: [43.77, 11.26], Venice: [45.44, 12.33], Tivoli: [41.96, 12.8], Mestre: [45.49, 12.24],
@@ -54,6 +54,12 @@ describe('checkOrder', () => {
   it('lets a hop reach the next town, but not a far one', () => {
     expect(check(2, [hop(50), stop('10:00', "Villa d'Este", 'Tivoli')]).fixes).toEqual([]);
     expect(check(2, [hop(50), stop('10:00', 'Uffizi', 'Florence')]).fixes).toHaveLength(1);
+  });
+
+  it('finds a place that comes before the ride to it, even in an unknown town', () => {
+    const bus = ride('10:30', 'bus', ['Termini', 'Rome'], ['Sangri', 'Sangri'], 30);
+    expect(check(2, [stop('09:00', 'Temple', 'Sangri'), bus]).fixes[0]).toMatch(/Temple at 09:00 is in Sangri, but the traveler is in Rome/);
+    expect(check(2, [bus, stop('11:30', 'Temple', 'Sangri')]).fixes).toEqual([]);
   });
 
   it('stays silent about towns nobody can place', () => {
@@ -125,6 +131,32 @@ describe('checkOrder', () => {
 
   it('starts anywhere when a day is rewritten on its own', () => {
     expect(check(3, [stop('10:00', 'Uffizi', 'Florence')], { state: startState(undefined, ['Pantheon']) }).fixes).toEqual([]);
+  });
+});
+
+describe('leaveInTime', () => {
+  const toAirport = (time: string, minutes = 20) => ride(time, 'train', ['Santa Lucia', 'Venice'], ['Marco Polo Airport', 'Venice'], minutes);
+  const run = (items: TripItem[], trip = TRIP) => leaveInTime({ day: 5, date: '', title: '', items }, trip).items
+    .map((i) => (i.type === 'hop' ? 'hop' : `${i.time} ${i.type === 'transport' ? 'ride' : i.type === 'meal' ? i.meal : `${i.name} ${i.minutes ?? ''}`.trim()}`));
+  const day = (...middle: TripItem[]) => [meal('08:30', 'breakfast', 'A', 'Venice'), stop('09:30', 'Rialto', 'Venice', { minutes: 90 }), ...middle];
+
+  it('moves a late ride, shortens or drops what is in the way, and passes the check', () => {
+    const items = day(hop(10), stop('11:15', 'Market', 'Venice', { minutes: 30 }), meal('12:00', 'lunch', 'B', 'Venice'), toAirport('12:30'), hub('13:00', 'Marco Polo Airport', 'Venice'));
+    expect(run(items)).toEqual(['08:30 breakfast', '09:30 Rialto 70', '10:40 ride', '13:00 Marco Polo Airport']);
+    const fixed = leaveInTime({ day: 5, date: '', title: '', items }, TRIP).items;
+    expect(check(5, fixed, { from: 'Venice' }).fixes).toEqual([]);
+  });
+
+  it('moves the station with the ride', () => {
+    expect(run(day(hub('12:00', 'Santa Lucia', 'Venice'), toAirport('12:30'), hub('14:00', 'Marco Polo Airport', 'Venice'))))
+      .toEqual(['08:30 breakfast', '09:30 Rialto 90', '11:10 Santa Lucia', '11:40 ride', '14:00 Marco Polo Airport']);
+  });
+
+  it('leaves the day alone when there is time, no ride, or something the traveler asked for in the way', () => {
+    const same = (items: TripItem[], trip = TRIP) => expect(leaveInTime({ day: 5, date: '', title: '', items }, trip).items).toEqual(items);
+    same(day(toAirport('11:30'), hub('13:30', 'Marco Polo Airport', 'Venice')));
+    same(day(hub('13:00', 'Marco Polo Airport', 'Venice')));
+    same([stop('11:00', 'Rialto', 'Venice', { minutes: 60 }), toAirport('12:30'), hub('13:00', 'Marco Polo Airport', 'Venice')], { ...TRIP, desiredAttractions: ['Rialto'] });
   });
 });
 

@@ -109,14 +109,23 @@ describe('generateItinerary', () => {
     expect(r).toMatchObject({ retriedDays: [2], unsolved: [] });
   });
 
-  it('tells the traveler what it could not fix', async () => {
+  it('moves a late ride to the airport itself, without asking again', async () => {
     const taxi = { type: 'transport', time: '14:00', mode: 'car', from: { name: 'Baixa', town: 'Lisbon' }, to: { name: 'Lisbon Airport', town: 'Lisbon' }, minutes: 30, price: 10, note: '' };
-    const last = { ...day(3), items: [stop('Place 3'), taxi, { ...leave, name: 'Lisbon Airport' }] };
+    replies(trip(day(1), day(2), { ...day(3), items: [stop('Place 3'), taxi, { ...leave, name: 'Lisbon Airport' }] }));
+    const r = await generateItinerary(INPUT);
+    expect(streamCompletion).toHaveBeenCalledTimes(1);
+    expect(r.unsolved).toEqual([]);
+    const ride = r.plan.days[2].items.find((i) => i.type === 'transport');
+    expect(ride?.time).not.toBe('14:00');
+  });
+
+  it('tells the traveler what it could not fix', async () => {
+    const last = { ...day(3), items: [stop('Place 3'), { ...leave, name: 'Lisbon Airport' }] };
     const again = JSON.stringify({ days: [last] });
     replies(trip(day(1), day(2), last), again, again);
     const r = await generateItinerary(INPUT);
     expect(streamCompletion).toHaveBeenCalledTimes(3);
-    expect(r.plan.days[2].warning).toBe('Leave for Lisbon Airport earlier than shown: be there 2 hours before you fly.');
+    expect(r.plan.days[2].warning).toBe("This plan doesn't say how to get to Lisbon Airport. Aim to be there 2 hours before you leave.");
     expect(r.unsolved).toHaveLength(1);
     expect(r.failedDays).toEqual([]);
   });
