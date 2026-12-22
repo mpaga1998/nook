@@ -15,6 +15,10 @@ export interface RegenerateDayRequest {
   current: string;
   /** Names of places used on the other days. */
   otherPlaces: string[];
+  /** Town where the day before ends. */
+  startsIn?: string;
+  /** Town the traveler sleeps in that night: the next day starts there. */
+  endsIn?: string;
   /** Optional traveler wish for the new version of the day. */
   request?: string;
 }
@@ -67,7 +71,8 @@ export function parseRegenerateDay(
     request = r.request.trim().slice(0, REGENERATE_LIMITS.requestChars) || undefined;
   }
 
-  return { day, current, otherPlaces, request };
+  const town = (v: unknown) => (typeof v === 'string' && v.replace(/\s+/g, ' ').trim().slice(0, REGENERATE_LIMITS.placeChars)) || undefined;
+  return { day, current, otherPlaces, startsIn: town(r.startsIn), endsIn: town(r.endsIn), request };
 }
 
 /** Block appended to the normal user prompt when only one day is rewritten. */
@@ -78,6 +83,8 @@ export function renderRegenerateDayBlock(req: RegenerateDayRequest): string {
     `- \`days\` holds exactly one day, with \`day\`: ${req.day}. Follow every other rule.`,
     '- Make it clearly different from the current version: swap most of the places, keep the same arrival or departure logistics if this is a travel day.',
   ];
+  if (req.startsIn) lines.push(`- The traveler wakes up in ${req.startsIn}.`);
+  if (req.endsIn) lines.push(`- They sleep in ${req.endsIn} that night: the next day starts there.`);
   if (req.otherPlaces.length > 0) {
     lines.push(`- These places are already on other days. Do not use them again: ${req.otherPlaces.join('; ')}`);
   }

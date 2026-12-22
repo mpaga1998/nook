@@ -8,6 +8,7 @@
  */
 import type { TripInput } from '../../api/lib/types.js';
 import { distanceKm, type LatLng } from '../../api/lib/placeMatch.js';
+import { plain } from '../../api/lib/tripChecks.js';
 import { splitItinerary } from '../../src/features/itinerary/itinerarySections.js';
 import { LEGS, CLOSURES, type Leg, type Mode } from './tripFacts.js';
 
@@ -54,10 +55,6 @@ const ALIASES: Record<string, string> = {
   'oaxaca de juarez': 'Oaxaca', 'hvar town': 'Hvar', 'korcula town': 'Korcula', praha: 'Prague', 'santorini island': 'Santorini',
   'naxos town': 'Naxos', chora: 'Naxos',
 };
-
-export function plain(s: string): string {
-  return s.normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i').replace(/đ/gi, 'd').replace(/ł/gi, 'l').trim();
-}
 
 /** One spelling per town: "Kraków" and "Krakow, Poland" are both "Krakow". */
 export function townName(name: string): string {
@@ -147,7 +144,7 @@ const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 /** Real, but missing from Mapbox under this name. */
-const MAPBOX_MISSES = new Set(['fortica fortress|hvar']);
+const MAPBOX_MISSES = new Set(['fortica fortress|hvar', 'museo de arte popular|mexico city']);
 
 export function checkFacts(input: TripInput, markdown: string, lookups: Lookups): Issue[] {
   const issues: Issue[] = [];
@@ -220,7 +217,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // Mapbox files Hoi An's restaurants under Da Nang, so the spot itself counts too.
     const isHere = (v: Venue) => {
       const at = lookups.towns.get(here);
-      return countries.includes(townOf(v)) || near(townOf(v), here) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
+      return countries.includes(townOf(v)) || near(townOf(v), here, /\bairport\b/i.test(v.name) ? SAME_AREA_KM : SAME_TOWN_KM) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
     };
     const named = townsIn(stop);
 

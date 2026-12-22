@@ -109,7 +109,10 @@ export function useItineraryDraft(): ItineraryDraft {
       await planTrip(
         lastInput,
         (event) => { if (event.type === 'day' && event.day.day === day) fresh = event.day; },
-        { day, current, otherPlaces: venueNames(text, day), request },
+        {
+          day, current, otherPlaces: venueNames(text, day), request,
+          startsIn: original.days[day - 2]?.sleepIn, endsIn: original.days[day - 1]?.sleepIn,
+        },
       );
       if (!fresh) throw new Error('The planner did not send a new day. Try again.');
       setPlan(withDay(original, fresh));

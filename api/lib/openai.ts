@@ -1,7 +1,7 @@
 /**
  * Plans a trip: asks the model for the form in tripPlan.ts, checks each day as
- * it arrives, asks once more for a day that isn't right, and writes the good
- * ones as markdown.
+ * it arrives, asks again for a day that isn't right, and writes the best
+ * version as markdown.
  */
 
 import { logger } from './log.js';
@@ -18,21 +18,26 @@ import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
 import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
-import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, placesOf, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
+import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
+import { checkOrder, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
+import { townFinder } from './tripTowns.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
 export interface GenerationResult {
   plan: TripPlan;
   markdown: string;
-  /** Days that had to be asked for a second time. */
+  /** Days that had to be asked for again. */
   retriedDays: number[];
-  /** Days that were still wrong after that. */
+  /** Days that never came back in a form we can show. */
   failedDays: number[];
+  /** What is still wrong with the days we do show. */
+  unsolved: { day: number; problem: string }[];
 }
 
+const TRIES_PER_DAY = 2;
 /** A trip that comes back mostly broken isn't worth repairing day by day. */
-const MAX_RETRIES = 3;
+const TRIES_PER_TRIP = 6;
 const MAX_TIPS = 4;
 
 /** Fix banned words and short month names in everything but the names of places. */
@@ -67,18 +72,31 @@ function markPins(day: TripDay, pins: CommunityPinsContext['pins']): TripDay {
   };
 }
 
+/** A version of a day, and what is wrong with it. Without a `day` it can't be shown at all. */
+interface Version { day?: TripDay; problems: Problem[]; after?: TripState }
+
+const isBetter = (a: Version, b: Version) => (a.day && b.day ? a.problems.length < b.problems.length : Boolean(a.day));
+
 /** Asks again for one day that was missing or wrong. */
-function repairPrompt(day: number, problems: string[], done: TripDay[]): string {
-  const used = done.flatMap(placesOf);
-  const last = done.find((d) => d.day === day - 1);
+function repairPrompt(day: number, { day: found, problems }: Version, state: TripState, endsIn?: string): string {
+  const used = [...state.used.values()].map((u) => u.name);
   return [
     '',
     `**🔁 WRITE DAY ${day} ONLY — THIS OVERRIDES THE MISSION ABOVE:**`,
     `- \`days\` holds exactly one day, with \`day\`: ${day}. Follow every other rule.`,
-    `- The first version of this day could not be used: ${problems.slice(0, 5).join('; ')}`,
-    ...(last?.sleepIn ? [`- The traveler wakes up in ${last.sleepIn}.`] : []),
+    ...(state.here ? [`- The traveler starts this day in ${state.here}${state.freeAt > 0 ? `, where they arrive ${Math.round(state.freeAt)} minutes after midnight` : ''}.`] : []),
+    ...(endsIn ? [`- They end it in ${endsIn}: the next day starts there.`] : []),
     ...(used.length > 0 ? [`- These places are already on other days. Do not use them again: ${used.join('; ')}`] : []),
+    `- ${found ? 'This version of the day does not work. Fix every problem and keep the rest' : 'The first version of this day could not be used'}:`,
+    ...problems.slice(0, 8).map((p) => `  - ${p.fix}`),
+    ...(found ? ['', JSON.stringify({ title: found.title, sleepIn: found.sleepIn, items: found.items })] : []),
   ].join('\n');
+}
+
+/** What we couldn't fix, told to the traveler on the day itself. */
+function withDoubts(day: TripDay, problems: Problem[]): TripDay {
+  const doubts = [...new Set(problems.flatMap((p) => p.say ?? []))].slice(0, 2);
+  return doubts.length > 0 ? { ...day, warning: [day.warning, ...doubts].filter(Boolean).join(' ') } : day;
 }
 
 /**
@@ -142,6 +160,12 @@ export async function generateItinerary(
   const plan: TripPlan = { version: 1, title: '', summary: '', currency, days: [], tips: [] };
   const retriedDays: number[] = [];
   const failedDays: number[] = [];
+  const unsolved: GenerationResult['unsolved'] = [];
+  const findTowns = townFinder(input, options.placesContext?.geocodedCoords);
+  let state = only === undefined || only === 1
+    ? startState(townOf(input.arrival.location), options.regenerateDay?.otherPlaces)
+    : startState(options.regenerateDay?.startsIn, options.regenerateDay?.otherPlaces);
+  let tries = 0;
   let markdown = '';
   let next = only ?? 1;
   const end = only ?? total;
@@ -174,33 +198,48 @@ export async function generateItinerary(
     add(day);
   };
 
-  /** Settle day `next`: keep it if it is right, otherwise ask for it once more. */
+  const check = async (raw: unknown, day: number): Promise<Version> => {
+    const checked = checkDay(raw, day, dateOfDay(input.arrival.date, day));
+    if ('problems' in checked) return { problems: checked.problems.map((fix) => ({ fix })) };
+    const trimmed = trimStays(checked.day);
+    const at = await findTowns(townsIn(trimmed));
+    return { day: trimmed, ...checkOrder(trimmed, state, input, at, { lastDay: total, endsIn: options.regenerateDay?.endsIn }) };
+  };
+
+  /** Settle day `next`: ask again while something is wrong with it, and keep the best version. */
   const settle = async (raw: unknown) => {
     const day = next++;
-    const date = dateOfDay(input.arrival.date, day);
-    let result = checkDay(raw, day, date);
-    if ('problems' in result && retriedDays.length < MAX_RETRIES) {
-      logger.warn({ day, problems: result.problems }, 'OPENAI: Asking for a day again');
-      retriedDays.push(day);
+    let best = await check(raw, day);
+    // Later days are written already, and start where this one was meant to end.
+    const endsIn = day === total ? undefined : options.regenerateDay?.endsIn ?? best.day?.sleepIn;
+    for (let n = 0; n < TRIES_PER_DAY && best.problems.length > 0 && tries < TRIES_PER_TRIP; n++) {
+      logger.warn({ day, problems: best.problems.map((p) => p.fix) }, 'OPENAI: Asking for a day again');
+      tries++;
+      if (!retriedDays.includes(day)) retriedDays.push(day);
       const again = createDayStream();
       const extra = options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : '';
       const found: unknown[] = [];
       try {
-        const prompt = ask(extra + repairPrompt(day, result.problems, plan.days));
+        const prompt = ask(extra + repairPrompt(day, best, state, endsIn));
         for await (const delta of streamCompletion(prompt, { maxTokens: REGENERATE_MAX_TOKENS, temperature: 0.7, schema: DAY_SCHEMA })) {
           found.push(...again.push(delta));
         }
-        result = checkDay(found[0], day, date);
+        const version = await check(found[0], day);
+        if (isBetter(version, best)) best = version;
       } catch (error) {
-        logger.warn({ day, err: error instanceof Error ? error.message : error }, 'OPENAI: Second try failed');
+        logger.warn({ day, err: error instanceof Error ? error.message : error }, 'OPENAI: Another try failed');
       }
     }
-    if ('day' in result) {
-      keep(result.day);
+    if (best.day) {
+      state = best.after ?? state;
+      unsolved.push(...best.problems.map((p) => ({ day, problem: p.fix })));
+      keep(withDoubts(best.day, best.problems));
     } else {
-      logger.error({ day, problems: result.problems }, 'OPENAI: Day still wrong');
+      logger.error({ day, problems: best.problems }, 'OPENAI: Day still wrong');
       failedDays.push(day);
-      if (only === undefined) add(emptyDay(day, date));
+      // Where they are after a day we don't have is anyone's guess.
+      state = { ...state, here: undefined, freeAt: 0 };
+      if (only === undefined) add(emptyDay(day, dateOfDay(input.arrival.date, day)));
     }
   };
 
@@ -231,14 +270,15 @@ export async function generateItinerary(
       const { tips } = stream.whole();
       plan.tips = (Array.isArray(tips) ? tips : [])
         .map((t) => fixItineraryStyle(cleanText(t)).text)
-        .filter(Boolean)
-        .slice(0, MAX_TIPS);
+        .filter(Boolean);
+      const missed = failedDays.length > 0 ? [] : missedStops(input, state, await findTowns([]));
+      plan.tips = [...missed.map((stop) => `This plan leaves out ${stop}, which you asked for.`), ...plan.tips].slice(0, MAX_TIPS);
       options.onEvent?.({ type: 'tips', tips: plan.tips });
       if (plan.tips.length > 0) emit(tipsMarkdown(plan.tips));
     }
 
-    logger.info({ days: plan.days.length, retriedDays, failedDays }, 'OPENAI: Itinerary complete');
-    return { plan, markdown, retriedDays, failedDays };
+    logger.info({ days: plan.days.length, retriedDays, failedDays, unsolved }, 'OPENAI: Itinerary complete');
+    return { plan, markdown, retriedDays, failedDays, unsolved };
   } catch (error) {
     logger.error({ err: error instanceof Error ? error.message : error }, 'OPENAI: Itinerary generation failed');
     throw error;
