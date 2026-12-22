@@ -79,7 +79,7 @@ export function parseRegenerateDay(
 export function renderRegenerateDayBlock(req: RegenerateDayRequest): string {
   const lines = [
     '',
-    `**🔁 REWRITE DAY ${req.day} ONLY — THIS OVERRIDES THE MISSION ABOVE:**`,
+    `**🔁 REWRITE DAY ${req.day} ONLY — THIS OVERRIDES THE REQUEST ABOVE:**`,
     `- \`days\` holds exactly one day, with \`day\`: ${req.day}. Follow every other rule.`,
     '- Make it clearly different from the current version: swap most of the places, keep the same arrival or departure logistics if this is a travel day.',
   ];

@@ -2,10 +2,12 @@
  * LLM abstraction layer (A4.1)
  *
  * Single entry point for all streaming text generation.
- * Supports OpenAI and Anthropic as interchangeable providers.
+ * Supports OpenAI and Anthropic, and for comparing models also Gemini,
+ * DeepSeek, Mistral and Meta (settings in models.ts).
  *
  * Env vars:
- *   LLM_PROVIDER            "openai" | "anthropic"  — primary provider (default: openai)
+ *   LLM_PROVIDER            "openai" | "anthropic" | "gemini" | "deepseek" | "mistral" | "meta"
+ *                           — primary provider (default: openai)
  *   LLM_FALLBACK_PROVIDER   "openai" | "anthropic" | "none"
  *                           — fallback on retriable errors (default: the other provider,
  *                             auto-detected from which API key is present; "none" disables)
@@ -26,7 +28,7 @@
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import { logger } from './log.js';
-import { anthropicModel, openaiEffort, openaiModel, openaiTier } from './models.js';
+import { anthropicModel, compatible, isCompatible, type CompatibleProvider, openaiEffort, openaiModel, openaiTier } from './models.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -48,10 +50,11 @@ export interface StreamOptions {
 // Provider resolution
 // ---------------------------------------------------------------------------
 
-type Provider = 'openai' | 'anthropic';
+type Provider = 'openai' | 'anthropic' | CompatibleProvider;
 
 function resolvePrimary(): Provider {
-  return process.env.LLM_PROVIDER?.toLowerCase() === 'anthropic' ? 'anthropic' : 'openai';
+  const wanted = process.env.LLM_PROVIDER?.trim().toLowerCase() ?? '';
+  return wanted === 'anthropic' || isCompatible(wanted) ? wanted : 'openai';
 }
 
 function resolveFallback(primary: Provider): Provider | null {
@@ -61,7 +64,7 @@ function resolveFallback(primary: Provider): Provider | null {
   if (val === 'anthropic') return 'anthropic';
   // Auto: use the other provider — but only if its API key is present.
   if (primary === 'openai' && process.env.ANTHROPIC_API_KEY) return 'anthropic';
-  if (primary === 'anthropic' && process.env.OPENAI_API_KEY) return 'openai';
+  if (primary !== 'openai' && process.env.OPENAI_API_KEY) return 'openai';
   return null;
 }
 
@@ -225,10 +228,52 @@ async function initiateAnthropic(
   })();
 }
 
-const INITIATORS: Record<Provider, typeof initiateOpenAI> = {
-  openai: initiateOpenAI,
-  anthropic: initiateAnthropic,
-};
+/** The same for a provider that copies OpenAI's chat format. */
+async function initiateCompatible(provider: CompatibleProvider, messages: LLMMessage[], options: StreamOptions): Promise<AsyncIterable<string>> {
+  const { baseURL, keyEnv, model, effort, tokensField, schema } = compatible(provider);
+  const client = new OpenAI({ apiKey: process.env[keyEnv], baseURL });
+  const maxTokens = options.maxTokens + (effort === 'none' ? 0 : 8000);
+  logger.info({ provider, model, effort, maxTokens }, 'LLM: initiating stream');
+
+  const asked = options.schema && schema === 'prompt'
+    ? messages.map((m, i) => (i === 0 ? { ...m, content: `${m.content}\n\nThe JSON object must match this schema:\n${JSON.stringify(options.schema!.schema)}` } : m))
+    : messages;
+  const stream = await client.chat.completions.create({
+    model,
+    stream: true,
+    stream_options: { include_usage: true },
+    messages: asked,
+    [tokensField]: maxTokens,
+    // Each has its own list of levels, some of which OpenAI doesn't know.
+    reasoning_effort: effort as OpenAI.ReasoningEffort,
+    ...(options.schema && {
+      response_format: schema === 'strict'
+        ? { type: 'json_schema' as const, json_schema: { ...options.schema, strict: true } }
+        : { type: 'json_object' as const },
+    }),
+  } as OpenAI.ChatCompletionCreateParamsStreaming);
+
+  return (async function* () {
+    let usage: OpenAI.CompletionUsage | undefined;
+    let finishReason: string | null = null;
+    for await (const chunk of stream) {
+      if (chunk.usage) usage = chunk.usage;
+      if (chunk.choices[0]?.finish_reason) finishReason = chunk.choices[0].finish_reason;
+      const delta: unknown = chunk.choices[0]?.delta?.content;
+      // Mistral sends its thinking as a list.
+      if (typeof delta === 'string' && delta) yield delta;
+    }
+    logger.info({
+      provider, model, finishReason,
+      promptTokens: usage?.prompt_tokens ?? null, completionTokens: usage?.completion_tokens ?? null, totalTokens: usage?.total_tokens ?? null,
+    }, 'LLM: usage');
+  })();
+}
+
+const initiate = (provider: Provider, messages: LLMMessage[], options: StreamOptions) =>
+  (provider === 'openai' ? initiateOpenAI(messages, options)
+    : provider === 'anthropic' ? initiateAnthropic(messages, options)
+      : initiateCompatible(provider, messages, options));
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -253,7 +298,7 @@ export async function* streamCompletion(
   let usedProvider = primary;
 
   try {
-    source = await INITIATORS[primary](messages, options);
+    source = await initiate(primary, messages, options);
   } catch (err) {
     if (!fallback || !isRetriable(err)) {
       logger.error(
@@ -270,7 +315,7 @@ export async function* streamCompletion(
       },
       'LLM: primary stream failed — switching to fallback provider',
     );
-    source = await INITIATORS[fallback](messages, options);
+    source = await initiate(fallback, messages, options);
     usedProvider = fallback;
   }
 

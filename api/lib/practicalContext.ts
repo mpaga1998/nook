@@ -585,7 +585,7 @@ export function renderPracticalContext(ctx: PracticalContext): string {
     `- **Tipping:** ${ctx.info.tipping}`,
     `- **Water:** ${ctx.info.water}`,
     `- **Power:** ${ctx.info.power}`,
-    `- Surface this as a "Before you go" section early in the itinerary — don't bury it.`,
+    '- Mention what matters most of this in `tips`.',
   ];
   return lines.join('\n') + '\n';
 }

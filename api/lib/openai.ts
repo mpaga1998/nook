@@ -86,7 +86,7 @@ function repairPrompt(day: number, { day: found, problems }: Version, state: Tri
   const used = [...state.used.values()].map((u) => u.name);
   return [
     '',
-    `**🔁 WRITE DAY ${day} ONLY — THIS OVERRIDES THE MISSION ABOVE:**`,
+    `**🔁 WRITE DAY ${day} ONLY — THIS OVERRIDES THE REQUEST ABOVE:**`,
     `- \`days\` holds exactly one day, with \`day\`: ${day}. Follow every other rule.`,
     ...(state.here ? [`- The traveler starts this day in ${state.here}${state.freeAt > 0 ? `, where they arrive ${Math.round(state.freeAt)} minutes after midnight` : ''}.`] : []),
     ...(endsIn ? [`- They end it in ${endsIn}: the next day starts there.`] : []),

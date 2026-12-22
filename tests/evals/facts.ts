@@ -29,7 +29,7 @@ process.env.LOG_LEVEL ??= 'info';
 // The planner reads MAPBOX_TOKEN when its modules load, hence the late imports.
 process.env.MAPBOX_TOKEN ||= process.env.VITE_MAPBOX_TOKEN;
 const { logger } = await import('../../api/lib/log.js');
-const { openaiModel, anthropicModel } = await import('../../api/lib/models.js');
+const { openaiModel, anthropicModel, compatible, isCompatible } = await import('../../api/lib/models.js');
 const { generateItinerary } = await import('../../api/lib/openai.js');
 const { buildTravelContext } = await import('../../api/lib/travelContext.js');
 const { fetchPlacesContext } = await import('../../api/lib/placesContext.js');
@@ -280,7 +280,8 @@ for (const r of planned) {
   if (r.unplacedTowns.length > 0) console.log(`  towns not found: ${r.unplacedTowns.join(', ')}`);
 }
 
-const provider = process.env.LLM_PROVIDER?.toLowerCase() === 'anthropic' ? anthropicModel() : openaiModel();
+const wanted = process.env.LLM_PROVIDER?.toLowerCase() ?? '';
+const provider = wanted === 'anthropic' ? anthropicModel() : isCompatible(wanted) ? compatible(wanted).model : openaiModel();
 console.log(`\n=== ${saved ? `saved trips in ${saved}` : provider}`);
 console.log(`Trips without mistakes: ${planned.filter((r) => mistakes(r).length === 0).length} of ${results.length}`);
 for (const kind of MISTAKES) {

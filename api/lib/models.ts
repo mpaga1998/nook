@@ -31,6 +31,49 @@ function pick(envName: string, fallback: string): string {
 export const openaiModel = (): string => pick('OPENAI_FALLBACK_MODEL', DEFAULT_OPENAI);
 export const anthropicModel = (): string => pick('ANTHROPIC_MODEL', DEFAULT_ANTHROPIC);
 
+/** Providers that speak OpenAI's chat format at their own address. */
+export type CompatibleProvider = 'gemini' | 'deepseek' | 'mistral' | 'meta';
+
+interface CompatibleSettings {
+  baseURL: string;
+  /** The names of the settings that hold the key, and that override the model and how long it thinks. */
+  keyEnv: string;
+  modelEnv: string;
+  effortEnv: string;
+  model: string;
+  /** The least thinking that every model there accepts. */
+  effort: string;
+  tokensField: 'max_tokens' | 'max_completion_tokens';
+  /** "prompt": it can only promise JSON, so the schema goes into the instructions. */
+  schema: 'strict' | 'prompt';
+}
+
+const COMPATIBLE: Record<CompatibleProvider, CompatibleSettings> = {
+  gemini: {
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/', keyEnv: 'GEMINI_API_KEY', modelEnv: 'GEMINI_MODEL', effortEnv: 'GEMINI_REASONING_EFFORT',
+    model: 'gemini-3.5-flash-lite', effort: 'minimal', tokensField: 'max_tokens', schema: 'strict',
+  },
+  deepseek: {
+    baseURL: 'https://api.deepseek.com', keyEnv: 'DEEPSEEK_API_KEY', modelEnv: 'DEEPSEEK_MODEL', effortEnv: 'DEEPSEEK_REASONING_EFFORT',
+    model: 'deepseek-flash', effort: 'none', tokensField: 'max_tokens', schema: 'prompt',
+  },
+  mistral: {
+    baseURL: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', modelEnv: 'MISTRAL_MODEL', effortEnv: 'MISTRAL_REASONING_EFFORT',
+    model: 'mistral-5-flash', effort: 'none', tokensField: 'max_tokens', schema: 'strict',
+  },
+  meta: {
+    baseURL: 'https://api.meta.ai/v1', keyEnv: 'META_API_KEY', modelEnv: 'META_MODEL', effortEnv: 'META_REASONING_EFFORT',
+    model: 'muse-ember-1.1', effort: 'none', tokensField: 'max_completion_tokens', schema: 'strict',
+  },
+};
+
+export const isCompatible = (name: string): name is CompatibleProvider => name in COMPATIBLE;
+
+export function compatible(name: CompatibleProvider): CompatibleSettings {
+  const settings = COMPATIBLE[name];
+  return { ...settings, model: pick(settings.modelEnv, settings.model), effort: process.env[settings.effortEnv]?.trim() || settings.effort };
+}
+
 type Effort = 'none' | 'low' | 'medium' | 'high';
 
 /**
