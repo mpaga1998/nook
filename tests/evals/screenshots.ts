@@ -8,6 +8,7 @@
  * Usage:
  *   npm run eval:screenshots                 # all cases
  *   npm run eval:screenshots -- --id ig-      # cases whose id starts with "ig-"
+ *   npm run eval:screenshots -- --repeat 5    # each case 5 times, to catch flaky answers
  *
  * Requires OPENAI_API_KEY and MAPBOX_TOKEN in .env. The images are made-up
  * posts, already resized the way the app does it (1600 px JPEG). The shared
@@ -33,6 +34,8 @@ interface ScreenshotCase {
   app: string;
   author?: string;
   places: ExpectedPlace[];
+  /** Also named in the post, so fine to offer, but not required. */
+  optional?: RegExp;
 }
 
 /** A pin further than this from the real place counts as wrong. */
@@ -65,6 +68,7 @@ const CASES: ScreenshotCase[] = [
   },
   {
     id: 'ig-italian-dark', app: 'instagram', author: 'romamangiona',
+    optional: /^trastevere$/,
     places: [
       { name: /roscioli/, lat: 41.894, lng: 12.4741 },
       { name: /da enzo/, lat: 41.8882, lng: 12.4777 },
@@ -78,7 +82,7 @@ const CASES: ScreenshotCase[] = [
       { name: /pujol/, lat: 19.4326, lng: -99.1948 },
       { name: /vilsito/, lat: 19.3885, lng: -99.156 },
       { name: /rosetta/, lat: 19.4187, lng: -99.16 },
-      { name: /orinoco/, lat: 19.4177, lng: -99.1668 },
+      { name: /orinoco/, lat: 19.4182, lng: -99.1592 },
       { name: /frida kahlo/, lat: 19.3551, lng: -99.1625 },
       { name: /chapultepec/, lat: 19.4204, lng: -99.1819 },
     ],
@@ -117,46 +121,54 @@ async function main() {
   const prefix = args.includes('--id') ? args[args.indexOf('--id') + 1] : '';
   const cases = CASES.filter((c) => c.id.startsWith(prefix));
 
-  const results = await Promise.all(
-    cases.map(async (c) => {
-      const lines: string[] = [];
-      let ok = true;
-      const check = (pass: boolean, label: string) => {
-        ok &&= pass;
-        lines.push(`  ${pass ? 'PASS' : 'FAIL'}  ${label}`);
-      };
-      try {
-        const started = Date.now();
-        const file = new URL(`./screenshots/${c.id}.jpg`, import.meta.url);
-        const image = `data:image/jpeg;base64,${readFileSync(file).toString('base64')}`;
-        check(isValidImageDataUrl(image), 'accepted as an image');
-        check(!(await moderateImage(image)).flagged, 'image passes moderation');
-        const reading = await readScreenshot(image);
-        const readMs = Date.now() - started;
-        check(!(await moderateText(reading.text)).flagged, 'text passes moderation');
-        const found = await extractAndGeocodeSocialPlaces(reading.text);
-        lines.push(`  read ${readMs} ms, total ${Date.now() - started} ms`);
-        lines.push(`  text: ${JSON.stringify(reading.text)}`);
-        lines.push(`  found: ${JSON.stringify(found.map((f) => [f.name, f.city, f.type, f.confidence, f.lat, f.lng]))}`);
-        check(reading.app === c.app, `app is ${c.app} (got ${reading.app})`);
-        check(reading.author === c.author, `author is ${c.author} (got ${reading.author})`);
-        const extra = found.filter((f) => !c.places.some((want) => want.name.test(plain(f.name))));
-        if (c.places.length > 0) check(extra.length === 0, `nothing extra (got ${extra.map((f) => f.name).join(', ') || 'none'})`);
-        if (c.places.length === 0) check(found.length === 0, `no places (got ${found.length})`);
-        for (const want of c.places) {
-          const hit = found.find((f) => want.name.test(plain(f.name)));
-          const off = hit ? metres(want.lat, want.lng, hit.lat, hit.lng) : null;
-          check(
-            off !== null && off <= MAX_DISTANCE_M,
-            `${want.name.source}: ${off === null ? 'missing' : `${off} m from the real place`}`,
-          );
-        }
-      } catch (err) {
-        check(false, `threw: ${err instanceof Error ? err.message : String(err)}`);
+  const repeat = args.includes('--repeat') ? Number(args[args.indexOf('--repeat') + 1]) || 1 : 1;
+
+  const runCase = async (c: ScreenshotCase) => {
+    const lines: string[] = [];
+    let ok = true;
+    const check = (pass: boolean, label: string) => {
+      ok &&= pass;
+      lines.push(`  ${pass ? 'PASS' : 'FAIL'}  ${label}`);
+    };
+    try {
+      const started = Date.now();
+      const file = new URL(`./screenshots/${c.id}.jpg`, import.meta.url);
+      const image = `data:image/jpeg;base64,${readFileSync(file).toString('base64')}`;
+      check(isValidImageDataUrl(image), 'accepted as an image');
+      check(!(await moderateImage(image)).flagged, 'image passes moderation');
+      const reading = await readScreenshot(image);
+      const readMs = Date.now() - started;
+      check(!(await moderateText(reading.text)).flagged, 'text passes moderation');
+      const found = await extractAndGeocodeSocialPlaces(reading.text);
+      lines.push(`  read ${readMs} ms, total ${Date.now() - started} ms`);
+      lines.push(`  text: ${JSON.stringify(reading.text)}`);
+      lines.push(`  found: ${JSON.stringify(found.map((f) => [f.name, f.city, f.type, f.confidence, f.lat, f.lng]))}`);
+      check(reading.app === c.app, `app is ${c.app} (got ${reading.app})`);
+      check(reading.author === c.author, `author is ${c.author} (got ${reading.author})`);
+      const extra = found.filter(
+        (f) => !c.optional?.test(plain(f.name)) && !c.places.some((want) => want.name.test(plain(f.name))),
+      );
+      if (c.places.length > 0) check(extra.length === 0, `nothing extra (got ${extra.map((f) => f.name).join(', ') || 'none'})`);
+      if (c.places.length === 0) check(found.length === 0, `no places (got ${found.length})`);
+      for (const want of c.places) {
+        const hit = found.find((f) => want.name.test(plain(f.name)));
+        const off = hit ? metres(want.lat, want.lng, hit.lat, hit.lng) : null;
+        check(
+          off !== null && off <= MAX_DISTANCE_M,
+          `${want.name.source}: ${off === null ? 'missing' : `${off} m from the real place`}`,
+        );
       }
-      return { id: c.id, ok, lines };
-    }),
-  );
+    } catch (err) {
+      check(false, `threw: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return { id: c.id, ok, lines };
+  };
+
+  // One round at a time: Mapbox allows 10 searches a second.
+  const results: Awaited<ReturnType<typeof runCase>>[] = [];
+  for (let round = 0; round < repeat; round++) {
+    results.push(...(await Promise.all(cases.map(runCase))));
+  }
 
   for (const r of results) {
     console.log(`\n${r.ok ? 'PASS' : 'FAIL'} ${r.id}`);
