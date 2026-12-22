@@ -108,6 +108,10 @@ async function lookUpVenue(v: Venue, towns: Map<string, LatLng>): Promise<{ resu
     .map((f) => ({ lat: f.geometry!.coordinates![1], lng: f.geometry!.coordinates![0] }))
     .filter((p) => distanceKm(at, p) <= HERE_KM);
   const spots = found(home, await search(v.name, home), 0.5);
+  // Look from the trip's own towns close by as well: search favours what is nearest.
+  for (const [town, at] of towns) {
+    if (town !== townName(v.city) && distanceKm(home, at) <= HERE_KM) spots.push(...found(at, await search(v.name, at), 0.5));
+  }
   if (spots.length > 0) return { result: 'here', spots };
   for (const [town, at] of towns) {
     if (town === townName(v.city) || distanceKm(home, at) <= HERE_KM) continue;

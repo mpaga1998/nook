@@ -77,7 +77,7 @@ export function parseStops(markdown: string): Stop[] {
   for (const { day, body } of splitItinerary(markdown).sections) {
     if (day === null) continue;
     for (const line of body.split('\n')) {
-      const m = line.match(/^\s*[-*•]\s*\*\*~?(\d{1,2}):(\d{2})[^*]*\*\*\s*(.*)$/);
+      const m = line.match(/^\s*[-*•]\s*[^*]{0,40}\*\*~?(\d{1,2}):(\d{2})[^*]*\*\*\s*(.*)$/);
       if (!m) continue;
       stops.push({
         day,
@@ -97,7 +97,7 @@ export function venuesOf(markdown: string): Venue[] {
 }
 
 const MODES: [Mode, RegExp][] = [
-  ['train', /\b(trains?|rail|railjet|ice|ec|eurocity|intercity|ave|avlo|alfa pendular|frecciarossa|italo|eurostar|shinkansen|nozomi|hikari|sgr|madaraka|sleeper|jr|rapid)\b/i],
+  ['train', /\b(trains?|rail|railway|railjet|ice|ec|eurocity|intercity|ave|avlo|alfa pendular|frecciarossa|italo|eurostar|shinkansen|nozomi|hikari|sgr|madaraka|sleeper|jr|rapid)\b/i],
   ['bus', /\b(bus|buses|coach|flixbus|minivan|colectivo)\b/i],
   ['ferry', /\b(ferry|ferries|catamaran|boat|hydrofoil)\b/i],
   ['fly', /\b(fly|flight|flights|plane)\b/i],
@@ -171,6 +171,9 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
   const names = [...new Set([...requested, ...lookups.towns.keys()])];
   const spellings = [...names.map((n) => [n.toLowerCase(), n]), ...Object.entries(ALIASES).filter(([, n]) => names.includes(n))]
     .sort((a, b) => b[0].length - a[0].length);
+  // A link can name the country instead of a town, which says nothing about where it is.
+  const countries = [input.arrival.location, ...(input.stops ?? []), input.departure.location]
+    .map((l) => townName(l.slice(l.lastIndexOf(',') + 1)));
   const townOf = (v: Venue) => (names.includes(townName(v.name)) ? townName(v.name) : townName(v.city));
   const townsIn = (stop: Stop): string[] => {
     // What follows the dash is advice ("save this for Tallinn"), and a link's
@@ -182,7 +185,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
       const label = plain(v.label).toLowerCase();
       const at = text.indexOf(label);
       if (at < 0) continue;
-      found.push([at, townOf(v)]);
+      if (!countries.includes(townOf(v))) found.push([at, townOf(v)]);
       text = text.replace(label, '#'.repeat(label.length));
     }
     for (const [spelling, town] of spellings) {
@@ -214,7 +217,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // Mapbox files Hoi An's restaurants under Da Nang, so the spot itself counts too.
     const isHere = (v: Venue) => {
       const at = lookups.towns.get(here);
-      return near(townOf(v), here) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
+      return countries.includes(townOf(v)) || near(townOf(v), here) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
     };
     const named = townsIn(stop);
 
@@ -311,7 +314,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // --- Venues that only exist somewhere else
     for (const v of stop.venues) {
       const asked = wished.some((w) => plain(v.name).toLowerCase().includes(w) || w.includes(plain(v.name).toLowerCase()));
-      if (!asked && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
+      if (!asked && !countries.includes(townName(v.city)) && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
     }
   });
 

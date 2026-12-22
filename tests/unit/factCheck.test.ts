@@ -92,7 +92,7 @@ describe('checkFacts', () => {
     const md = days([`**19:00** Walk ${link('Nguyễn Huệ Walking Street', 'Ho Chi Minh City')} — save the soup for Hue`]);
     expect(checkFacts(input('Ho Chi Minh City, Vietnam', 'Ho Chi Minh City, Vietnam'), md, hue)).toEqual([]);
     expect(found(input('Nairobi, Kenya', 'Mombasa, Kenya'), days(
-      [`**07:30** Check-in at ${link('Nairobi Terminus', 'Nairobi')} for the SGR to Mombasa`, '**08:00** SGR train Nairobi → Mombasa, about 6h'],
+      [`**07:00** Coffee on ${link('Uhuru Highway', 'Kenya')}`, `**07:30** Check-in at ${link('Nairobi Terminus', 'Nairobi')} for the SGR to Mombasa`, `**08:00** Standard Gauge Railway to ${link('Miritini Station', 'Mombasa')}, 5h`],
     ))).toEqual([]);
   });
 
@@ -158,7 +158,7 @@ describe('reading the itinerary', () => {
   });
 
   it('skips lines without a time', () => {
-    expect(parseStops('## Day 1 — x\n- **Before you go:** plugs\n- **09:00** Walk')).toHaveLength(1);
+    expect(parseStops('## Day 1 — x\n- **Before you go:** plugs\n- **09:00** Walk\n- 🌟 Don\'t-miss: **14:00** Museum')).toHaveLength(2);
   });
 });
 
