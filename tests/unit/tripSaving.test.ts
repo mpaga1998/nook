@@ -31,6 +31,18 @@ const PLAN: TripPlan = {
 const stored = (plan: unknown) => JSON.parse(JSON.stringify(plan));
 
 describe('readPlan', () => {
+  it('keeps what the timetable said', () => {
+    const ride = {
+      type: 'transport', time: '08:50', mode: 'train', from: { name: 'Berlin Hbf', town: 'Berlin' }, to: { name: 'Kraków Główny', town: 'Kraków' },
+      minutes: 432, timing: 'checked', line: 'EC 43', checkedOn: '2026-12-22',
+    };
+    const plan = { ...PLAN, days: [{ ...PLAN.days[0], items: [ride] }] };
+    const read = readPlan(stored(plan))!;
+    expect(read.days[0].items[0]).toEqual(ride);
+    expect(planMarkdown(read)).toContain('Train EC 43 from [Berlin Hbf]');
+    expect(planMarkdown(read)).toContain('7 h 12 min, arrives 16:02, timetable of December 22');
+  });
+
   it('reads back what was stored, pins and a missing day included', () => {
     expect(readPlan(stored(PLAN))).toEqual(PLAN);
     expect(planMarkdown(readPlan(stored(PLAN))!)).toBe(planMarkdown(PLAN));

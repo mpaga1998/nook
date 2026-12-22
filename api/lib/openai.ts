@@ -22,6 +22,7 @@ import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
 import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
 import { placeChecker } from './placeCheck.js';
+import { realDepartures, matchRides } from './tripRides.js';
 import { townFinder } from './tripTowns.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
@@ -154,6 +155,7 @@ export async function generateItinerary(
     options.weatherContext,
     options.practicalContext,
     options.budgetContext,
+    await realDepartures(input, options.placesContext?.geocodedCoords),
   );
   const ask = (extra: string): LLMMessage[] => [
     { role: 'system', content: buildSystemPrompt() },
@@ -205,11 +207,12 @@ export async function generateItinerary(
   const check = async (raw: unknown, day: number): Promise<Version> => {
     const checked = checkDay(raw, day, dateOfDay(input.arrival.date, day));
     if ('problems' in checked) return { problems: checked.problems.map((fix) => ({ fix })) };
-    const trimmed = trimStays(day === total ? leaveInTime(checked.day, input) : checked.day);
-    const at = await findTowns(townsIn(trimmed));
+    const at = await findTowns(townsIn(checked.day));
+    const rides = await matchRides(checked.day, at);
+    const trimmed = trimStays(day === total ? leaveInTime(rides.day, input) : rides.day);
     const real = await checkPlaces(trimmed, at);
     const order = checkOrder(real.day, state, input, at, { lastDay: total, endsIn: options.regenerateDay?.endsIn });
-    return { day: real.day, after: order.after, problems: [...order.problems, ...real.problems] };
+    return { day: real.day, after: order.after, problems: [...rides.problems, ...order.problems, ...real.problems] };
   };
 
   /** Settle day `next`: ask again while something is wrong with it, and keep the best version. */

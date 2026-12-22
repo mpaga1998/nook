@@ -62,7 +62,15 @@ export interface TransportItem {
   note?: string;
   /** "checked" means our code found this departure in a timetable. The model can't say so. */
   timing: 'estimated' | 'checked';
+  /** For a checked departure: "EC 43", and the day we read the timetable (YYYY-MM-DD). */
+  line?: string;
+  checkedOn?: string;
+  /** Minutes the clock at the end is ahead of the one at the start (behind, when negative). */
+  clockChange?: number;
 }
+
+/** Minutes from the departure to the arrival, as the clocks at both ends show them. */
+export const clockMinutes = (ride: TransportItem) => (ride.minutes === undefined ? undefined : ride.minutes + (ride.clockChange ?? 0));
 
 /** Getting from the item before to the item after, inside one town. */
 export interface HopItem {
@@ -220,6 +228,17 @@ const oneOfThese = <T extends string>(v: unknown, values: T[]): T | undefined =>
 const PIN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const cleanPin = (v: Raw, saved: boolean) => (saved && typeof v.pinId === 'string' && PIN_ID.test(v.pinId) ? { pinId: v.pinId } : {});
 
+/** Only our own code can say that a time is from a timetable, never the model. */
+function cleanTiming(v: Raw, saved: boolean): Pick<TransportItem, 'timing' | 'line' | 'checkedOn' | 'clockChange'> {
+  if (!saved || v.timing !== 'checked') return { timing: 'estimated' };
+  const on = cleanText(v.checkedOn, 10);
+  return {
+    timing: 'checked', line: cleanText(v.line, 60) || undefined,
+    checkedOn: /^\d{4}-\d{2}-\d{2}$/.test(on) && !Number.isNaN(Date.parse(on)) ? on : undefined,
+    clockChange: typeof v.clockChange === 'number' && Math.abs(v.clockChange) <= 180 && v.clockChange !== 0 ? Math.round(v.clockChange) : undefined,
+  };
+}
+
 function cleanChoice(v: unknown, saved: boolean): MealChoice | undefined {
   if (!isObject(v)) return undefined;
   const name = cleanText(v.name, MAX_NAME);
@@ -278,7 +297,7 @@ function checkItem(raw: unknown, index: number, problems: string[], saved: boole
     if (mode === 'flight' && from.town === to.town) return bad(`no flight goes from ${from.name} to ${to.name}; say how the traveler gets there`);
     return {
       type: 'transport', time, mode, from, to, minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price),
-      note: cleanText(raw.note) || undefined, timing: 'estimated',
+      note: cleanText(raw.note) || undefined, ...cleanTiming(raw, saved),
     };
   }
   return bad('has an unknown type');

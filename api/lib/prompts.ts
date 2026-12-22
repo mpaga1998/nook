@@ -317,7 +317,9 @@ export const buildUserPrompt = (
   communityPinsContext?: CommunityPinsContext,
   weatherContext?: WeatherContext,
   practicalContext?: PracticalContext,
-  budgetContext?: BudgetContext
+  budgetContext?: BudgetContext,
+  /** From tripRides.ts. */
+  departures = '',
 ): string => {
   // Parse dates more reliably by extracting components
   const [arrivalYear, arrivalMonth, arrivalDay] = input.arrival.date
@@ -405,6 +407,7 @@ ${renderTravelContext(travelContext)}
 ${weatherContext ? renderWeatherContext(weatherContext) : ''}
 ${practicalContext ? renderPracticalContext(practicalContext) : ''}
 ${budgetContext ? renderBudgetContext(budgetContext) : ''}
+${departures}
 ${renderTripTypeContext(input.tripType)}
 ${placesContext ? renderPlacesContext(placesContext) : ''}
 ${communityPinsContext ? renderCommunityPinsContext(communityPinsContext) : ''}

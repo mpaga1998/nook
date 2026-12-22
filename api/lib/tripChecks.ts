@@ -7,7 +7,7 @@
  * When unsure it stays silent. A false alarm costs a rewrite of a good day.
  */
 import { distanceKm, type LatLng } from './placeMatch.js';
-import type { TransportMode, TripDay, TripItem } from './tripPlan.js';
+import { clockMinutes, type TransportMode, type TripDay, type TripItem } from './tripPlan.js';
 import type { TripInput } from './types.js';
 
 export interface Problem {
@@ -74,7 +74,7 @@ function isAtAirport(stop: { name: string; town: string }, airport: string): boo
   return words(stop.name).some((w) => !town.includes(w) && words(airport).includes(w));
 }
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-const clock = (at: number) => {
+export const clock = (at: number) => {
   const m = Math.round(at) % (24 * 60);
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
@@ -146,10 +146,12 @@ export function leaveInTime(day: TripDay, trip: TripInput): TripDay {
   const rides = line.slice(start, -1);
   const last = rides.filter((l) => l.item.type === 'transport').pop();
   if (last?.item.type !== 'transport' || last.item.minutes === undefined) return day;
-  const lead = closing.at - (last.at + last.item.minutes + (closing.hop ?? 0));
+  const lead = closing.at - (last.at + clockMinutes(last.item)! + (closing.hop ?? 0));
   if (lead >= AIRPORT_LEAD) return day;
   const earlier = AIRPORT_LEAD_ASKED - lead;
   const leaves = rides[0].at - earlier;
+  // A real train doesn't leave earlier because we ask: the model has to pick another one.
+  if (rides.some(({ item }) => item.type === 'transport' && item.timing === 'checked')) return day;
   // Before 3 in the morning, something else is wrong with the day.
   if (leaves < 3 * 60) return day;
 
@@ -278,7 +280,7 @@ export function checkOrder(
       here = item.to.town;
       towns.push(here);
       jumpedFrom = undefined;
-      free = time + (item.minutes ?? 0);
+      free = time + (clockMinutes(item) ?? 0);
       landedAt = item.mode === 'flight' ? item.to.name : undefined;
       airportSince = item.mode !== 'flight' && isAirport(item.to.name) ? free : undefined;
     } else if (item.type === 'meal') {

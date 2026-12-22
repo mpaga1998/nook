@@ -3,7 +3,7 @@
  * and shared: one `## Day N` section per day, timed bullets, and
  * `[Name](mapbox:Name|Town)` links that the map and the save button read.
  */
-import type { HopItem, HopMode, MealChoice, TransportMode, TripDay, TripItem, TripPlan } from './tripPlan.js';
+import { clockMinutes, type HopItem, type HopMode, type MealChoice, type TransportItem, type TransportMode, type TripDay, type TripItem, type TripPlan } from './tripPlan.js';
 
 const SYMBOLS: Record<string, string> = { EUR: '€', GBP: '£', USD: '$', JPY: '¥', KRW: '₩' };
 
@@ -55,17 +55,32 @@ export function hopName({ mode, line }: HopItem): string {
   return line && line.toLowerCase().includes(mode) ? line : join([HOPS[mode], line], ' ');
 }
 
+/** "Train EC 43" */
+export const rideName = ({ mode, line }: TransportItem) => join([TRANSPORT_NAMES[mode], line], ' ');
+
+/** "11:55", where they arrive */
+export function arrivalOf(ride: TransportItem): string | undefined {
+  const minutes = clockMinutes(ride);
+  if (minutes === undefined) return undefined;
+  const at = (Number(ride.time.slice(0, 2)) * 60 + Number(ride.time.slice(3)) + minutes + 24 * 60) % (24 * 60);
+  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(Math.round(at % 60)).padStart(2, '0')}`;
+}
+
+/** "timetable of December 22" */
+export const timetableOf = ({ checkedOn }: TransportItem) => (checkedOn ? `timetable of ${formatDay(checkedOn, false)}` : 'timetable checked');
+
 function itemMarkdown(item: TripItem, currency: string): string {
   const price = (n: number | undefined) => (n === undefined ? undefined : n === 0 ? 'free' : `~${formatPrice(n, currency)}`);
   switch (item.type) {
     case 'hop':
       return `- ${hopName(item)}, ${formatMinutes(item.minutes)}`;
     case 'transport':
-      return `- **${item.time}** ${TRANSPORT_NAMES[item.mode]} from ${link(item.from.name, item.from.town)} to ${link(item.to.name, item.to.town)}, ${
+      return `- **${item.time}** ${rideName(item)} from ${link(item.from.name, item.from.town)} to ${link(item.to.name, item.to.town)}, ${
         join([
           item.minutes === undefined ? undefined : formatMinutes(item.minutes),
+          item.timing === 'checked' ? `arrives ${arrivalOf(item)}` : undefined,
           price(item.price),
-          item.timing === 'estimated' ? 'estimated time' : 'timetable checked',
+          item.timing === 'estimated' ? 'estimated time' : timetableOf(item),
         ], ', ')}${item.note ? ` — ${item.note}` : ''}`;
     case 'meal': {
       const choice = (c: MealChoice) => `${link(c.name, item.town)}${
