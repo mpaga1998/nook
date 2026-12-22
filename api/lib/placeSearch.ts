@@ -11,7 +11,7 @@
  */
 
 import { logger } from './log.js';
-import { pickBestMatch, type LatLng, type SearchFeature } from './placeMatch.js';
+import { pickBestMatch, pickInTown, type LatLng, type SearchFeature } from './placeMatch.js';
 
 const TIMEOUT_MS = 3000;
 
@@ -27,11 +27,9 @@ export class MapboxTokenError extends Error {
   }
 }
 
-/** Null when the place isn't found. Throws MapboxTokenError, because then no place would ever be found. */
-export async function searchPlace(name: string, near?: LatLng): Promise<LatLng | null> {
+/** What Mapbox answers, or null when it doesn't. */
+async function search(q: string, near?: LatLng): Promise<SearchFeature[] | null> {
   const token = process.env.MAPBOX_TOKEN;
-  const q = name.trim().slice(0, 200);
-  if (!q) return null;
   if (!token) throw new MapboxTokenError();
   const params = new URLSearchParams({ q, access_token: token, limit: '5' });
   if (near) params.set('proximity', `${near.lng},${near.lat}`);
@@ -44,11 +42,27 @@ export async function searchPlace(name: string, near?: LatLng): Promise<LatLng |
       logger.warn({ status: res.status }, 'PLACE_SEARCH: Mapbox refused the request');
       return null;
     }
-    const json = (await res.json()) as { features?: SearchFeature[] };
-    return pickBestMatch(q, json.features ?? [], near);
+    return ((await res.json()) as { features?: SearchFeature[] }).features ?? [];
   } catch (err) {
     if (err instanceof MapboxTokenError) throw err;
     logger.warn({ err: err instanceof Error ? err.message : err }, 'PLACE_SEARCH: request failed');
     return null;
+  }
+}
+
+/** Null when the place isn't found. Throws MapboxTokenError, because then no place would ever be found. */
+export async function searchPlace(name: string, near?: LatLng): Promise<LatLng | null> {
+  const q = name.trim().slice(0, 200);
+  return q ? pickBestMatch(q, (await search(q, near)) ?? [], near) : null;
+}
+
+/** False only when Mapbox answered and has no such place in this town. */
+export async function isInTown(name: string, town: LatLng): Promise<boolean> {
+  const q = name.trim().slice(0, 200);
+  try {
+    const features = await search(q, town);
+    return !features || pickInTown(q, features, town) !== null;
+  } catch {
+    return true;
   }
 }
