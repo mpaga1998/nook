@@ -1,3 +1,5 @@
+import { readPlan, type TripPlan } from '../../../api/lib/tripPlan';
+
 /**
  * Offline copies of trips. Every trip the traveler saves, opens or sees in
  * their list is kept in localStorage, so the plan text can be read with no
@@ -10,6 +12,8 @@ export interface OfflineTrip {
   user_id: string | null;
   title: string;
   markdown_content: string;
+  /** Missing for trips saved as text only. */
+  trip_plan?: TripPlan | null;
   arrival_location: string | null;
   departure_location: string | null;
   start_date: string | null;
@@ -20,7 +24,7 @@ export interface OfflineTrip {
 }
 
 const KEY = 'nook_offline_trips_v1';
-/** Newest trips win; a trip is ~5–15 KB, so this stays well under 1 MB. */
+/** Newest trips win; a trip is ~10–30 KB, so this stays well under 1 MB. */
 export const MAX_OFFLINE_TRIPS = 30;
 
 function readAll(): OfflineTrip[] {
@@ -46,8 +50,8 @@ function writeAll(trips: OfflineTrip[]): void {
   }
 }
 
-type TripLike = Omit<OfflineTrip, 'savedAt' | 'user_id' | 'departure_location' | 'is_public'> &
-  Partial<Pick<OfflineTrip, 'user_id' | 'departure_location' | 'is_public'>>;
+type TripLike = Omit<OfflineTrip, 'savedAt' | 'user_id' | 'departure_location' | 'is_public' | 'trip_plan'> &
+  Partial<Pick<OfflineTrip, 'user_id' | 'departure_location' | 'is_public'>> & { trip_plan?: unknown };
 
 /** Store or refresh offline copies; the given trips become the newest. */
 export function keepOffline(trips: TripLike[], now: number = Date.now()): void {
@@ -57,6 +61,7 @@ export function keepOffline(trips: TripLike[], now: number = Date.now()): void {
     user_id: t.user_id ?? null,
     title: t.title,
     markdown_content: t.markdown_content,
+    trip_plan: readPlan(t.trip_plan),
     arrival_location: t.arrival_location ?? null,
     departure_location: t.departure_location ?? null,
     start_date: t.start_date ?? null,

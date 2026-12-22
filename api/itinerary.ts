@@ -1,3 +1,4 @@
+import { planEvents, TRIP_EVENTS_TYPE, type TripEvent } from './lib/tripPlan.js';
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { TripInput, ItineraryResponse } from './lib/types.js';
 import { generateItinerary } from './lib/openai.js';
@@ -45,6 +46,8 @@ async function fetchFirstName(userId: string): Promise<string | undefined> {
     return undefined;
   }
 }
+
+const eventLine = (event: TripEvent) => `${JSON.stringify(event)}\n`;
 
 export default async function handler(
   req: VercelRequest,
@@ -125,20 +128,22 @@ export default async function handler(
     // within the last 24 hours, serve the cached result and skip all I/O.
     const tripKey = buildTripKey(tripInput);
     // A day rewrite must give a new answer each time, so it skips the cache.
-    const cachedMarkdown = regenerateDay ? null : await getCachedItinerary(user.id, tripKey);
-    if (cachedMarkdown) {
+    const accept = req.headers.accept ?? '';
+    // The app asks for the trip as data. An app opened before that existed
+    // still asks for text.
+    const wantsEvents = accept.includes(TRIP_EVENTS_TYPE);
+    const cached = regenerateDay ? null : await getCachedItinerary(user.id, tripKey);
+    if (cached && (cached.plan || !wantsEvents)) {
       log.info({ tripKey: tripKey.slice(0, 8) }, 'ITINERARY: Serving from cache');
-      const wantsCachedStream = (req.headers.accept ?? '').includes('text/plain');
-      if (wantsCachedStream) {
-        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('X-Itinerary-Cache', 'hit');
+      if (wantsEvents || accept.includes('text/plain')) {
+        res.setHeader('Content-Type', `${wantsEvents ? TRIP_EVENTS_TYPE : 'text/plain'}; charset=utf-8`);
         res.setHeader('Cache-Control', 'no-cache, no-transform');
-        res.setHeader('X-Itinerary-Cache', 'hit');
         res.status(200);
-        res.write(cachedMarkdown);
+        res.write(wantsEvents && cached.plan ? planEvents(cached.plan).map(eventLine).join('') : cached.markdown);
         res.end();
       } else {
-        res.setHeader('X-Itinerary-Cache', 'hit');
-        res.status(200).json({ success: true, itinerary: cachedMarkdown });
+        res.status(200).json({ success: true, itinerary: cached.markdown });
       }
       return;
     }
@@ -234,13 +239,12 @@ export default async function handler(
     // soon as it is finished. Otherwise fall back to the old JSON-blob response for any
     // legacy caller. The client opts in via Accept: text/plain, which our
     // itineraryApi.ts sets.
-    const wantsStream = (req.headers.accept ?? '').includes('text/plain');
+    const wantsStream = wantsEvents || accept.includes('text/plain');
 
     if (wantsStream) {
-      // text/plain + chunked transfer encoding. We ignore the shape of
-      // ItineraryResponse here and write raw text — the client reads them
-      // off a ReadableStream.
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      // Chunked transfer encoding. We ignore the shape of ItineraryResponse
+      // here — the client reads the pieces off a ReadableStream.
+      res.setHeader('Content-Type', `${wantsEvents ? TRIP_EVENTS_TYPE : 'text/plain'}; charset=utf-8`);
       res.setHeader('Cache-Control', 'no-cache, no-transform');
       res.setHeader('X-Accel-Buffering', 'no');
       res.status(200);
@@ -264,8 +268,9 @@ export default async function handler(
         practicalContext,
         budgetContext,
         regenerateDay,
-        onToken: (text) => res.write(text),
+        ...(wantsEvents ? { onEvent: (e: TripEvent) => res.write(eventLine(e)) } : { onToken: (text: string) => res.write(text) }),
       });
+      if (wantsEvents) res.write(eventLine({ type: 'end' }));
 
       const generationTime = Date.now() - routeStartTime;
       log.info({ durationMs: generationTime }, 'ITINERARY: Stream complete');
@@ -273,22 +278,22 @@ export default async function handler(
 
       // Write to cache after the response is sent (non-blocking). A rewritten
       // day, or a trip with a day missing, is not a whole itinerary.
-      if (!regenerateDay && result.failedDays.length === 0) void setCachedItinerary(user.id, tripKey, result.markdown);
+      if (!regenerateDay && result.failedDays.length === 0) void setCachedItinerary(user.id, tripKey, result);
       return;
     }
 
     // Legacy JSON path — buffer the full result, return one response.
     const firstName = await firstNamePromise;
     log.info('ITINERARY: Starting non-stream generation');
-    const { markdown: itinerary, failedDays } = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay });
+    const result = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay });
     const generationTime = Date.now() - routeStartTime;
     log.info({ durationMs: generationTime }, 'ITINERARY: Non-stream generation complete');
     // Cache the result (non-blocking).
-    if (!regenerateDay && failedDays.length === 0) void setCachedItinerary(user.id, tripKey, itinerary);
+    if (!regenerateDay && result.failedDays.length === 0) void setCachedItinerary(user.id, tripKey, result);
 
     const response: ItineraryResponse = {
       success: true,
-      itinerary,
+      itinerary: result.markdown,
     };
     res.status(200).json(response);
   } catch (error) {
@@ -322,7 +327,9 @@ export default async function handler(
     // error marker the client will pick up and close the stream.
     if (res.headersSent) {
       try {
-        res.write(`\n\n__ITINERARY_ERROR__:${errorMessage}`);
+        res.write((req.headers.accept ?? '').includes(TRIP_EVENTS_TYPE)
+          ? eventLine({ type: 'error', message: errorMessage })
+          : `\n\n__ITINERARY_ERROR__:${errorMessage}`);
       } catch {
         /* socket might already be gone */
       }

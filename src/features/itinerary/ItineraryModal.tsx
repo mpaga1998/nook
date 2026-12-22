@@ -88,7 +88,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
       toast.error('You need to sign in first to save itineraries.');
       return;
     }
-    if (!draft.lastInput) return;
+    if (!draft.lastInput || !draft.plan) return;
 
     const { lastInput } = draft;
     const title = await prompt({
@@ -106,7 +106,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
       const saved = await saveItineraryToProfile(
         currentUserId,
         title,
-        draft.markdown,
+        draft.plan,
         {
           arrivalLocation: lastInput.arrival.location,
           departureLocation: lastInput.departure.location,
@@ -124,6 +124,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
         user_id: currentUserId,
         title,
         markdown_content: draft.markdown,
+        trip_plan: draft.plan,
         arrival_location: lastInput.arrival.location,
         departure_location: lastInput.departure.location,
         start_date: lastInput.arrival.date,

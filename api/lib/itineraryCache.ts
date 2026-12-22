@@ -17,6 +17,8 @@ import { createHash } from 'crypto';
 import { initSupabase } from './supabaseServer.js';
 import { logger } from './log.js';
 import type { TripInput } from './types.js';
+import type { Json } from '../../src/lib/database.types.js';
+import { readPlan, type TripPlan } from './tripPlan.js';
 
 const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -72,17 +74,18 @@ export function buildTripKey(input: TripInput): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Return a cached itinerary markdown for this user + trip, or null on miss/expiry.
+ * Return a cached itinerary for this user + trip, or null on miss/expiry.
+ * `plan` is null for trips cached before trips had a structure.
  */
 export async function getCachedItinerary(
   userId: string,
   tripKey: string,
-): Promise<string | null> {
+): Promise<{ markdown: string; plan: TripPlan | null } | null> {
   try {
     const supabase = initSupabase();
     const { data, error } = await supabase
       .from('itinerary_cache')
-      .select('markdown, created_at')
+      .select('markdown, trip_plan, created_at')
       .eq('user_id', userId)
       .eq('trip_key', tripKey)
       .single();
@@ -102,7 +105,7 @@ export async function getCachedItinerary(
     }
 
     logger.info({ userId, tripKey: tripKey.slice(0, 8) }, 'ITINERARY_CACHE: hit');
-    return data.markdown as string;
+    return { markdown: data.markdown as string, plan: readPlan(data.trip_plan) };
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : err }, 'ITINERARY_CACHE: read failed');
     return null;
@@ -116,7 +119,7 @@ export async function getCachedItinerary(
 export async function setCachedItinerary(
   userId: string,
   tripKey: string,
-  markdown: string,
+  { markdown, plan }: { markdown: string; plan: TripPlan },
 ): Promise<void> {
   try {
     const supabase = initSupabase();
@@ -127,6 +130,7 @@ export async function setCachedItinerary(
           user_id:    userId,
           trip_key:   tripKey,
           markdown,
+          trip_plan:  plan as unknown as Json,
           created_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,trip_key' },

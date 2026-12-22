@@ -1,4 +1,6 @@
 import { supabase, getAuthUser } from '../../lib/supabaseClient';
+import type { Json } from '../../lib/database.types';
+import { readPlan } from '../../../api/lib/tripPlan';
 import { getOfflineTrip, keepOffline, type OfflineTrip } from './offlineTrips';
 
 /** One trip as the trip page shows it. */
@@ -10,12 +12,15 @@ export type Trip = Omit<OfflineTrip, 'savedAt'> & {
 };
 
 const TRIP_COLUMNS =
-  'id, user_id, title, markdown_content, arrival_location, departure_location, start_date, end_date, is_public, travel_pace, budget, interests, trip_type';
+  'id, user_id, title, markdown_content, trip_plan, arrival_location, departure_location, start_date, end_date, is_public, travel_pace, budget, interests, trip_type';
 
 export type TripLoad =
   | { status: 'ready'; trip: Trip; offline: boolean }
   | { status: 'missing' }
   | { status: 'error' };
+
+/** The database holds whatever its owner stored, so the plan is checked on the way in. */
+const toTrip = (row: object): Trip => ({ ...(row as Trip), trip_plan: readPlan((row as { trip_plan?: unknown }).trip_plan) });
 
 function fromOffline(copy: OfflineTrip): Trip {
   return { ...copy, travel_pace: null, budget: null, interests: null, trip_type: null };
@@ -30,7 +35,7 @@ export async function loadTrip(id: string): Promise<TripLoad> {
     const { data, error } = await supabase.from('itineraries').select(TRIP_COLUMNS).eq('id', id).maybeSingle();
     if (error) throw error;
     if (!data) return { status: 'missing' };
-    const trip = data as Trip;
+    const trip = toTrip(data);
     keepOffline([trip]);
     return { status: 'ready', trip, offline: false };
   } catch {
@@ -50,6 +55,7 @@ export async function copyTrip(trip: Trip): Promise<string> {
       user_id: userId,
       title: trip.title,
       markdown_content: trip.markdown_content,
+      trip_plan: trip.trip_plan as unknown as Json,
       arrival_location: trip.arrival_location,
       departure_location: trip.departure_location,
       start_date: trip.start_date,
@@ -63,6 +69,6 @@ export async function copyTrip(trip: Trip): Promise<string> {
     .select(TRIP_COLUMNS)
     .single();
   if (error) throw error;
-  keepOffline([data as Trip]);
+  keepOffline([toTrip(data)]);
   return data.id;
 }

@@ -1,16 +1,21 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ItineraryInput } from '../types';
-import { generateItinerary } from '../itineraryApi';
+import { planTrip } from '../itineraryApi';
 import { track } from '../../../lib/analytics';
-import { cleanDayReply, daySection, replaceDay, venueNames } from '../itinerarySections';
+import { daySection, venueNames } from '../itinerarySections';
+import { withDay, type TripDay, type TripPlan } from '../../../../api/lib/tripPlan';
+import { planMarkdown } from '../../../../api/lib/tripPlanText';
 
 export type DraftStep = 'form' | 'loading' | 'streaming' | 'result';
 
 export interface ItineraryDraft {
   step: DraftStep;
+  /** The trip so far, or null before its first piece. */
+  plan: TripPlan | null;
+  /** The same trip as text. */
   markdown: string;
   error: string | null;
-  /** The trip input that produced the current markdown — used by the save flow. */
+  /** The trip input that produced the current trip — used by the save flow. */
   lastInput: ItineraryInput | null;
   generate: (input: ItineraryInput) => Promise<void>;
   /** Day currently being rewritten, or null. */
@@ -24,22 +29,23 @@ export interface ItineraryDraft {
 
 export function useItineraryDraft(): ItineraryDraft {
   const [step, setStep] = useState<DraftStep>('form');
-  const [markdown, setMarkdown] = useState('');
+  const [plan, setPlanState] = useState<TripPlan | null>(null);
+  const markdown = useMemo(() => (plan ? planMarkdown(plan) : ''), [plan]);
   const [error, setError] = useState<string | null>(null);
   const [lastInput, setLastInput] = useState<ItineraryInput | null>(null);
   const [regeneratingDay, setRegeneratingDay] = useState<number | null>(null);
   const [dayError, setDayError] = useState<string | null>(null);
-  // The latest markdown, readable from async callbacks without stale closures.
-  const markdownRef = useRef('');
-  const setMd = (md: string) => {
-    markdownRef.current = md;
-    setMarkdown(md);
+  // The latest trip, readable from async callbacks without stale closures.
+  const planRef = useRef<TripPlan | null>(null);
+  const setPlan = (next: TripPlan | null) => {
+    planRef.current = next;
+    setPlanState(next);
   };
 
   const generate = async (input: ItineraryInput) => {
     setError(null);
     setStep('loading');
-    setMd('');
+    setPlan(null);
     setDayError(null);
     setLastInput(input);
 
@@ -55,12 +61,19 @@ export function useItineraryDraft(): ItineraryDraft {
     });
 
     try {
-      const result = await generateItinerary(input, (_delta, accumulated) => {
-        setMd(accumulated);
-        setStep((prev) => (prev === 'loading' ? 'streaming' : prev));
+      await planTrip(input, (event) => {
+        const soFar = planRef.current;
+        if (event.type === 'start') {
+          const { title, summary, currency } = event;
+          setPlan({ version: 1, title, summary, currency, days: [], tips: [] });
+        } else if (event.type === 'day' && soFar) {
+          setPlan({ ...soFar, days: [...soFar.days, event.day] });
+          setStep('streaming');
+        } else if (event.type === 'tips' && soFar) {
+          setPlan({ ...soFar, tips: event.tips });
+        }
       });
-      // Belt + suspenders: ensure we end on the final text.
-      setMd(result);
+      if (!planRef.current?.days.length) throw new Error('The planner did not send a trip. Try again.');
       setStep('result');
       const nights = Math.max(
         0,
@@ -84,28 +97,25 @@ export function useItineraryDraft(): ItineraryDraft {
   };
 
   const regenerateDay = async (day: number, request?: string): Promise<boolean> => {
-    if (!lastInput || regeneratingDay !== null) return false;
-    const original = markdownRef.current;
-    const current = daySection(original, day);
+    const original = planRef.current;
+    if (!original || !lastInput || regeneratingDay !== null) return false;
+    const text = planMarkdown(original);
+    const current = daySection(text, day);
     if (!current) return false;
     setDayError(null);
     setRegeneratingDay(day);
     try {
-      const reply = await generateItinerary(
+      let fresh: TripDay | undefined;
+      await planTrip(
         lastInput,
-        (_delta, accumulated) => {
-          const partial = cleanDayReply(accumulated, day);
-          if (partial) setMd(replaceDay(original, day, partial));
-        },
-        { day, current, otherPlaces: venueNames(original, day), request },
+        (event) => { if (event.type === 'day' && event.day.day === day) fresh = event.day; },
+        { day, current, otherPlaces: venueNames(text, day), request },
       );
-      const finalDay = cleanDayReply(reply, day);
-      if (!finalDay) throw new Error('The planner did not send a new day. Try again.');
-      setMd(replaceDay(original, day, finalDay));
+      if (!fresh) throw new Error('The planner did not send a new day. Try again.');
+      setPlan(withDay(original, fresh));
       track('itinerary_day_regenerated', { day, withRequest: Boolean(request) });
       return true;
     } catch (err) {
-      setMd(original);
       setDayError(err instanceof Error ? err.message : 'Could not rewrite that day.');
       return false;
     } finally {
@@ -115,11 +125,11 @@ export function useItineraryDraft(): ItineraryDraft {
 
   const reset = () => {
     setStep('form');
-    setMd('');
+    setPlan(null);
     setError(null);
     setDayError(null);
     setLastInput(null);
   };
 
-  return { step, markdown, error, lastInput, generate, regeneratingDay, regenerateDay, dayError, reset };
+  return { step, plan, markdown, error, lastInput, generate, regeneratingDay, regenerateDay, dayError, reset };
 }

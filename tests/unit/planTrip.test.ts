@@ -64,7 +64,7 @@ describe('generateItinerary', () => {
     second();
     const r = await generateItinerary(INPUT);
     expect(r.failedDays).toEqual([2]);
-    expect(r.plan.days.map((d) => d.day)).toEqual([1, 3]);
+    expect(r.plan.days.map((d) => d.items.length)).toEqual([1, 0, 1]);
     expect(daysIn(r.markdown)).toEqual([1, 2, 3, null]);
     expect(r.markdown).toContain('Tap "New plan for this day"');
   });

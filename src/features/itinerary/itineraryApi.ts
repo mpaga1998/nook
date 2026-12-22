@@ -1,4 +1,5 @@
-import type { ItineraryInput, ItineraryResponse, TripType } from './types';
+import type { ItineraryInput, TripType } from './types';
+import { TRIP_EVENTS_TYPE, type TripEvent, type TripPlan } from '../../../api/lib/tripPlan';
 import { supabase } from '../../lib/supabaseClient';
 
 // Single deploy target is Vercel - frontend always talks to /api, relative.
@@ -22,22 +23,6 @@ async function getAccessToken(): Promise<string> {
   return token;
 }
 
-/**
- * Generate an itinerary with streaming tokens.
- *
- * When `onToken` is provided, we request the streaming (text/plain) endpoint
- * and fire the callback every time a new chunk arrives from the server. The
- * promise resolves with the full concatenated text once the stream ends.
- *
- * If `onToken` is omitted, we fall back to the legacy JSON-blob response for
- * any caller that just wants a one-shot result.
- *
- * The server signals a mid-stream failure by appending
- *   __ITINERARY_ERROR__:<message>
- * at the end of the body — we detect that and throw instead of resolving.
- */
-const STREAM_ERROR_MARKER = '__ITINERARY_ERROR__:';
-
 /** Ask the planner to rewrite one day of an existing itinerary. */
 export interface RegenerateDayBody {
   day: number;
@@ -46,112 +31,58 @@ export interface RegenerateDayBody {
   request?: string;
 }
 
-export async function generateItinerary(
+/**
+ * Plan a trip, or rewrite one of its days. `onEvent` gets each piece as it
+ * arrives, one finished day at a time. Rejects when the planner reports an
+ * error, or when the connection ends before the trip is complete.
+ */
+export async function planTrip(
   input: ItineraryInput,
-  onToken?: (delta: string, accumulated: string) => void,
+  onEvent: (event: TripEvent) => void,
   regenerateDay?: RegenerateDayBody,
-): Promise<string> {
-  console.log('Fetching from:', `${API_BASE}/itinerary`);
+): Promise<void> {
+  const token = await getAccessToken();
+  const response = await fetch(`${API_BASE}/itinerary`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: TRIP_EVENTS_TYPE,
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : input),
+  });
 
-  try {
-    const token = await getAccessToken();
-
-    // Streaming mode: ask the server for text/plain and read incrementally.
-    if (onToken) {
-      const response = await fetch(`${API_BASE}/itinerary`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/plain',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : input),
-      });
-
-      console.log('Response status (stream):', response.status);
-
-      if (!response.ok || !response.body) {
-        // Server rejected before streaming started — parse JSON error.
-        const error = await response.json().catch(() => ({}));
-        console.error('API error:', error);
-        throw new Error(
-          error.message ||
-            error.error ||
-            `Failed to generate itinerary: ${response.statusText}`
-        );
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let accumulated = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        const delta = decoder.decode(value, { stream: true });
-        if (!delta) continue;
-        accumulated += delta;
-        onToken(delta, accumulated);
-      }
-      // Flush any trailing bytes from the decoder.
-      const tail = decoder.decode();
-      if (tail) {
-        accumulated += tail;
-        onToken(tail, accumulated);
-      }
-
-      // Server appends __ITINERARY_ERROR__:<msg> if generation failed
-      // mid-stream. Strip it and throw so the UI can show the error.
-      const errIdx = accumulated.lastIndexOf(STREAM_ERROR_MARKER);
-      if (errIdx !== -1) {
-        const message =
-          accumulated.slice(errIdx + STREAM_ERROR_MARKER.length).trim() ||
-          'Itinerary generation failed';
-        throw new Error(message);
-      }
-
-      return accumulated;
-    }
-
-    // Legacy JSON path for non-streaming callers.
-    const response = await fetch(`${API_BASE}/itinerary`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : input),
-    });
-
-    console.log('Response status:', response.status);
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      console.error('API error:', error);
-      throw new Error(error.message || error.error || `Failed to generate itinerary: ${response.statusText}`);
-    }
-
-    const data: ItineraryResponse = await response.json();
-
-    if (!data.success) {
-      console.error('Generation failed:', data.error);
-      throw new Error(data.error || 'Unknown error');
-    }
-
-    return data.itinerary;
-  } catch (err) {
-    console.error('Fetch error:', err);
-    if (err instanceof Error) {
-      throw err;
-    }
-    throw new Error('Failed to fetch itinerary');
+  if (!response.ok || !response.body) {
+    // Rejected before streaming started: a JSON error.
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.message || error.error || `Failed to generate itinerary: ${response.statusText}`);
   }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  let ended = false;
+  const take = (line: string) => {
+    if (!line.trim()) return;
+    const event = JSON.parse(line) as TripEvent;
+    if (event.type === 'error') throw new Error(event.message || 'Itinerary generation failed');
+    if (event.type === 'end') ended = true;
+    else onEvent(event);
+  };
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const lines = (rest + decoder.decode(value, { stream: true })).split('\n');
+    rest = lines.pop() ?? '';
+    lines.forEach(take);
+  }
+  if (!ended) throw new Error('The connection dropped before the trip was finished. Try again.');
 }
 
 export async function saveItineraryToProfile(
   _userId: string, // deprecated - kept to avoid breaking callers; server uses JWT
   title: string,
-  markdown: string,
+  plan: TripPlan,
   params: {
     arrivalLocation: string;
     departureLocation: string;
@@ -172,7 +103,7 @@ export async function saveItineraryToProfile(
     // only source of truth for ownership.
     const payload = {
       title,
-      markdown,
+      plan,
       arrivalLocation: params.arrivalLocation,
       departureLocation: params.departureLocation,
       startDate: params.startDate,
