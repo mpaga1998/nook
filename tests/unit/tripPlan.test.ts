@@ -45,11 +45,17 @@ describe('checkDay', () => {
     expect(problems({ ...train, to: { name: 'Kraków Główny' } })).toContain('both ends');
     expect(problems({ ...stop, time: '25:00' })).toContain('HH:MM');
     expect(problems({ ...stop, time: 'morning' })).toContain('HH:MM');
+    expect(problems({ ...train, to: train.from })).toContain('starts and ends at Berlin Hbf');
     expect(problems({ ...stop, kind: 'museum' })).toContain('kind');
     expect(problems({ type: 'snack', time: '10:00' })).toContain('unknown type');
     expect(problems(hop)).toContain('no stops');
     expect(checkDay({}, 1, '2027-04-16')).toEqual({ problems: ['the day has no stops'] });
     expect(checkDay(null, 1, '2027-04-16')).toHaveProperty('problems');
+  });
+
+  it("doesn't put a nameless hostel on the map", () => {
+    const day = good({ ...RAW, items: [{ ...RAW.items[1], name: 'Your Berlin hostel', kind: 'stay', lead: 'Check in at' }] });
+    expect(parseTripPlaces(dayMarkdown(day, 'EUR'))).toEqual([]);
   });
 
   it('treats odd prices as unknown', () => {

@@ -135,7 +135,7 @@ const ITEM: Schema = {
       lead: text('Words to read before the name, such as "Arrive at" or "Check in at"; "" if none'),
       name: text('Full name of the place, nothing else'),
       town: TOWN,
-      kind: oneOf(STOP_KINDS, 'hub is a station, port or airport; rest is free time with no named place'),
+      kind: oneOf(STOP_KINDS, 'hub is a station, port or airport; stay is a named hostel or hotel; rest is free time, or a check-in with no named place'),
       why: text('Why it is worth it, 15 words or fewer'),
       minutes: amount('How long to stay, in minutes; null if open'),
       price: PRICE,
@@ -172,7 +172,7 @@ const DAY: Schema = object({
   day: { type: 'integer', description: 'Day number, from 1' },
   title: text('Short theme of the day'),
   sleepIn: text('Town where the traveler sleeps that night; "" on the last day'),
-  warning: text('One line on a closure or holiday that affects this day; "" if none'),
+  warning: text('A holiday or closure on this exact date that changes the plan; "" on a normal day'),
   items: list(ITEM, 'In time order'),
 });
 
@@ -234,12 +234,13 @@ function checkItem(raw: unknown, at: string, problems: string[]): TripItem | und
   }
 
   const time = cleanTime(raw.time);
-  if (!time) return bad('needs a time as HH:MM');
+  if (!time) return bad(`needs a time as HH:MM, not "${cleanText(raw.time, 20)}"`);
 
   if (raw.type === 'stop') {
     const name = cleanText(raw.name, MAX_NAME);
     const town = cleanText(raw.town, MAX_NAME);
-    const kind = oneOfThese(raw.kind, STOP_KINDS);
+    // "Your hostel" can't be looked up on a map.
+    const kind = /^your\b/i.test(name) ? 'rest' : oneOfThese(raw.kind, STOP_KINDS);
     if (!name) return bad('needs a name');
     if (!town) return bad(`${name} needs its town`);
     if (!kind) return bad(`${name} needs a kind`);
@@ -265,6 +266,7 @@ function checkItem(raw: unknown, at: string, problems: string[]): TripItem | und
     if (!mode) return bad('transport needs a mode');
     if (ends.some((e) => !e.town)) return bad('transport needs the town at both ends');
     const [from, to] = ends.map((e) => ({ name: e.name || e.town, town: e.town }));
+    if (from.name === to.name) return bad(`transport starts and ends at ${from.name}`);
     return {
       type: 'transport', time, mode, from, to, minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price),
       note: cleanText(raw.note) || undefined, timing: 'estimated',

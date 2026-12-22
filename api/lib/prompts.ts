@@ -28,6 +28,9 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. No text
 - \`transport\`: every journey between two towns, and the ride to or from an airport outside town. One item per ride: a journey with a change is two items.
 - \`hop\`: getting around inside a town ("walk", 10 minutes; "tram", line "28", 15 minutes). Only when it takes 10 minutes or more.
 - Prices are plain numbers per person in the trip's currency. Times are 24-hour "HH:MM".
+- \`warning\` is only for a holiday or closure on that date. Most days have none: leave it "".
+- For a check-in, name a real hostel or hotel (kind \`stay\`) or write "Your hostel" (kind \`rest\`). Never check in at a restaurant or café.
+- Every field is read by the traveler as it is. No notes to yourself, no question marks about the plan.
 - Never write markdown, links or emoji in a field.
 
 **⚠️ WHERE THE TRAVELER IS — CHECK THIS FOR EVERY ITEM:**
@@ -199,7 +202,7 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
 5. **Local knowledge** - Reference specific neighborhoods, station names, neighborhood vibes
 
 **TONE:**
-- Conversational but authoritative: "Got it [Name] — [trip insight]"
+- Conversational but authoritative. The summary says something about this trip, not "Got it" or "I've kept"
 - Be encouraging, in few words
 - Reference the traveler by name occasionally
 - Show personality but remain practical
@@ -337,6 +340,8 @@ export const buildUserPrompt = (
     ? `\n  **TIME: Departing in the ${input.departure.time}** (plan your last activities accordingly)`
     : '';
 
+  const townOnly = (place: string) => place.split(',')[0].trim();
+  const route = [input.arrival.location, ...(input.stops ?? []), input.departure.location].map(townOnly).join(' → ');
   const calendar = Array.from({ length: fullDays }, (_, i) => `- Day ${i + 1}: ${formatDay(dateOfDay(input.arrival.date, i + 1))}`);
 
   // Detect if this is a home-base trip (context-aware)
@@ -404,6 +409,8 @@ ${communityPinsContext ? renderCommunityPinsContext(communityPinsContext) : ''}
 
 **THE DAYS (check weekday closures):**
 ${calendar.join('\n')}
+
+**ROUTE:** ${route}. The traveler starts in ${townOnly(input.arrival.location)} and is in ${townOnly(input.departure.location)} at the end of day ${fullDays}. Day trips aside, they don't go back to a town they have left unless the route does.
 ${homeBaseInfo}
 ${attractionAllocationGuidance}
 
