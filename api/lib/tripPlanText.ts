@@ -3,7 +3,7 @@
  * and shared: one `## Day N` section per day, timed bullets, and
  * `[Name](mapbox:Name|Town)` links that the map and the save button read.
  */
-import type { HopItem, HopMode, MealChoice, TransportMode, TripDay, TripItem, TripPlan } from './tripPlan.js';
+import type { HopItem, HopMode, MealChoice, TransportItem, TransportMode, TripDay, TripItem, TripPlan } from './tripPlan.js';
 
 const SYMBOLS: Record<string, string> = { EUR: '€', GBP: '£', USD: '$', JPY: '¥', KRW: '₩' };
 
@@ -55,17 +55,23 @@ export function hopName({ mode, line }: HopItem): string {
   return line && line.toLowerCase().includes(mode) ? line : join([HOPS[mode], line], ' ');
 }
 
+/** "Train EC 43" */
+export const rideName = ({ mode, line }: TransportItem) => join([TRANSPORT_NAMES[mode], line], ' ');
+
+/** "timetable of December 22" */
+export const timetableOf = ({ checkedOn }: TransportItem) => (checkedOn ? `timetable of ${formatDay(checkedOn, false)}` : 'timetable checked');
+
 function itemMarkdown(item: TripItem, currency: string): string {
   const price = (n: number | undefined) => (n === undefined ? undefined : n === 0 ? 'free' : `~${formatPrice(n, currency)}`);
   switch (item.type) {
     case 'hop':
       return `- ${hopName(item)}, ${formatMinutes(item.minutes)}`;
     case 'transport':
-      return `- **${item.time}** ${TRANSPORT_NAMES[item.mode]} from ${link(item.from.name, item.from.town)} to ${link(item.to.name, item.to.town)}, ${
+      return `- **${item.time}** ${rideName(item)} from ${link(item.from.name, item.from.town)} to ${link(item.to.name, item.to.town)}, ${
         join([
           item.minutes === undefined ? undefined : formatMinutes(item.minutes),
           price(item.price),
-          item.timing === 'estimated' ? 'estimated time' : 'timetable checked',
+          item.timing === 'estimated' ? 'estimated time' : timetableOf(item),
         ], ', ')}${item.note ? ` — ${item.note}` : ''}`;
     case 'meal': {
       const choice = (c: MealChoice) => `${link(c.name, item.town)}${

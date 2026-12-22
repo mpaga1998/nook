@@ -93,6 +93,17 @@ export function TermsPage({ onBack }: TermsPageProps) {
           Foursquare Labs, Inc. All rights reserved.). See the{' '}
           <a href="https://docs.overturemaps.org/attribution" target="_blank" rel="noopener noreferrer" className="underline">sources and their licences</a>.
         </p>
+        <p className="mb-4 leading-relaxed">
+          Train and bus times come from open timetables that nook shortens and changes: DELFI e.V. and
+          GTFS.de, Fintraffic / digitraffic.fi, PKP Polskie Linie Kolejowe, Koleje Mazowieckie and Mikołaj
+          Kuranowski, and Renfe Operadora (all under{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>),
+          OpenOV, Eurostar (Licence Ouverte 2.0), and SNCF, FlixBus and BlaBlaCar Bus (under the{' '}
+          <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" className="underline">Open Database License</a>).
+          They include data from OpenStreetMap contributors. See the{' '}
+          <a href="https://github.com/mpaga1998/nook/tree/main/data/timetables" target="_blank" rel="noopener noreferrer" className="underline">files and their sources</a>.
+          Times can change, so check with the company before you travel.
+        </p>
 
         <hr className="my-8 border-sand-200" />
         <p className="text-sm text-sand-500">

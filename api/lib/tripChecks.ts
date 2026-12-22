@@ -74,7 +74,7 @@ function isAtAirport(stop: { name: string; town: string }, airport: string): boo
   return words(stop.name).some((w) => !town.includes(w) && words(airport).includes(w));
 }
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-const clock = (at: number) => {
+export const clock = (at: number) => {
   const m = Math.round(at) % (24 * 60);
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
@@ -150,6 +150,8 @@ export function leaveInTime(day: TripDay, trip: TripInput): TripDay {
   if (lead >= AIRPORT_LEAD) return day;
   const earlier = AIRPORT_LEAD_ASKED - lead;
   const leaves = rides[0].at - earlier;
+  // A real train doesn't leave earlier because we ask: the model has to pick another one.
+  if (rides.some(({ item }) => item.type === 'transport' && item.timing === 'checked')) return day;
   // Before 3 in the morning, something else is wrong with the day.
   if (leaves < 3 * 60) return day;
 

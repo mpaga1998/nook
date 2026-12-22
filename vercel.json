@@ -4,7 +4,7 @@
   "functions": {
     "api/itinerary.ts": {
       "maxDuration": 300,
-      "includeFiles": "data/open-places/*.gz"
+      "includeFiles": "data/**/*.gz"
     },
     "api/itinerary/save.ts": {
       "maxDuration": 30

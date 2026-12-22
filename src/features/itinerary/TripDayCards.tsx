@@ -6,7 +6,7 @@ import {
 import { pinMapPath } from '../../lib/navigation';
 import { openVenueInMapsSync } from '../../lib/venueGeocoding';
 import type { HopMode, MealChoice, StopKind, TransportMode, TripDay, TripItem } from '../../../api/lib/tripPlan';
-import { formatMinutes, formatPrice, hopName, TRANSPORT_NAMES } from '../../../api/lib/tripPlanText';
+import { formatMinutes, formatPrice, hopName, rideName, timetableOf } from '../../../api/lib/tripPlanText';
 import type { SaveState, TripVenue } from './useAddToMyMap';
 
 const STOP_ICONS: Record<StopKind, Icon> = {
@@ -147,18 +147,17 @@ function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string
           <h4 className="m-0 text-[15px] leading-snug font-bold">{item.from.name} to {item.to.name}</h4>
           <Facts>
             {[
-              TRANSPORT_NAMES[item.mode],
-              item.minutes === undefined ? null : `about ${formatMinutes(item.minutes)}`,
+              rideName(item),
+              item.minutes === undefined ? null : `${item.timing === 'checked' ? '' : 'about '}${formatMinutes(item.minutes)}`,
               about(item.price),
               <MapsLink venue={item.from} label={`Map: ${item.from.name}`}><NavigationArrow size={14} aria-hidden="true" />Map</MapsLink>,
             ]}
           </Facts>
           {item.note && <p className="m-0 text-[13px]">{item.note}</p>}
-          {item.timing === 'estimated' && (
-            <p className="m-0 mt-1 flex items-center gap-1 text-[13px] font-medium text-peach-800">
-              <Clock size={14} className="shrink-0" aria-hidden="true" />Estimated. Check before you go.
-            </p>
-          )}
+          <p className={`m-0 mt-1 flex items-center gap-1 text-[13px] font-medium ${item.timing === 'checked' ? 'text-muted' : 'text-peach-800'}`}>
+            <Clock size={14} className="shrink-0" aria-hidden="true" />
+            {item.timing === 'checked' ? `From the ${timetableOf(item)}.` : 'Estimated. Check before you go.'}
+          </p>
         </div>
       </Row>
     );
