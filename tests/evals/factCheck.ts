@@ -8,7 +8,7 @@
  */
 import type { TripInput } from '../../api/lib/types.js';
 import { distanceKm, type LatLng } from '../../api/lib/placeMatch.js';
-import { plain } from '../../api/lib/tripChecks.js';
+import { plain, wishesLeftOut } from '../../api/lib/tripChecks.js';
 import { splitItinerary } from '../../src/features/itinerary/itinerarySections.js';
 import { LEGS, CLOSURES, type Leg, type Mode } from './tripFacts.js';
 
@@ -16,7 +16,7 @@ export type VenueResult = 'here' | 'elsewhere' | 'unknown';
 
 export interface Issue {
   /** A repeated sight is reported but is not a mistake: going back can be the plan. */
-  kind: 'wrong time' | 'wrong town' | 'impossible day' | 'repeated sight';
+  kind: 'wrong time' | 'wrong town' | 'impossible day' | 'left out' | 'repeated sight';
   day: number;
   what: string;
   line: string;
@@ -324,6 +324,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
 
   const last = stops[stops.length - 1];
   if (last) {
+    for (const wish of wishesLeftOut(input.desiredAttractions, stops.map((s) => s.text))) add('left out', last, `${wish} was asked for`);
     if (!near(here, requested[requested.length - 1], /\bairport\b/i.test(last.text) ? AIRPORT_KM : SAME_TOWN_KM)) {
       add('impossible day', last, `ends in ${here}, not ${requested[requested.length - 1]}`);
     }

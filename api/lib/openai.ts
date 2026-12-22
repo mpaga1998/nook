@@ -20,7 +20,7 @@ import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
 import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
-import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, wishesLeftOut, type Problem, type TripState } from './tripChecks.js';
 import { placeChecker } from './placeCheck.js';
 import { realDepartures, matchRides } from './tripRides.js';
 import { townFinder } from './tripTowns.js';
@@ -280,7 +280,10 @@ export async function generateItinerary(
       plan.tips = (Array.isArray(tips) ? tips : [])
         .map((t) => fixItineraryStyle(cleanText(t)).text)
         .filter(Boolean);
-      const missed = failedDays.length > 0 ? [] : missedStops(input, state, await findTowns([]));
+      const missed = failedDays.length > 0 ? [] : [
+        ...missedStops(input, state, await findTowns([])),
+        ...wishesLeftOut(input.desiredAttractions, plan.days.flatMap((d) => d.items.map((i) => JSON.stringify(i)))),
+      ];
       plan.tips = [...missed.map((stop) => `This plan leaves out ${stop}, which you asked for.`), ...plan.tips].slice(0, MAX_TIPS);
       options.onEvent?.({ type: 'tips', tips: plan.tips });
       if (plan.tips.length > 0) emit(tipsMarkdown(plan.tips));

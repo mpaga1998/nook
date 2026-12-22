@@ -355,3 +355,16 @@ export function checkOrder(
 export function missedStops(trip: TripInput, state: TripState, at: Positions): string[] {
   return (trip.stops ?? []).map(townOf).filter((stop) => !state.towns.some((t) => nearby(at, t, stop, SAME_AREA_KM)));
 }
+
+/** Words that say what kind of place a wish is, not which one. */
+const KINDS = new Set(['lake', 'mount', 'mountain', 'island', 'beach', 'monastery', 'temple', 'museum', 'castle', 'palace', 'park', 'national', 'city', 'town', 'tower', 'market', 'trip', 'visit', 'tour', 'from', 'with', 'near', 'some', 'like', 'want', 'the']);
+
+/** Wishes that none of these texts names. One telling word is enough: "Lake Como" is there when Como is. */
+export function wishesLeftOut(wishes: string[] | undefined, texts: string[]): string[] {
+  const words = (s: string) => plain(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const found = new Set(texts.flatMap(words));
+  return (wishes ?? []).filter((wish) => {
+    const telling = words(wish).filter((w) => w.length > 2 && !KINDS.has(w));
+    return telling.length > 0 && !telling.some((w) => found.has(w));
+  });
+}

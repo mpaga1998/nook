@@ -266,7 +266,7 @@ await Promise.all(Array.from({ length: TRIPS_AT_ONCE }, async () => {
 }));
 results.sort((a, b) => jobs.findIndex((j) => j.file === a.id) - jobs.findIndex((j) => j.file === b.id));
 
-const MISTAKES = ['wrong time', 'wrong town', 'impossible day'] as const;
+const MISTAKES = ['wrong time', 'wrong town', 'impossible day', 'left out'] as const;
 const planned = results.filter((r) => !r.error);
 const mistakes = (r: Result) => r.issues.filter((i) => i.kind !== 'repeated sight');
 const sum = (f: (r: Result) => number) => planned.reduce((n, r) => n + f(r), 0);
