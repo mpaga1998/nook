@@ -1,0 +1,361 @@
+{
+  "id": "split-islands-dubrovnik",
+  "input": {
+    "arrival": {
+      "date": "2027-04-10",
+      "location": "Split, Croatia",
+      "time": "afternoon"
+    },
+    "departure": {
+      "date": "2027-04-16",
+      "location": "Dubrovnik, Croatia",
+      "time": "morning"
+    },
+    "stops": [
+      "Hvar, Croatia",
+      "Korčula, Croatia"
+    ],
+    "budget": "budget",
+    "travelPace": "moderate",
+    "interests": [
+      "Beach",
+      "Nature"
+    ]
+  },
+  "model": "gpt-5.4-mini",
+  "contextMs": 3815,
+  "firstTokenMs": 4536,
+  "totalMs": 18649,
+  "geocoded": {
+    "Hvar, Croatia": {
+      "lng": 16.656944,
+      "lat": 43.151389
+    },
+    "Dubrovnik, Croatia": {
+      "lng": 18.093882,
+      "lat": 42.648808
+    },
+    "Split, Croatia": {
+      "lng": 16.438787,
+      "lat": 43.508186
+    },
+    "Korčula, Croatia": {
+      "lng": 16.853333,
+      "lat": 42.934722
+    }
+  },
+  "places": [
+    {
+      "location": "Split, Croatia",
+      "restaurants": [
+        {
+          "name": "Shook",
+          "category": "food",
+          "address": "Ul. Mihovilova širina 2, 21000 Split, Croatia"
+        },
+        {
+          "name": "Aquarelle Bistro",
+          "category": "food",
+          "address": "Ul. Mihovilova širina 2, 21000 Split, Croatia"
+        },
+        {
+          "name": "Makarun Split",
+          "category": "food",
+          "address": "Marulićeva ul. 3, 21000 Split, Croatia"
+        },
+        {
+          "name": "Para di Šoto",
+          "category": "food",
+          "address": "Ulica Andrije Buvine 2, 21000 Split, Croatia"
+        },
+        {
+          "name": "The Bank - Kitchen & Bar",
+          "category": "food",
+          "address": "Obala Hrvatskog narodnog preporoda 10, 21000 Split, Croatia"
+        },
+        {
+          "name": "Don Fish",
+          "category": "food",
+          "address": "Adamova 1, 21000 Split, Croatia"
+        },
+        {
+          "name": "Konoba Favola",
+          "category": "food",
+          "address": "Trg Braće Radić 1, 21000 Split, Croatia"
+        },
+        {
+          "name": "Us",
+          "category": "food",
+          "address": "Narodni trg 1, 21000 Split, Croatia"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Sladoled za pse",
+          "category": "café",
+          "address": "Ul. Pavla Šubića 1, 21000 Split, Croatia"
+        },
+        {
+          "name": "Academia Club Ghetto",
+          "category": "café",
+          "address": "Dosud ulica 10, 21000 Split, Croatia"
+        },
+        {
+          "name": "Jaka Krivina coffe",
+          "category": "café",
+          "address": "Obala Hrvatskog narodnog preporoda 10, 21000 Split, Croatia"
+        },
+        {
+          "name": "Fro",
+          "category": "café",
+          "address": "Obala Hrvatskog narodnog preporoda 12, 21000 Split, Croatia"
+        },
+        {
+          "name": "Coffee Bar St. Riva",
+          "category": "café",
+          "address": "Obala Hrvatskog narodnog preporoda 1, 21000 Split, Croatia"
+        },
+        {
+          "name": "Cafe Skalina",
+          "category": "café",
+          "address": "Obala Hrvatskog narodnog preporoda 20, 21000 Split, Croatia"
+        },
+        {
+          "name": "Caffe bar Buža",
+          "category": "café",
+          "address": "Ul. kralja Petra Krešimira lV 3, 21000 Split, Croatia"
+        },
+        {
+          "name": "Vivas Bar Split",
+          "category": "café",
+          "address": "Narodni trg 10, 21000 Split, Croatia"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Hvar, Croatia",
+      "restaurants": [
+        {
+          "name": "Konoba Maslina",
+          "category": "food",
+          "address": "Vrisnik 131 Vrisnik, 21465 Vrisnik, Croatia"
+        },
+        {
+          "name": "Konoba Vrisnik",
+          "category": "food",
+          "address": "Vrisnik 5, 21465 Vrisnik, Croatia"
+        },
+        {
+          "name": "Konoba Dvor Dubokovic",
+          "category": "food",
+          "address": "Pitve 66, 21465 Pitve, Croatia"
+        },
+        {
+          "name": "Konoba Bogo",
+          "category": "food",
+          "address": "178, undefined, 21460 Vrbanj, Croatia"
+        },
+        {
+          "name": "Murvica",
+          "category": "food",
+          "address": "Jelsa 373, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Fast food Misto",
+          "category": "burger restaurant",
+          "address": "Gromin Dolac 43, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Konoba Pelago",
+          "category": "food",
+          "address": "Jelsa 724, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Hit Bistro",
+          "category": "food",
+          "address": "Riva 504, 21465 Jelsa, Croatia"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Caffe bar Ferma",
+          "category": "café",
+          "address": "Jelsa 358, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Caffe bar Pjaca",
+          "category": "café",
+          "address": "Trg hrvatskog narodnog preporoda 16, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Bistro caffee bar Marinero",
+          "category": "café",
+          "address": "21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Monade",
+          "category": "café",
+          "address": "Jelsa 757, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Bar Mellow",
+          "category": "café",
+          "address": "Riva bb, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Škver",
+          "category": "café",
+          "address": "Riva 760, 21465 Jelsa, Croatia"
+        },
+        {
+          "name": "Gelateria Lavanda",
+          "category": "café",
+          "address": "Vrboska 429, 21465 Vrboska, Croatia"
+        },
+        {
+          "name": "Fortuna",
+          "category": "café",
+          "address": "Vrboska 355, 21465 Vrboska, Croatia"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Korčula, Croatia",
+      "restaurants": [
+        {
+          "name": "Fast food Best",
+          "category": "food",
+          "address": "Brna 492, 20271 Smokvica, Croatia"
+        },
+        {
+          "name": "Konoba Mali Jakov",
+          "category": "food",
+          "address": "Brna 494, 20271 Smokvica, Croatia"
+        },
+        {
+          "name": "Restaurant \"Bistro Galeb\"",
+          "category": "food",
+          "address": "Brna 370, 20271 Smokvica, Croatia"
+        },
+        {
+          "name": "Konoba Zaratak",
+          "category": "food",
+          "address": "Brna 553, 20271 Smokvica, Croatia"
+        },
+        {
+          "name": "Bistro Prigradica",
+          "category": "food",
+          "address": "Unnamed Road, 20271 Blato, Croatia"
+        },
+        {
+          "name": "Pizzeria Tinel",
+          "category": "food",
+          "address": "11. Ul., 20271 Blato, Croatia"
+        },
+        {
+          "name": "Fast Food \"Porat\"",
+          "category": "food",
+          "address": "Prižba, 20271 Blato, Croatia"
+        },
+        {
+          "name": "Restaurant ČERIN",
+          "category": "food",
+          "address": "Danca 50, 20271 Blato, Croatia"
+        }
+      ],
+      "cafes": [],
+      "attractions": []
+    },
+    {
+      "location": "Dubrovnik, Croatia",
+      "restaurants": [
+        {
+          "name": "Papak Hosted Dining Experiences",
+          "category": "food",
+          "address": "Ul. bana Josipa Jelačića 27, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Vita Bella",
+          "category": "food",
+          "address": "Ul. bana Josipa Jelačića 37, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "BISTRO STARA KUĆA",
+          "category": "food",
+          "address": "Dr.Ante Starčevića 19, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Klas Dubrovnik",
+          "category": "barbecue restaurant",
+          "address": "Ul. Pera Čingrije 10, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Vila Čingrija Akademis",
+          "category": "food",
+          "address": "Ul. Pera Čingrije 3, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Dalafota d.o.o.",
+          "category": "food",
+          "address": "Vukovarska ul. 22, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Pizzeria Konoba El Toro",
+          "category": "food",
+          "address": "Ul. Iva Vojnovića 5, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Marangun Food and Bar Room",
+          "category": "food",
+          "address": "Ul. Iva Vojnovića 7a, 20000 Dubrovnik, Croatia"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Roxy",
+          "category": "café",
+          "address": "Ul. bana Josipa Jelačića 2, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Coffee Break Corner",
+          "category": "café",
+          "address": "Doktor Ante Starčevića 27, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Ugostiteljski Obrt Palma",
+          "category": "café",
+          "address": "Vukovarska ul., 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Caffe bar Punica",
+          "category": "café",
+          "address": "Ul. Andrije Hebranga 46, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Cafe Dix",
+          "category": "café",
+          "address": "Ul. Andrije Hebranga 14, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Waterpolo bar Giro",
+          "category": "coffee",
+          "address": "Vukovarska ul. 34, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Roto",
+          "category": "café",
+          "address": "Vukovarska ul. 36, 20000 Dubrovnik, Croatia"
+        },
+        {
+          "name": "Steadiness Dubrovnik",
+          "category": "café",
+          "address": "Ul. Iva Vojnovića 15, 20000 Dubrovnik, Croatia"
+        }
+      ],
+      "attractions": []
+    }
+  ],
+  "pins": []
+}

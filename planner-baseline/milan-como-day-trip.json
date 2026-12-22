@@ -1,0 +1,136 @@
+{
+  "id": "milan-como-day-trip",
+  "input": {
+    "arrival": {
+      "date": "2027-04-23",
+      "location": "Milan, Italy",
+      "time": "afternoon"
+    },
+    "departure": {
+      "date": "2027-04-26",
+      "location": "Milan, Italy",
+      "time": "night"
+    },
+    "desiredAttractions": [
+      "Lake Como",
+      "Bergamo"
+    ],
+    "budget": "mid-range",
+    "travelPace": "moderate",
+    "interests": [
+      "Food",
+      "Nature"
+    ]
+  },
+  "model": "gpt-5.4-mini",
+  "contextMs": 834,
+  "firstTokenMs": 1730,
+  "totalMs": 12398,
+  "geocoded": {
+    "Milan, Italy": {
+      "lng": 9.188558,
+      "lat": 45.463945
+    }
+  },
+  "places": [
+    {
+      "location": "Milan, Italy",
+      "restaurants": [
+        {
+          "name": "The Dome Milano",
+          "category": "food",
+          "address": "Via Giuseppe Mazzini, 20123 Milan, Italy"
+        },
+        {
+          "name": "Inno",
+          "category": "food",
+          "address": "Piazza Duomo, 20123 Milan, Italy"
+        },
+        {
+          "name": "Ristorante Vista Duomo",
+          "category": "food",
+          "address": "P.za del Duomo, 20121 Milan, Italy"
+        },
+        {
+          "name": "Metrochef",
+          "category": "food",
+          "address": "Via Giuseppe Mengoni, 20121 Milan, Italy"
+        },
+        {
+          "name": "Ristorante Pizzeria Dogana",
+          "category": "food",
+          "address": "Via Dogana, 20123 Milan, Italy"
+        },
+        {
+          "name": "ORO restaurant",
+          "category": "food",
+          "address": "Via Victor Hugo, 20123 Milan, Italy"
+        },
+        {
+          "name": "Bar Mercurio",
+          "category": "food",
+          "address": "Via Giuseppe Mazzini, 20123 Milan, Italy"
+        },
+        {
+          "name": "Granaio Via Torino",
+          "category": "food",
+          "address": "Via Torino, 20123 Milan, Italy"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Gran Caffe Visconteo",
+          "category": "café",
+          "address": "Via Orefici, 20123 Milan, Italy"
+        },
+        {
+          "name": "12oz Coffee Joint",
+          "category": "café",
+          "address": "P.za del Duomo, 20123 Milan, Italy"
+        },
+        {
+          "name": "Peuterey Man",
+          "category": "café",
+          "address": "P.za del Duomo, 20122 Milan, Italy"
+        },
+        {
+          "name": "Matilde Bakery",
+          "category": "café",
+          "address": "Via Orefici, 20123 Milan, Italy"
+        },
+        {
+          "name": "Hobby Fumo Caffee e Drinks",
+          "category": "café",
+          "address": "Passaggio degli Osii, 20123 Milan, Italy"
+        },
+        {
+          "name": "Duomo Cafe",
+          "category": "café",
+          "address": "P.za del Duomo, 20121 Milan, Italy"
+        },
+        {
+          "name": "Bialetti",
+          "category": "coffee",
+          "address": "P.za del Duomo, 20123 Milan, Italy"
+        },
+        {
+          "name": "Shaker Bubble Tea",
+          "category": "bubble tea",
+          "address": "Via Victor Hugo, 20123 Milan, Italy"
+        }
+      ],
+      "attractions": []
+    }
+  ],
+  "pins": [
+    "Cascina Nascosta",
+    "Torre Branca",
+    "Biblioteca degli Alberi",
+    "Parco Sempione",
+    "Pasticceria Cova",
+    "Giardini Indro Montanelli",
+    "Pizzeria Spontini",
+    "Via Paolo Sarpi",
+    "Luini"
+  ]
+}

@@ -1,0 +1,225 @@
+{
+  "id": "berlin-krakow",
+  "input": {
+    "arrival": {
+      "date": "2027-04-16",
+      "location": "Berlin, Germany",
+      "time": "morning"
+    },
+    "departure": {
+      "date": "2027-04-21",
+      "location": "Krakow, Poland",
+      "time": "afternoon"
+    },
+    "budget": "budget",
+    "travelPace": "moderate",
+    "tripType": "solo_wanderer",
+    "interests": [
+      "History",
+      "Food",
+      "Nightlife"
+    ]
+  },
+  "model": "gpt-5.4-mini",
+  "contextMs": 2017,
+  "firstTokenMs": 3256,
+  "totalMs": 16849,
+  "geocoded": {
+    "Berlin, Germany": {
+      "lng": 13.395131,
+      "lat": 52.517389
+    },
+    "Krakow, Poland": {
+      "lng": 19.937975,
+      "lat": 50.062325
+    }
+  },
+  "places": [
+    {
+      "location": "Berlin, Germany",
+      "restaurants": [
+        {
+          "name": "Cum Laude",
+          "category": "food",
+          "address": "Platz der Märzrevolution, 10117 Berlin, Germany"
+        },
+        {
+          "name": "CHIARO",
+          "category": "food",
+          "address": "Behrenstraße 37, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Beef Grill Club",
+          "category": "food",
+          "address": "Französische Str. 30, 10117 Berlin, Germany"
+        },
+        {
+          "name": "the Main by Beef Grill Club",
+          "category": "food",
+          "address": "Französische Str. 30, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Restaurant Austernbank",
+          "category": "food",
+          "address": "Behrenstraße 42, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Hegels Gastronomie GmbH",
+          "category": "food",
+          "address": "Hegelpl. 4, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Cu 29",
+          "category": "food",
+          "address": "Bodestraße 1-3, 10178 Berlin, Germany"
+        },
+        {
+          "name": "UrbanBiss",
+          "category": "food",
+          "address": "Französische Str. 40, 10117 Berlin, Germany"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "LePopulaire Restaurant",
+          "category": "café",
+          "address": "Unter den Linden 5, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Lorch & Söhne Kommode",
+          "category": "café",
+          "address": "Bebelpl. 2, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Mensa HU Süd",
+          "category": "café",
+          "address": "Unter den Linden 6, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Coffeebar c.t.",
+          "category": "café",
+          "address": "Unter den Linden 6, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Café Felix",
+          "category": "café",
+          "address": "Unter den Linden 8, 10117 Berlin, Germany"
+        },
+        {
+          "name": "the BLND",
+          "category": "café",
+          "address": "Werderscher Markt 12, 10117 Berlin, Germany"
+        },
+        {
+          "name": "Café Weltgeist",
+          "category": "café",
+          "address": "Dorotheenstraße 24, 10117 Berlin, Germany"
+        },
+        {
+          "name": "the coffee shop",
+          "category": "café",
+          "address": "Werderscher Markt 1, 10117 Berlin, Germany"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Krakow, Poland",
+      "restaurants": [
+        {
+          "name": "Loża",
+          "category": "food",
+          "address": "Rynek Główny 41, 31-013 Kraków, Poland"
+        },
+        {
+          "name": "Bonerowska Restaurant",
+          "category": "food",
+          "address": "Rynek Główny 42, 31-017 Kraków, Poland"
+        },
+        {
+          "name": "Amalia Steak and Fish",
+          "category": "food",
+          "address": "Rynek Główny 42, 31-017 Kraków, Poland"
+        },
+        {
+          "name": "Feniks s.c. Gastronomia",
+          "category": "food",
+          "address": "św. Jana 2, 31-018 Kraków, Poland"
+        },
+        {
+          "name": "Restauracje Krakowskie Sp. z o.o.",
+          "category": "food",
+          "address": "Rynek Główny 44, 31-013 Kraków, Poland"
+        },
+        {
+          "name": "Staropolska Karczma",
+          "category": "food",
+          "address": "Rynek Główny 44, 31-042 Kraków, Poland"
+        },
+        {
+          "name": "Feniks",
+          "category": "food",
+          "address": "Świętego Jana 2, 31-018 Kraków, Poland"
+        },
+        {
+          "name": "Shisha&More Club",
+          "category": "food",
+          "address": "Rynek Główny 44, 31-017 Kraków, Poland"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Costa Coffee",
+          "category": "café",
+          "address": "Rynek Główny 41, 31-013 Kraków, Poland"
+        },
+        {
+          "name": "Kawiarnia Gehanowska",
+          "category": "café",
+          "address": "31-013 Krakow Ul. Rynek Glowny 43, 31-042 Kraków, Poland"
+        },
+        {
+          "name": "Pijalnia Czekolady E.Wedel",
+          "category": "café",
+          "address": "Rynek Główny 46, 31-017 Kraków, Poland"
+        },
+        {
+          "name": "Szał Cafe",
+          "category": "café",
+          "address": "Rynek Główny 3, 31-042 Kraków, Poland"
+        },
+        {
+          "name": "Café Sukiennice",
+          "category": "café",
+          "address": "Rynek Główny 1/3, 31-042 Kraków, Poland"
+        },
+        {
+          "name": "Bankowa Cafe",
+          "category": "café",
+          "address": "Rynek Główny 47, 31-013 Kraków, Poland"
+        },
+        {
+          "name": "UNA Kluboksięgarnia Polskiego Wydawnictwa Muzycznego",
+          "category": "café",
+          "address": "Rynek Główny 36, 31-013 Kraków, Poland"
+        },
+        {
+          "name": "Camelot LuLu",
+          "category": "café",
+          "address": "Św. Tomasza 13, 31-017 Kraków, Poland"
+        }
+      ],
+      "attractions": []
+    }
+  ],
+  "pins": [
+    "Thai Park (Preußenpark)",
+    "Curry 36",
+    "Mustafa's Gemüse Kebap",
+    "Club der Visionäre",
+    "SO36",
+    "Oberbaumbrücke",
+    "Markthalle Neun",
+    "Klunkerkranich"
+  ]
+}

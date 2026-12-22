@@ -1,0 +1,309 @@
+{
+  "id": "hanoi-hoian-saigon",
+  "input": {
+    "arrival": {
+      "date": "2027-02-04",
+      "location": "Hanoi, Vietnam",
+      "time": "morning"
+    },
+    "departure": {
+      "date": "2027-02-12",
+      "location": "Ho Chi Minh City, Vietnam",
+      "time": "afternoon"
+    },
+    "stops": [
+      "Hoi An, Vietnam"
+    ],
+    "budget": "budget",
+    "travelPace": "moderate",
+    "interests": [
+      "Food",
+      "History"
+    ]
+  },
+  "model": "gpt-5.4-mini",
+  "contextMs": 1486,
+  "firstTokenMs": 2406,
+  "totalMs": 30304,
+  "geocoded": {
+    "Hanoi, Vietnam": {
+      "lng": 105.854041,
+      "lat": 21.028333
+    },
+    "Ho Chi Minh City, Vietnam": {
+      "lng": 106.702105,
+      "lat": 10.775525
+    },
+    "Hoi An, Vietnam": {
+      "lng": 105.55022,
+      "lat": 10.432444
+    }
+  },
+  "places": [
+    {
+      "location": "Hanoi, Vietnam",
+      "restaurants": [
+        {
+          "name": "Kazu Shop | Hanoi",
+          "category": "food",
+          "address": "aaa, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "HIRYU Japanese Restaurant",
+          "category": "food",
+          "address": "10 P. Trần Nguyên Hãn, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "BACCO Italian Restaurant",
+          "category": "food",
+          "address": "10 P. Trần Nguyên Hãn, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Tran Dynasty",
+          "category": "food",
+          "address": "10 P. Trần Nguyên Hãn, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Pho Thin 1955",
+          "category": "food",
+          "address": "61 Dinh Tien Hoang, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Co Yen Beo Pho Mien Tron",
+          "category": "asian food",
+          "address": "24 P. Lý Thái Tổ, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Nhà Hàng Mai Hoa",
+          "category": "food",
+          "address": "11 P. Lý Thái Tổ, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Cafe N7",
+          "category": "food",
+          "address": "7 P. Trần Nguyên Hãn, Hanoi, 11000, Vietnam"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Cafe Nhân",
+          "category": "café",
+          "address": "Đinh Tiên Hoàng, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Highlands Coffee HaNoi Post Office",
+          "category": "café",
+          "address": "8a P. Lê Thạch, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Stamp Coffee",
+          "category": "café",
+          "address": "75 Đinh Tiên Hoàng, Hanoi, 11600, Vietnam"
+        },
+        {
+          "name": "One Mobile Center",
+          "category": "café",
+          "address": "7 P. Trần Nguyên Hãn, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Cafe 61",
+          "category": "café",
+          "address": "61 Đinh Tiên Hoàng ( Bờ Hồ ) Hoàn Kiếm, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "TÁCH AWAY - Coffee and More",
+          "category": "café",
+          "address": "7F P. Trần Nguyên Hãn, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Nước Ép Nhà MiA",
+          "category": "café",
+          "address": "8A P. Ngô Quyền, Hanoi, 11000, Vietnam"
+        },
+        {
+          "name": "Mom's Juice Bar",
+          "category": "café",
+          "address": "8B P. Ngô Quyền, Hanoi, 11000, Vietnam"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Hoi An, Vietnam",
+      "restaurants": [
+        {
+          "name": "Quán Cơm Thảo",
+          "category": "food",
+          "address": "Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Cháo Dinh Dưỡng",
+          "category": "food",
+          "address": "ĐT942, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Quán nhậu Thanh Phong",
+          "category": "food",
+          "address": "Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Cơm gà xối mỡ KHANH",
+          "category": "food",
+          "address": "ĐT942, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Cơm tấm Năm Tiến",
+          "category": "food",
+          "address": "85 An Ninh, Mỹ An Hưng, 90200, Vietnam"
+        },
+        {
+          "name": "Cơm Bình Dân Năm Hạnh",
+          "category": "food",
+          "address": "Ấp thị 1, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Hải Sản Hồng Thắm",
+          "category": "food",
+          "address": "QL80B, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Mì Cay 368",
+          "category": "food",
+          "address": "ĐH17, Hội An, 90200, Vietnam"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Trà sữa kay",
+          "category": "café",
+          "address": "466 Ấp thị 1, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Coffee Giai Khat T. Thoan",
+          "category": "café",
+          "address": "ĐT942, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Xới Coffee",
+          "category": "café",
+          "address": "Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Cà phê Mạnh",
+          "category": "café",
+          "address": "349 ĐT942, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Cà Phê Music M & T",
+          "category": "café",
+          "address": "ĐT942, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Góc Coffee",
+          "category": "café",
+          "address": "Chợ Cái Tàu Thượng, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "TranTea Cái Tàu Thượng",
+          "category": "café",
+          "address": "305 Ấp thị 1, Hội An, 90200, Vietnam"
+        },
+        {
+          "name": "Cà phê Bé Lớn",
+          "category": "café",
+          "address": "300 ĐT942, Hội An, 90200, Vietnam"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Ho Chi Minh City, Vietnam",
+      "restaurants": [
+        {
+          "name": "Skyzone - The Best Rooftop & Dining in Saigon",
+          "category": "food",
+          "address": "98 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Nhà Hàng Hoa Mai",
+          "category": "food",
+          "address": "141 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Dế Sữa Rec Rec",
+          "category": "food",
+          "address": "90 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Vertical Garden Rex Hotel",
+          "category": "asian food",
+          "address": "4C Lê Lợi, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Kaoliang Restaurant",
+          "category": "food",
+          "address": "90 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Hhehe",
+          "category": "asian food",
+          "address": "Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Bún thịt nướng bà Thêm",
+          "category": "food",
+          "address": "88 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Mang's Mania Vegetarian Restaurant",
+          "category": "food",
+          "address": "86 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Café Carré",
+          "category": "café",
+          "address": "116 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Buffet Cafe",
+          "category": "café",
+          "address": "25 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "G’mood",
+          "category": "café",
+          "address": "90 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Cha Kobō - Union Square",
+          "category": "café",
+          "address": "Unionsquare, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Trà sữa May Cha",
+          "category": "bubble tea",
+          "address": "86 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Lee’s Coffee - Sài Gòn",
+          "category": "café",
+          "address": "84 Nguyễn Huệ, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "Carré Express Nguyễn Huệ",
+          "category": "café",
+          "address": "171 Đồng Khởi, Ho Chi Minh City, 71000, Vietnam"
+        },
+        {
+          "name": "CÔNG TY TNHH QUẢN LÝ MDV",
+          "category": "coffee",
+          "address": "67 Lê Lợi, Ho Chi Minh City, 71000, Vietnam"
+        }
+      ],
+      "attractions": []
+    }
+  ],
+  "pins": []
+}

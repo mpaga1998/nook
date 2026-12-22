@@ -1,0 +1,63 @@
+
+> backpack-map-demo@0.0.0 eval:baseline
+> tsx tests/evals/baseline.ts --out planner-baseline
+
+{"level":30,"time":"2026-12-22T08:55:41.820Z","service":"nook-api","location":"Berlin, Germany","monthName":"April","avgHighC":15,"avgLowC":4,"rainyDays":4,"msg":"WEATHER: Fetched climate data"}
+{"level":30,"time":"2026-12-22T08:55:41.821Z","service":"nook-api","location":"Berlin, Germany","msg":"OPENAI: Generating itinerary"}
+{"level":30,"time":"2026-12-22T08:55:41.821Z","service":"nook-api","firstName":"traveler","msg":"OPENAI: Input validated"}
+{"level":30,"time":"2026-12-22T08:55:41.821Z","service":"nook-api","maxTokens":10000,"msg":"OPENAI: Streaming itinerary"}
+{"level":30,"time":"2026-12-22T08:55:41.827Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","maxTokens":10000,"msg":"LLM: initiating stream"}
+{"level":30,"time":"2026-12-22T08:55:43.016Z","service":"nook-api","provider":"openai","msg":"LLM: stream started"}
+{"level":30,"time":"2026-12-22T08:55:56.652Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","promptTokens":7899,"completionTokens":2627,"totalTokens":10526,"finishReason":"stop","msg":"LLM: usage"}
+ok berlin-krakow 16.8s 7750 chars 
+{"level":30,"time":"2026-12-22T08:55:56.652Z","service":"nook-api","provider":"openai","msg":"LLM: stream completed"}
+{"level":30,"time":"2026-12-22T08:55:56.653Z","service":"nook-api","msg":"OPENAI: Itinerary streamed successfully"}
+{"level":30,"time":"2026-12-22T08:55:57.892Z","service":"nook-api","location":"Lisbon, Portugal","monthName":"May","avgHighC":24,"avgLowC":14,"rainyDays":8,"msg":"WEATHER: Fetched climate data"}
+{"level":30,"time":"2026-12-22T08:55:57.892Z","service":"nook-api","location":"Lisbon, Portugal","msg":"OPENAI: Generating itinerary"}
+{"level":30,"time":"2026-12-22T08:55:57.892Z","service":"nook-api","firstName":"traveler","msg":"OPENAI: Input validated"}
+{"level":30,"time":"2026-12-22T08:55:57.892Z","service":"nook-api","maxTokens":16000,"msg":"OPENAI: Streaming itinerary"}
+{"level":30,"time":"2026-12-22T08:55:57.893Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","maxTokens":16000,"msg":"LLM: initiating stream"}
+{"level":30,"time":"2026-12-22T08:55:58.775Z","service":"nook-api","provider":"openai","msg":"LLM: stream started"}
+{"level":30,"time":"2026-12-22T08:56:21.981Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","promptTokens":8187,"completionTokens":4309,"totalTokens":12496,"finishReason":"stop","msg":"LLM: usage"}
+ok lisbon-seville-porto 25.3s 12585 chars 
+{"level":30,"time":"2026-12-22T08:56:21.981Z","service":"nook-api","provider":"openai","msg":"LLM: stream completed"}
+{"level":30,"time":"2026-12-22T08:56:21.981Z","service":"nook-api","msg":"OPENAI: Itinerary streamed successfully"}
+{"level":30,"time":"2026-12-22T08:56:22.816Z","service":"nook-api","location":"Milan, Italy","monthName":"April","avgHighC":22,"avgLowC":12,"rainyDays":5,"msg":"WEATHER: Fetched climate data"}
+{"level":30,"time":"2026-12-22T08:56:22.816Z","service":"nook-api","location":"Milan, Italy","msg":"OPENAI: Generating itinerary"}
+{"level":30,"time":"2026-12-22T08:56:22.816Z","service":"nook-api","firstName":"traveler","msg":"OPENAI: Input validated"}
+{"level":30,"time":"2026-12-22T08:56:22.816Z","service":"nook-api","maxTokens":7000,"msg":"OPENAI: Streaming itinerary"}
+{"level":30,"time":"2026-12-22T08:56:22.817Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","maxTokens":7000,"msg":"LLM: initiating stream"}
+{"level":30,"time":"2026-12-22T08:56:23.660Z","service":"nook-api","provider":"openai","msg":"LLM: stream started"}
+{"level":30,"time":"2026-12-22T08:56:34.380Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","promptTokens":7449,"completionTokens":1968,"totalTokens":9417,"finishReason":"stop","msg":"LLM: usage"}
+ok milan-como-day-trip 12.4s 5847 chars 
+{"level":30,"time":"2026-12-22T08:56:34.380Z","service":"nook-api","provider":"openai","msg":"LLM: stream completed"}
+{"level":30,"time":"2026-12-22T08:56:34.380Z","service":"nook-api","msg":"OPENAI: Itinerary streamed successfully"}
+{"level":30,"time":"2026-12-22T08:56:38.197Z","service":"nook-api","location":"Split, Croatia","msg":"OPENAI: Generating itinerary"}
+{"level":30,"time":"2026-12-22T08:56:38.197Z","service":"nook-api","firstName":"traveler","msg":"OPENAI: Input validated"}
+{"level":30,"time":"2026-12-22T08:56:38.197Z","service":"nook-api","maxTokens":11500,"msg":"OPENAI: Streaming itinerary"}
+{"level":30,"time":"2026-12-22T08:56:38.198Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","maxTokens":11500,"msg":"LLM: initiating stream"}
+{"level":30,"time":"2026-12-22T08:56:38.835Z","service":"nook-api","provider":"openai","msg":"LLM: stream started"}
+{"level":30,"time":"2026-12-22T08:56:53.031Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","promptTokens":8054,"completionTokens":2807,"totalTokens":10861,"finishReason":"stop","msg":"LLM: usage"}
+ok split-islands-dubrovnik 18.6s 8103 chars 
+{"level":30,"time":"2026-12-22T08:56:53.031Z","service":"nook-api","provider":"openai","msg":"LLM: stream completed"}
+{"level":30,"time":"2026-12-22T08:56:53.031Z","service":"nook-api","msg":"OPENAI: Itinerary streamed successfully"}
+{"level":30,"time":"2026-12-22T08:56:54.519Z","service":"nook-api","location":"Hanoi, Vietnam","monthName":"February","avgHighC":24,"avgLowC":18,"rainyDays":10,"msg":"WEATHER: Fetched climate data"}
+{"level":30,"time":"2026-12-22T08:56:54.519Z","service":"nook-api","location":"Hanoi, Vietnam","msg":"OPENAI: Generating itinerary"}
+{"level":30,"time":"2026-12-22T08:56:54.519Z","service":"nook-api","firstName":"traveler","msg":"OPENAI: Input validated"}
+{"level":30,"time":"2026-12-22T08:56:54.519Z","service":"nook-api","maxTokens":14500,"msg":"OPENAI: Streaming itinerary"}
+{"level":30,"time":"2026-12-22T08:56:54.520Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","maxTokens":14500,"msg":"LLM: initiating stream"}
+{"level":30,"time":"2026-12-22T08:56:55.398Z","service":"nook-api","provider":"openai","msg":"LLM: stream started"}
+{"level":30,"time":"2026-12-22T08:57:23.337Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","promptTokens":8257,"completionTokens":5419,"totalTokens":13676,"finishReason":"stop","msg":"LLM: usage"}
+ok hanoi-hoian-saigon 30.3s 14627 chars 
+{"level":30,"time":"2026-12-22T08:57:23.337Z","service":"nook-api","provider":"openai","msg":"LLM: stream completed"}
+{"level":30,"time":"2026-12-22T08:57:23.337Z","service":"nook-api","msg":"OPENAI: Itinerary streamed successfully"}
+{"level":30,"time":"2026-12-22T08:57:23.996Z","service":"nook-api","location":"Sofia, Bulgaria","monthName":"March","avgHighC":12,"avgLowC":1,"rainyDays":4,"msg":"WEATHER: Fetched climate data"}
+{"level":30,"time":"2026-12-22T08:57:23.996Z","service":"nook-api","location":"Sofia, Bulgaria","msg":"OPENAI: Generating itinerary"}
+{"level":30,"time":"2026-12-22T08:57:23.996Z","service":"nook-api","firstName":"traveler","msg":"OPENAI: Input validated"}
+{"level":30,"time":"2026-12-22T08:57:23.996Z","service":"nook-api","maxTokens":7000,"msg":"OPENAI: Streaming itinerary"}
+{"level":30,"time":"2026-12-22T08:57:23.996Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","maxTokens":7000,"msg":"LLM: initiating stream"}
+{"level":30,"time":"2026-12-22T08:57:24.679Z","service":"nook-api","provider":"openai","msg":"LLM: stream started"}
+{"level":30,"time":"2026-12-22T08:57:34.476Z","service":"nook-api","provider":"openai","model":"gpt-5.4-mini","promptTokens":6968,"completionTokens":1725,"totalTokens":8693,"finishReason":"stop","msg":"LLM: usage"}
+ok sofia-weekend 11.1s 5317 chars 
+{"level":30,"time":"2026-12-22T08:57:34.476Z","service":"nook-api","provider":"openai","msg":"LLM: stream completed"}
+{"level":30,"time":"2026-12-22T08:57:34.476Z","service":"nook-api","msg":"OPENAI: Itinerary streamed successfully"}

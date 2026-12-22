@@ -1,0 +1,121 @@
+{
+  "id": "sofia-weekend",
+  "input": {
+    "arrival": {
+      "date": "2027-03-19",
+      "location": "Sofia, Bulgaria",
+      "time": "night"
+    },
+    "departure": {
+      "date": "2027-03-22",
+      "location": "Sofia, Bulgaria",
+      "time": "morning"
+    },
+    "desiredAttractions": [
+      "Rila Monastery"
+    ],
+    "budget": "budget",
+    "travelPace": "moderate"
+  },
+  "model": "gpt-5.4-mini",
+  "contextMs": 656,
+  "firstTokenMs": 1376,
+  "totalMs": 11136,
+  "geocoded": {
+    "Sofia, Bulgaria": {
+      "lng": 23.320782,
+      "lat": 42.69489
+    }
+  },
+  "places": [
+    {
+      "location": "Sofia, Bulgaria",
+      "restaurants": [
+        {
+          "name": "Creperia",
+          "category": "food",
+          "address": "ulitsa „Alabin“ 50, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Da Nino Pizza and Food",
+          "category": "food",
+          "address": "ulitsa „Alabin“ 46, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Grab Go Pizza Station Vitosha",
+          "category": "food",
+          "address": "ulitsa „Alabin“ 46, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Hesburger Sofia Center Alabin",
+          "category": "burger restaurant",
+          "address": "ulitsa „Alabin“ 29, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Pizza Point",
+          "category": "food",
+          "address": "ulitsa „Alabin“ 50, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Wok to Walk",
+          "category": "asian food",
+          "address": "Vitosha Blvd 8, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Ali Baba",
+          "category": "food",
+          "address": "ulitsa „Alabin“ 52, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Sofia by Day/Night",
+          "category": "food",
+          "address": "Vitosha Blvd 17, Sofia 1000, Bulgaria"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Piazza Italia Club",
+          "category": "café",
+          "address": "Vitosha Blvd 13, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Pop up Matcha",
+          "category": "café",
+          "address": "ul. Tsar Asen 3, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Fresh Coffee Alcohol Tobacco",
+          "category": "café",
+          "address": "ul. Tsar Asen 3, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Martines Specialty Coffee Shop and Roastery",
+          "category": "café",
+          "address": "ul. Hristo Belchev 1A, Sofia 1142, Bulgaria"
+        },
+        {
+          "name": "Щрак",
+          "category": "café",
+          "address": "ul. Hristo Belchev 3, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Corgi's Cafe - Food - Bar",
+          "category": "café",
+          "address": "ul. Hristo Belchev 8А, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Coffee & Sweet House",
+          "category": "café",
+          "address": "Vitosha Blvd 23, Sofia 1000, Bulgaria"
+        },
+        {
+          "name": "Spitiko",
+          "category": "café",
+          "address": "ul. Sveta Sofia № 4, Sofia 1000, Bulgaria"
+        }
+      ],
+      "attractions": []
+    }
+  ],
+  "pins": []
+}

@@ -1,0 +1,327 @@
+{
+  "id": "lisbon-seville-porto",
+  "input": {
+    "arrival": {
+      "date": "2027-05-03",
+      "location": "Lisbon, Portugal",
+      "time": "morning"
+    },
+    "departure": {
+      "date": "2027-05-12",
+      "location": "Porto, Portugal",
+      "time": "afternoon"
+    },
+    "stops": [
+      "Lagos, Portugal",
+      "Seville, Spain"
+    ],
+    "budget": "budget",
+    "travelPace": "moderate",
+    "interests": [
+      "Food",
+      "Beach",
+      "Views"
+    ]
+  },
+  "model": "gpt-5.4-mini",
+  "contextMs": 1208,
+  "firstTokenMs": 2154,
+  "totalMs": 25297,
+  "geocoded": {
+    "Lagos, Portugal": {
+      "lng": 3.38975,
+      "lat": 6.453928
+    },
+    "Seville, Spain": {
+      "lng": -5.992558,
+      "lat": 37.389416
+    },
+    "Lisbon, Portugal": {
+      "lng": -9.14305,
+      "lat": 38.7173
+    },
+    "Porto, Portugal": {
+      "lng": -8.611286,
+      "lat": 41.14789
+    }
+  },
+  "places": [
+    {
+      "location": "Lisbon, Portugal",
+      "restaurants": [
+        {
+          "name": "Leitaria Baiana",
+          "category": "food",
+          "address": "61, 1250-145 Lisbon, Portugal"
+        },
+        {
+          "name": "Tabik Restaurant",
+          "category": "bar",
+          "address": "Avenida da Liberdade 29A, 1250-118 Lisbon, Portugal"
+        },
+        {
+          "name": "Sancho",
+          "category": "food",
+          "address": "Tv. da Glória 14, 1250-145 Lisbon, Portugal"
+        },
+        {
+          "name": "Steak & Frites",
+          "category": "food",
+          "address": "Av. da Liberdade, 1250-144 Lisbon, Portugal"
+        },
+        {
+          "name": "Restaurante e Bar Animal",
+          "category": "food",
+          "address": "Tv. da Glória 22, 1250-118 Lisbon, Portugal"
+        },
+        {
+          "name": "Simpli Coffee Avenida",
+          "category": "food",
+          "address": "Largo da Anunciada 20, 1150-048 Lisbon, Portugal"
+        },
+        {
+          "name": "Osteria Piazza Sicilia",
+          "category": "food",
+          "address": "Rua da Glória 39A, 1250-115 Lisbon, Portugal"
+        },
+        {
+          "name": "Mapogo´s The Legacy",
+          "category": "food",
+          "address": "R. da Conceição da Glória, 1250-004 Lisbon, Portugal"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "BananaCafe",
+          "category": "café",
+          "address": "Av. da Liberdade, 1250-144 Lisbon, Portugal"
+        },
+        {
+          "name": "Ande Fiens Cafe",
+          "category": "coffee",
+          "address": "Av. da Liberdade 7, 1250-116 Lisbon, Portugal"
+        },
+        {
+          "name": "Ginjinha Rubi",
+          "category": "café",
+          "address": "Av. António Serpa 13, 1250-116 Lisbon, Portugal"
+        },
+        {
+          "name": "Fábrica Coffee Roasters",
+          "category": "coffee",
+          "address": "R. das Portas de Santo Antão 136, 1150-267 Lisbon, Portugal"
+        },
+        {
+          "name": "O Melhor Bolo de Chocolate do Mundo",
+          "category": "café",
+          "address": "Avenida da Liberdade, 1150-270 Lisbon, Portugal"
+        },
+        {
+          "name": "Quiosque Lisboa",
+          "category": "café",
+          "address": "Rua de O Século 138, 1250-140 Lisbon, Portugal"
+        },
+        {
+          "name": "WHILLS",
+          "category": "café",
+          "address": "Calçada do Lavra 10, 1150-269 Lisbon, Portugal"
+        },
+        {
+          "name": "Absent Lisbon - Offline Café & Third Space",
+          "category": "café",
+          "address": "Rua da Glória 78, 1250-117 Lisbon, Portugal"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Lagos, Portugal",
+      "restaurants": [],
+      "cafes": [],
+      "attractions": []
+    },
+    {
+      "location": "Seville, Spain",
+      "restaurants": [
+        {
+          "name": "EL LIBRERO TAPAS DEL SALVADOR",
+          "category": "food",
+          "address": "C. Blanca de los Ríos, 41004 Seville, Spain"
+        },
+        {
+          "name": "Paco-Pepe Bar",
+          "category": "bar",
+          "address": "C. Francos, 41004 Seville, Spain"
+        },
+        {
+          "name": "Bar La Cazuela de Sara",
+          "category": "bar",
+          "address": "C. Francos, 41004 Seville, Spain"
+        },
+        {
+          "name": "OAKBERRY AÇAÍ - Blanca de Los Rios",
+          "category": "food",
+          "address": "C. Blanca de los Ríos, 41004 Seville, Spain"
+        },
+        {
+          "name": "La Cantina Mexicana.",
+          "category": "food",
+          "address": "C. Francos, 41004 Seville, Spain"
+        },
+        {
+          "name": "Universal People Bar de Tapas",
+          "category": "bar",
+          "address": "C. Blanca de los Ríos, 41004 Seville, Spain"
+        },
+        {
+          "name": "Patio San Eloy",
+          "category": "bar",
+          "address": "C. Blanca de los Ríos, 41004 Seville, Spain"
+        },
+        {
+          "name": "Agustín & Company",
+          "category": "bar",
+          "address": "C. Álvarez Quintero, 41004 Seville, Spain"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Pura Vida Café",
+          "category": "café",
+          "address": "C. Villegas, 41004 Seville, Spain"
+        },
+        {
+          "name": "Syra Coffee Argensola",
+          "category": "café",
+          "address": "C. Álvarez Quintero, 28004 Madrid, Spain"
+        },
+        {
+          "name": "Bistrea Coffee",
+          "category": "coffee",
+          "address": "Pl. Jesús de la Pasión, 41004 Seville, Spain"
+        },
+        {
+          "name": "HULU",
+          "category": "coffee",
+          "address": "Pl. Jesús de la Pasión, 41004 Seville, Spain"
+        },
+        {
+          "name": "Kokolá to go",
+          "category": "café",
+          "address": "Pl. Jesús de la Pasión, 41004 Seville, Spain"
+        },
+        {
+          "name": "Nata Lisboa Seville",
+          "category": "café",
+          "address": "C. Alcaicería de la Loza, 41004 Seville, Spain"
+        },
+        {
+          "name": "Repostería Portuguesa",
+          "category": "café",
+          "address": "C. Alcaicería de la Loza, 41004 Seville, Spain"
+        },
+        {
+          "name": "Kukuchurro Plaza del Salvador",
+          "category": "café",
+          "address": "Pl. del Salvador, 41004 Seville, Spain"
+        }
+      ],
+      "attractions": []
+    },
+    {
+      "location": "Porto, Portugal",
+      "restaurants": [
+        {
+          "name": "Café Guarany",
+          "category": "food",
+          "address": "Av. dos Aliados 85 89, 4000-066 Porto, Portugal"
+        },
+        {
+          "name": "Yakuza by Olivier",
+          "category": "food",
+          "address": "Av. dos Aliados 151, 4000-067 Porto, Portugal"
+        },
+        {
+          "name": "Grand Bleu Spa",
+          "category": "food",
+          "address": "Av. dos Aliados 151, 4000-067 Porto, Portugal"
+        },
+        {
+          "name": "Holy Moly",
+          "category": "food",
+          "address": "R. Elísio de Melo 51, 4050-032 Porto, Portugal"
+        },
+        {
+          "name": "La Mezzanine",
+          "category": "breakfast restaurant",
+          "address": "Av. dos Aliados 151, 4000-067 Porto, Portugal"
+        },
+        {
+          "name": "Badio restaurant",
+          "category": "food",
+          "address": "Rua do Almada 154, 4050-031 Porto, Portugal"
+        },
+        {
+          "name": "Francesinhas Al Forno da Baixa",
+          "category": "food",
+          "address": "Rua do Almada 160, 4050-031 Porto, Portugal"
+        },
+        {
+          "name": "tascö",
+          "category": "food",
+          "address": "Rua do Almada 151A, 4050-037 Porto, Portugal"
+        }
+      ],
+      "cafes": [
+        {
+          "name": "Cathedrali Coffee Shop",
+          "category": "café",
+          "address": "Av. dos Aliados 187, 4000-067 Porto, Portugal"
+        },
+        {
+          "name": "Aliados Café",
+          "category": "café",
+          "address": "Rua do Dr. Artur de Magalhães Basto 12, 4000-066 Porto, Portugal"
+        },
+        {
+          "name": "Doces Conventuais de Arouca",
+          "category": "café",
+          "address": "Rua do Dr. Artur de Magalhães Basto 12, 4000-096 Porto, Portugal"
+        },
+        {
+          "name": "Hard Rock Cafe Porto",
+          "category": "café",
+          "address": "Rua do Almada 120, 4050-031 Porto, Portugal"
+        },
+        {
+          "name": "Confeitaria Sical",
+          "category": "café",
+          "address": "4000 407, 4050-259 Porto, Portugal"
+        },
+        {
+          "name": "Imperial Café",
+          "category": "café",
+          "address": "Praça Liberdade, 4000-439 Porto, Portugal"
+        },
+        {
+          "name": "C'alma Coffee Room",
+          "category": "café",
+          "address": "R. de Sampaio Bruno 12 2° piso, 4000-381 Porto, Portugal"
+        },
+        {
+          "name": "Eatery 119",
+          "category": "café",
+          "address": "R. de Rodrigues Sampaio 119, 4000-425 Porto, Portugal"
+        }
+      ],
+      "attractions": []
+    }
+  ],
+  "pins": [
+    "Praia do Dafundo",
+    "O Abuaneiro",
+    "Pastéis de Belém",
+    "Confeitaria Nacional",
+    "Café A Brasileira"
+  ]
+}
