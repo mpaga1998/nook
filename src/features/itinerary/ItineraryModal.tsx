@@ -7,10 +7,13 @@ import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
-import { ItineraryPreview } from './ItineraryPreview';
+import { TripPlanView } from './TripPlanView';
 import { keepOffline } from './offlineTrips';
 import { usePrompt } from '../../components/dialogContext';
 import type { ItineraryInput } from './types';
+
+const tripDayCount = (input: ItineraryInput) =>
+  Math.round((Date.parse(input.departure.date) - Date.parse(input.arrival.date)) / 86_400_000) + 1;
 
 interface ItineraryModalProps {
   open: boolean;
@@ -157,7 +160,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
     if (ok) toast.success(`Day ${day} rewritten`);
   };
 
-  const { step, markdown, error } = draft;
+  const { step, plan, lastInput, error } = draft;
 
   return (
     <div
@@ -172,7 +175,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className={`bg-lace shadow-[0_18px_48px_rgba(0,0,0,0.22)] flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh] overflow-auto' : 'w-[min(600px,100%)] rounded-2xl overflow-auto'}`}
+        className={`bg-lace shadow-[0_18px_48px_rgba(0,0,0,0.22)] flex flex-col ${isMobile ? 'w-full rounded-t-2xl max-h-[90vh] overflow-auto' : 'w-[min(600px,100%)] max-h-full rounded-2xl overflow-hidden'}`}
       >
         {/* Header */}
         <div
@@ -221,9 +224,10 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
             </div>
           )}
 
-          {(step === 'streaming' || step === 'result') && (
-            <ItineraryPreview
-              markdown={markdown}
+          {(step === 'streaming' || step === 'result') && plan && (
+            <TripPlanView
+              plan={plan}
+              totalDays={lastInput ? tripDayCount(lastInput) : undefined}
               isStreaming={step === 'streaming'}
               onRegenerateDay={step === 'result' ? handleRegenerateDay : undefined}
               regeneratingDay={draft.regeneratingDay}

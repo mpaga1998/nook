@@ -3,7 +3,7 @@
  * and shared: one `## Day N` section per day, timed bullets, and
  * `[Name](mapbox:Name|Town)` links that the map and the save button read.
  */
-import type { HopMode, MealChoice, TransportMode, TripDay, TripItem, TripPlan } from './tripPlan.js';
+import type { HopItem, HopMode, MealChoice, TransportMode, TripDay, TripItem, TripPlan } from './tripPlan.js';
 
 const SYMBOLS: Record<string, string> = { EUR: '€', GBP: '£', USD: '$', JPY: '¥', KRW: '₩' };
 
@@ -36,7 +36,7 @@ export function dayCost(day: TripDay): { food: number; transport: number; activi
   return { ...cost, total: cost.food + cost.transport + cost.activities };
 }
 
-const TRANSPORT: Record<TransportMode, string> = { train: 'Train', bus: 'Bus', flight: 'Flight', ferry: 'Ferry', car: 'Drive' };
+export const TRANSPORT_NAMES: Record<TransportMode, string> = { train: 'Train', bus: 'Bus', flight: 'Flight', ferry: 'Ferry', car: 'Drive' };
 const HOPS: Record<HopMode, string> = {
   walk: 'Walk', metro: 'Metro', tram: 'Tram', bus: 'Bus', train: 'Train', taxi: 'Taxi', boat: 'Boat', bike: 'Bike',
 };
@@ -50,15 +50,18 @@ function link(name: string, town: string): string {
 
 const join = (parts: (string | undefined)[], by: string) => parts.filter(Boolean).join(by);
 
+/** "Tram M10", or "Walk" */
+export function hopName({ mode, line }: HopItem): string {
+  return line && line.toLowerCase().includes(mode) ? line : join([HOPS[mode], line], ' ');
+}
+
 function itemMarkdown(item: TripItem, currency: string): string {
   const price = (n: number | undefined) => (n === undefined ? undefined : n === 0 ? 'free' : `~${formatPrice(n, currency)}`);
   switch (item.type) {
-    case 'hop': {
-      const line = item.line && item.line.toLowerCase().includes(item.mode) ? item.line : join([HOPS[item.mode], item.line], ' ');
-      return `- ${line}, ${formatMinutes(item.minutes)}`;
-    }
+    case 'hop':
+      return `- ${hopName(item)}, ${formatMinutes(item.minutes)}`;
     case 'transport':
-      return `- **${item.time}** ${TRANSPORT[item.mode]} from ${link(item.from.name, item.from.town)} to ${link(item.to.name, item.to.town)}, ${
+      return `- **${item.time}** ${TRANSPORT_NAMES[item.mode]} from ${link(item.from.name, item.from.town)} to ${link(item.to.name, item.to.town)}, ${
         join([
           item.minutes === undefined ? undefined : formatMinutes(item.minutes),
           price(item.price),

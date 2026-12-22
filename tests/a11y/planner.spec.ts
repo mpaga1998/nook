@@ -30,8 +30,8 @@ test('plan a trip, rewrite a day, save it', async ({ page }) => {
   await page.getByLabel('Last day').fill('2027-05-02');
   await page.getByRole('button', { name: 'Plan my trip' }).click();
   await expect(page.getByText('Lisbon slowly')).toBeVisible();
-  await page.getByRole('button', { name: /Day 2 —/ }).click();
-  await expect(page.getByRole('link', { name: /Belém/ }).or(page.getByRole('button', { name: /^Belém/ })).first()).toBeVisible();
+  await page.getByRole('button', { name: /Day 2 ·/ }).click();
+  await expect(page.getByRole('link', { name: 'Map: Belém' })).toBeVisible();
 
   await page.getByRole('button', { name: /New plan for this day/ }).last().click();
   await page.getByRole('button', { name: 'Rewrite day' }).click();

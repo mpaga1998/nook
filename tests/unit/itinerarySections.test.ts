@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   splitItinerary,
-  joinItinerary,
   daySection,
-  cleanDayReply,
-  replaceDay,
   venueNames,
   dayNumber,
 } from '../../src/features/itinerary/itinerarySections';
@@ -52,34 +49,9 @@ describe('itinerarySections', () => {
     expect(sections[0].body).toContain('### Morning');
   });
 
-  it('round-trips through join', () => {
-    expect(splitItinerary(joinItinerary(splitItinerary(MD)))).toEqual(splitItinerary(MD));
-  });
-
   it('returns one day with its header', () => {
     expect(daySection(MD, 2)).toBe('## Day 2 — Saturday, May 2 · Belém\n\n- **10:00** [LX Factory](mapbox:LX%20Factory|Lisbon) — markets');
     expect(daySection(MD, 9)).toBeNull();
-  });
-
-  it('keeps only the day from a model reply', () => {
-    const reply = 'Sure! Here is the new day:\n\n## Day 2 — Saturday, May 2 · Graça\n- **10:00** [Feira da Ladra](mapbox:Feira%20da%20Ladra|Lisbon)\n\n## Smart tips\n- extra';
-    expect(cleanDayReply(reply, 2)).toBe('## Day 2 — Saturday, May 2 · Graça\n\n- **10:00** [Feira da Ladra](mapbox:Feira%20da%20Ladra|Lisbon)');
-    expect(cleanDayReply('Writing your new', 2)).toBe('');
-  });
-
-  it('swaps one day and leaves the rest alone', () => {
-    const next = replaceDay(MD, 2, '## Day 2 — Saturday, May 2 · Graça\n- **10:00** [Feira da Ladra](mapbox:Feira%20da%20Ladra|Lisbon)');
-    const { sections } = splitItinerary(next);
-    expect(sections.map((s) => s.day)).toEqual([1, 2, 3, null]);
-    expect(sections[1].heading).toContain('Graça');
-    expect(next).not.toContain('LX Factory');
-    expect(next).toContain('Tasca do Chico');
-    expect(next).toContain('Viva Viagem');
-  });
-
-  it('leaves the itinerary alone when the day or reply is missing', () => {
-    expect(replaceDay(MD, 7, '## Day 7\n- x')).toBe(MD);
-    expect(replaceDay(MD, 2, '   ')).toBe(MD);
   });
 
   it('lists venue names, optionally skipping a day', () => {

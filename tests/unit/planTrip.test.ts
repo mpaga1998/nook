@@ -6,7 +6,7 @@ vi.mock('../../api/lib/log.js', () => ({ logger: { info: vi.fn(), warn: vi.fn(),
 
 import { generateItinerary } from '../../api/lib/openai.js';
 import type { CommunityPin } from '../../api/lib/communityPins.js';
-import { cleanDayReply, splitItinerary } from '../../src/features/itinerary/itinerarySections.js';
+import { daySection, splitItinerary } from '../../src/features/itinerary/itinerarySections.js';
 
 const INPUT = {
   arrival: { date: '2027-05-01', location: 'Lisbon, Portugal' },
@@ -108,7 +108,7 @@ describe('generateItinerary', () => {
     replies(JSON.stringify({ days: [day(2, stop('New place'))] }));
     const r = await generateItinerary(INPUT, { regenerateDay: { day: 2, current: '## Day 2\n- old', otherPlaces: ['Place 1'] } });
     expect(r.markdown).toMatch(/^## Day 2 — Sunday, May 2 · Theme 2\n/);
-    expect(cleanDayReply(r.markdown, 2)).toContain('New place');
+    expect(daySection(r.markdown, 2)).toContain('New place');
     expect(daysIn(r.markdown)).toEqual([2]);
   });
 

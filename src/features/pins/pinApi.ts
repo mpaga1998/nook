@@ -357,3 +357,11 @@ export async function getPinLocation(pinId: string): Promise<{ lat: number; lng:
   if (error) throw error;
   return data ? { lat: data.lat, lng: data.lng } : null;
 }
+
+/** Where some pins are, by id. Pins that are gone or hidden are left out. */
+export async function getPinPoints(ids: string[]): Promise<Map<string, { lat: number; lng: number }>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase.from("pins").select("id, lat, lng").in("id", ids).eq("is_hidden", false);
+  if (error) throw error;
+  return new Map(data.map((p) => [p.id, { lat: p.lat, lng: p.lng }]));
+}
