@@ -127,6 +127,10 @@ export function trimStays(day: TripDay): TripDay {
   return { ...day, items };
 }
 
+const BAG_MINUTES = 15;
+const isBagStop = (stop: Extract<TripItem, { type: 'stop' }>) =>
+  /\b(bags?|luggage|check ?-?out)\b/i.test(`${stop.lead ?? ''} ${stop.name}`) || (['rest', 'stay'].includes(stop.kind) && /\b(hostel|hotel)\b/i.test(stop.name));
+
 /**
  * Starts the ride to the airport on the last day 2 hours before the flight, and
  * drops what no longer fits. The model tends to send the same late ride again.
@@ -153,7 +157,17 @@ export function leaveInTime(day: TripDay, trip: TripInput): TripDay {
   const items: (TripItem | undefined)[] = [...day.items];
   for (const { item, at, index } of rides) items[index] = { ...item, time: clock(at - earlier) };
   let until = leaves - (rides[0].hop ?? 0);
-  for (const { item, at, hop, index } of line.slice(0, start).reverse()) {
+  const before = line.slice(0, start);
+  // They still need their bags: that stop moves along, right before the ride.
+  const bags = before[before.length - 1];
+  if (bags?.item.type === 'stop' && isBagStop(bags.item) && until - BAG_MINUTES < bags.at + BAG_MINUTES) {
+    until -= BAG_MINUTES;
+    items[bags.index] = { ...bags.item, time: clock(until), minutes: BAG_MINUTES };
+    until -= bags.hop ?? 0;
+    before.pop();
+  }
+  const free = until;
+  for (const { item, at, hop, index } of before.reverse()) {
     const room = until - at;
     const wants = item.type === 'stop' ? item.minutes ?? 0 : item.type === 'meal' ? MEAL_MINUTES : item.minutes ?? 0;
     if (room >= wants && room >= 0) break;
@@ -165,7 +179,7 @@ export function leaveInTime(day: TripDay, trip: TripInput): TripDay {
     if (item.type === 'transport' || (item.type === 'stop' && wished.includes(key(item.name)))) return day;
     items[index] = undefined;
     if (hop !== undefined) for (let i = index - 1; items[i]?.type === 'hop'; i--) items[i] = undefined;
-    until = leaves;
+    until = free;
   }
   return { ...day, items: items.filter((i) => i !== undefined) };
 }

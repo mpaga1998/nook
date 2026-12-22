@@ -147,6 +147,12 @@ describe('leaveInTime', () => {
     expect(check(5, fixed, { from: 'Venice' }).fixes).toEqual([]);
   });
 
+  it('still picks up the bags', () => {
+    const bags = stop('12:00', 'Your hostel', 'Venice', { kind: 'rest', lead: 'Collect your bag at', minutes: 30 });
+    expect(run(day(meal('11:15', 'lunch', 'B', 'Venice'), bags, toAirport('12:40'), hub('13:00', 'Marco Polo Airport', 'Venice'))))
+      .toEqual(['08:30 breakfast', '09:30 Rialto 55', '10:25 Your hostel 15', '10:40 ride', '13:00 Marco Polo Airport']);
+  });
+
   it('moves the station with the ride', () => {
     expect(run(day(hub('12:00', 'Santa Lucia', 'Venice'), toAirport('12:30'), hub('14:00', 'Marco Polo Airport', 'Venice'))))
       .toEqual(['08:30 breakfast', '09:30 Rialto 90', '11:10 Santa Lucia', '11:40 ride', '14:00 Marco Polo Airport']);
