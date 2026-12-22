@@ -43,5 +43,11 @@ export function openaiEffort(): Effort {
   return wanted === 'low' || wanted === 'medium' || wanted === 'high' ? wanted : 'none';
 }
 
-/** OPENAI_SERVICE_TIER=fast pays OpenAI more per token for quicker answers. */
-export const openaiTier = (): 'fast' | undefined => (process.env.OPENAI_SERVICE_TIER?.trim() === 'fast' ? 'fast' : undefined);
+/**
+ * The fast tier costs more per token and makes a trip a third quicker on
+ * gpt-6-luna (20 seconds instead of 29). OPENAI_SERVICE_TIER=default turns it off.
+ */
+export function openaiTier(): 'fast' | undefined {
+  const wanted = process.env.OPENAI_SERVICE_TIER?.trim() || (openaiModel().startsWith('gpt-6') ? 'fast' : '');
+  return wanted === 'fast' ? 'fast' : undefined;
+}

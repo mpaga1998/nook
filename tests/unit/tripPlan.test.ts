@@ -53,6 +53,15 @@ describe('checkDay', () => {
     expect(checkDay(null, 1, '2027-04-16')).toHaveProperty('problems');
   });
 
+  it('puts items in time order, with the hop before what it leads to', () => {
+    const [, stop, hop, train] = RAW.items;
+    const at = (time: string, name: string) => ({ ...stop, time, name });
+    const items = [at('09:00', 'Village'), { ...train, time: '08:30' }, at('19:00', 'Show'), hop, at('23:00', 'Bar'), at('00:30', 'Club')];
+    const order = good({ ...RAW, items }).items.map((i) => (i.type === 'hop' ? 'hop' : i.time));
+    expect(order).toEqual(['08:30', '09:00', '19:00', 'hop', '23:00', '00:30']);
+    expect(good({ ...RAW, items: [at('04:00', 'Early bus'), at('10:00', 'Beach')] }).items).toHaveLength(2);
+  });
+
   it('reads a ride from a place to itself as being there', () => {
     const [, stop, , train] = RAW.items;
     const items = [{ ...train, to: train.from }, stop, { ...train, to: train.from, time: '18:00' }];

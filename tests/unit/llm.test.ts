@@ -74,11 +74,16 @@ describe('OpenAI thinking', () => {
   });
 });
 
-it('asks for the fast tier only when it is switched on', async () => {
-  vi.stubEnv('OPENAI_SERVICE_TIER', 'fast');
+it.each([
+  ['gpt-6-luna', '', 'fast'],
+  ['gpt-6-luna', 'default', undefined],
+  ['gpt-5.4-mini', '', undefined],
+])('%s with tier setting "%s" uses %s', async (model, setting, tier) => {
+  vi.stubEnv('OPENAI_FALLBACK_MODEL', model);
+  vi.stubEnv('OPENAI_SERVICE_TIER', setting);
   openaiCreate.mockResolvedValue((async function* () {})());
   await run();
-  expect(openaiCreate.mock.calls[0][0].service_tier).toBe('fast');
+  expect(openaiCreate.mock.calls[0][0].service_tier).toBe(tier);
 });
 
 describe('streamCompletion backup', () => {

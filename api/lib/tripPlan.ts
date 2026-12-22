@@ -280,6 +280,25 @@ function checkItem(raw: unknown, index: number, problems: string[]): TripItem | 
   return bad('has an unknown type');
 }
 
+/**
+ * The model sometimes lists a ride after the place it leads to. Items go by
+ * their time; a hop stays in front of the item it leads to, and a night out
+ * past midnight stays at the end.
+ */
+function inTimeOrder(items: TripItem[]): TripItem[] {
+  const groups: { at: number; items: TripItem[] }[] = [];
+  let hops: TripItem[] = [];
+  let evening = false;
+  for (const item of items) {
+    if (item.type === 'hop') { hops.push(item); continue; }
+    const [h, m] = item.time.split(':').map(Number);
+    groups.push({ at: h * 60 + m + (evening && h < 5 ? 24 * 60 : 0), items: [...hops, item] });
+    hops = [];
+    evening ||= h >= 18;
+  }
+  return [...groups.sort((a, b) => a.at - b.at).flatMap((g) => g.items), ...hops];
+}
+
 /** A clean day, or everything that is wrong with it. The date is ours, never the model's. */
 export function checkDay(raw: unknown, day: number, date: string): { day: TripDay } | { problems: string[] } {
   if (!isObject(raw)) return { problems: ['the day is missing'] };
@@ -293,7 +312,7 @@ export function checkDay(raw: unknown, day: number, date: string): { day: TripDa
   return {
     day: {
       day, date, title: cleanText(raw.title, MAX_NAME), sleepIn: cleanText(raw.sleepIn, MAX_NAME) || undefined,
-      warning: cleanText(raw.warning) || undefined, items,
+      warning: cleanText(raw.warning) || undefined, items: inTimeOrder(items),
     },
   };
 }
