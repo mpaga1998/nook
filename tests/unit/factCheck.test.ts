@@ -81,6 +81,35 @@ describe('checkFacts', () => {
     ))).toEqual([]);
   });
 
+  it('counts a jump to another town and back once', () => {
+    expect(found(input('Lisbon, Portugal', 'Lisbon, Portugal'), days(
+      [`**10:00** ${link('A', 'Lisbon')}`, `**13:00** Lunch: ${link('B', 'Porto')}`, `**15:00** ${link('C', 'Lisbon')}`],
+    ))).toEqual(['1 impossible day: in Porto without a journey from Lisbon']);
+  });
+
+  it('is not misled by names, advice or waiting at the station', () => {
+    const hue = { towns: new Map([...towns, ['Hue', { lat: 16.46, lng: 107.59 }]]), venues: new Map() };
+    const md = days([`**19:00** Walk ${link('Nguyễn Huệ Walking Street', 'Ho Chi Minh City')} — save the soup for Hue`]);
+    expect(checkFacts(input('Ho Chi Minh City, Vietnam', 'Ho Chi Minh City, Vietnam'), md, hue)).toEqual([]);
+    expect(found(input('Nairobi, Kenya', 'Mombasa, Kenya'), days(
+      [`**07:30** Check-in at ${link('Nairobi Terminus', 'Nairobi')} for the SGR to Mombasa`, '**08:00** SGR train Nairobi → Mombasa, about 6h'],
+    ))).toEqual([]);
+  });
+
+  it('starts "back to" journeys where the traveler is', () => {
+    expect(found(input('Lisbon, Portugal', 'Porto, Portugal', { stops: ['Seville, Spain'] }), days(
+      ['**08:00** Bus Lisbon → Seville, 6h 30m'], [`**09:00** Fly back to ${link('Lisbon Airport', 'Lisbon')}, then train to Porto`],
+    ))).toEqual([]);
+  });
+
+  it('believes the spot on the map over the town in the link', () => {
+    const v = { name: 'Bánh Canh', city: 'Da Nang' };
+    const md = days([`**12:00** Lunch: ${link(v.name, v.city)}`]);
+    const trip = input('Hoi An, Vietnam', 'Hoi An, Vietnam');
+    expect(found(trip, md)).toHaveLength(2);
+    expect(checkFacts(trip, md, { towns, venues: new Map(), spots: new Map([[venueKey(v), [{ lat: 15.88, lng: 108.33 }]]]) })).toEqual([]);
+  });
+
   it('finds the airport after the hotel on arrival', () => {
     expect(found(input('Sofia, Bulgaria', 'Sofia, Bulgaria'), days(
       [`**00:10** Check in at ${link('Hostel Mostel', 'Sofia')}`, `**00:50** SIM at ${link('Sofia Airport', 'Sofia')} shops`],

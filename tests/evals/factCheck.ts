@@ -26,6 +26,8 @@ export interface Lookups {
   towns: Map<string, LatLng>;
   /** Keyed by venueKey(). */
   venues: Map<string, VenueResult>;
+  /** Keyed by venueKey(): every spot near its town with that name. */
+  spots?: Map<string, LatLng[]>;
 }
 
 export interface Venue { name: string; city: string; label: string }
@@ -95,13 +97,15 @@ export function venuesOf(markdown: string): Venue[] {
 }
 
 const MODES: [Mode, RegExp][] = [
-  ['train', /\b(trains?|rail|railjet|ice|ec|eurocity|intercity|ave|avlo|alfa pendular|frecciarossa|italo|eurostar|shinkansen|nozomi|hikari|sgr|madaraka|sleeper)\b/i],
+  ['train', /\b(trains?|rail|railjet|ice|ec|eurocity|intercity|ave|avlo|alfa pendular|frecciarossa|italo|eurostar|shinkansen|nozomi|hikari|sgr|madaraka|sleeper|jr|rapid)\b/i],
   ['bus', /\b(bus|buses|coach|flixbus|minivan|colectivo)\b/i],
   ['ferry', /\b(ferry|ferries|catamaran|boat|hydrofoil)\b/i],
   ['fly', /\b(fly|flight|flights|plane)\b/i],
 ];
 const TRAVEL = /\b(transfer|taxi|grab|uber|bolt|drive|shuttle|van|depart|head|travel|return|arrive|back to|continue to|cross)\b|→/i;
 const MEAL = /^\W*(late |early |quick |last |easy |light )?(breakfast|brunch|lunch|dinner|coffee|snack|drinks?)\b/i;
+/** Waiting at the station isn't leaving yet. */
+const WAITING = /^\W*(check[- ]?in|be at|arrive (early )?at|pick up|collect|buy|book)\b.*\bfor\b/i;
 const HUB = /\b(station|airport|port|terminal|hbf|hauptbahnhof|centrale|termini|główny|hotel|hostel|centre|center|old town)\b/i;
 
 const modesOf = (text: string) => MODES.filter(([, re]) => re.test(text)).map(([m]) => m);
@@ -139,6 +143,9 @@ function findLeg(a: string, b: string): { leg: Leg; back: boolean } | undefined 
 const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
+/** Real, but missing from Mapbox under this name. */
+const MAPBOX_MISSES = new Set(['fortica fortress|hvar']);
+
 export function checkFacts(input: TripInput, markdown: string, lookups: Lookups): Issue[] {
   const issues: Issue[] = [];
   const seen = new Set<string>();
@@ -158,38 +165,57 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     return !p || !q || distanceKm(p, q) <= km;
   };
 
+  let here = requested[0];
+
   // Towns a line names, in reading order, from its text and its links.
   const names = [...new Set([...requested, ...lookups.towns.keys()])];
   const spellings = [...names.map((n) => [n.toLowerCase(), n]), ...Object.entries(ALIASES).filter(([, n]) => names.includes(n))]
     .sort((a, b) => b[0].length - a[0].length);
+  const townOf = (v: Venue) => (names.includes(townName(v.name)) ? townName(v.name) : townName(v.city));
   const townsIn = (stop: Stop): string[] => {
-    let text = plain(stop.text).toLowerCase();
+    // What follows the dash is advice ("save this for Tallinn"), and a link's
+    // own words mislead: "Nguyễn Huệ" isn't Hue.
+    const head = plain(stop.text.split(' — ')[0]);
+    let text = head.toLowerCase();
     const found: [number, string][] = [];
+    for (const v of stop.venues) {
+      const label = plain(v.label).toLowerCase();
+      const at = text.indexOf(label);
+      if (at < 0) continue;
+      found.push([at, townOf(v)]);
+      text = text.replace(label, '#'.repeat(label.length));
+    }
     for (const [spelling, town] of spellings) {
       const re = new RegExp(`(?<![\\p{L}])${spelling.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'gu');
       text = text.replace(re, (hit, at: number) => { found.push([at, town]); return '#'.repeat(hit.length); });
     }
-    for (const v of stop.venues) {
-      found.push([Math.max(0, plain(stop.text).indexOf(plain(v.label))), townName(v.city)]);
-    }
-    const inOrder = found.sort((a, b) => a[0] - b[0]).map(([, t]) => t).filter((t, k, all) => t !== all[k - 1]);
+    found.sort((a, b) => a[0] - b[0]);
+    const inOrder = found.map(([, t]) => t).filter((t, k, all) => t !== all[k - 1]);
     // "Train to Porto from Lisbon" names the towns the other way round.
-    const reversed = inOrder.length === 2 && /\bto\b.*\bfrom\b/i.test(stop.text) && !/→|\bfrom\b.*\bto\b/i.test(stop.text);
-    return reversed ? inOrder.reverse() : inOrder;
+    const reversed = inOrder.length === 2 && /\bto\b.*\bfrom\b/i.test(head) && !/→|\bfrom\b.*\bto\b/i.test(head);
+    if (reversed) return inOrder.reverse();
+    // "Train back to Ollantaytambo, then van to Cusco" starts wherever the traveler is.
+    const onlyTo = found.length > 0 && /\bto (the )?$/i.test(head.slice(0, found[0][0]));
+    return onlyTo && inOrder[0] !== here ? [here, ...inOrder] : inOrder;
   };
 
-  let here = requested[0];
   const visited = new Set([here]);
   const sights = new Map<string, number>();
   let leftAirport = false;
+  /** Where a jump without a journey started, so that jumping back isn't counted as well. */
+  let jumpedFrom: string | undefined;
 
   stops.forEach((stop, i) => {
     const next = stops[i + 1]?.day === stop.day ? stops[i + 1] : undefined;
     const prev = stops[i - 1]?.day === stop.day ? stops[i - 1] : undefined;
     const meal = MEAL.test(stop.text);
     const modes = modesOf(stop.text);
-    const travels = !meal && (modes.length > 0 || TRAVEL.test(stop.text));
-    const linked = stop.venues.map((v) => townName(v.city));
+    const travels = !meal && !WAITING.test(stop.text) && (modes.length > 0 || TRAVEL.test(stop.text));
+    // Mapbox files Hoi An's restaurants under Da Nang, so the spot itself counts too.
+    const isHere = (v: Venue) => {
+      const at = lookups.towns.get(here);
+      return near(townOf(v), here) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
+    };
     const named = townsIn(stop);
 
     // --- Order of the day
@@ -215,6 +241,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
       const from = direct ? origin : here;
       const hop = findLeg(from, dest);
       const arriving = /^\W*arriv/i.test(stop.text);
+      jumpedFrom = undefined;
       if (hop && !arriving && modes.length > 0) {
         const { leg, back } = hop;
         const known = modes.filter((m) => leg.modes[m]);
@@ -225,7 +252,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
           const min = Math.min(...known.map((m) => leg.modes[m]![0]));
           const max = Math.max(...known.map((m) => leg.modes[m]![1]));
           // The longest time on the line is the journey; shorter ones are transfers and buffers.
-          const [lo, hi] = durations(stop.text).sort((a, b) => b[1] - a[1])[0] ?? [];
+          const [lo, hi] = (/door[- ]to[- ]door/i.test(stop.text) ? [] : durations(stop.text)).sort((a, b) => b[1] - a[1])[0] ?? [];
           if (lo !== undefined && hi !== undefined && (hi < min * 0.85 || lo > max * 1.15)) {
             add('wrong time', stop, `says ${lo === hi ? lo : `${lo}–${hi}`} min for ${label}; it takes ${min}–${max}`);
           }
@@ -245,10 +272,16 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
       }
       here = dest;
     } else {
-      const away = linked.filter((town) => !near(town, here));
-      for (const town of away) add('impossible day', stop, `in ${town} without a journey from ${here}`);
+      const away = stop.venues.filter((v) => !isHere(v)).map(townOf);
+      for (const town of away) {
+        if (jumpedFrom === undefined || !near(town, jumpedFrom)) add('impossible day', stop, `in ${town} without a journey from ${here}`);
+      }
       // One of two lunch options in another town doesn't move the traveler.
-      if (away.length > 0 && away.length === linked.length) here = away[away.length - 1];
+      if (away.length > 0 && away.length === stop.venues.length) {
+        const to = away[away.length - 1];
+        jumpedFrom = jumpedFrom !== undefined && near(to, jumpedFrom) ? undefined : here;
+        here = to;
+      }
     }
     for (const t of [...named, here]) visited.add(t);
 
@@ -269,7 +302,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     const iso = date.toISOString().slice(0, 10);
     for (const c of CLOSURES) {
       const hit = stop.venues.find((v) => c.place.test(v.name));
-      const outside = /\b(outside|exterior|facade|façade|courtyard|pyramid|past|closed|skip)\b/i.test(stop.text);
+      const outside = /\b(outside|exterior|facade|façade|courtyards?|pyramid|past|closed|skip)\b/i.test(stop.text);
       if (hit && !outside && (c.weekdays?.includes(date.getUTCDay()) || (c.until && iso <= c.until))) {
         add('wrong time', stop, `${hit.name} is closed on ${iso}`);
       }
@@ -278,7 +311,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // --- Venues that only exist somewhere else
     for (const v of stop.venues) {
       const asked = wished.some((w) => plain(v.name).toLowerCase().includes(w) || w.includes(plain(v.name).toLowerCase()));
-      if (!asked && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
+      if (!asked && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
     }
   });
 

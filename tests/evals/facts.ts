@@ -39,6 +39,8 @@ const SEARCH_GAP_MS = 130;
 const HERE_KM = 40;
 /** A town further than this from the whole trip is a wrong lookup. */
 const LOST_KM = 600;
+/** Missing from Mapbox means little in a town where it doesn't know this share of the venues. */
+const PATCHY = 0.25;
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -96,21 +98,23 @@ async function search(venue: string, near: LatLng, tries = 3): Promise<SearchFea
  * in another town of the trip, which is how the planner mixes them up. A
  * namesake anywhere else proves nothing: Mapbox may just not know the venue.
  */
-async function lookUpVenue(v: Venue, towns: Map<string, LatLng>): Promise<VenueResult> {
+async function lookUpVenue(v: Venue, towns: Map<string, LatLng>): Promise<{ result: VenueResult; spots: LatLng[] }> {
   const home = towns.get(townName(v.city));
-  if (!home) return 'unknown';
+  if (!home) return { result: 'unknown', spots: [] };
   const score = (f: SearchFeature) =>
     Math.max(0, ...[f.properties?.name, f.properties?.name_preferred].map((n) => (n ? nameMatch(v.name, n) : 0)));
-  const found = (at: LatLng, features: SearchFeature[], min: number) => features.some((f) => {
-    const c = f.geometry?.coordinates;
-    return c && score(f) >= min && distanceKm(at, { lat: c[1], lng: c[0] }) <= HERE_KM;
-  });
-  if (found(home, await search(v.name, home), 0.5)) return 'here';
+  const found = (at: LatLng, features: SearchFeature[], min: number) => features
+    .filter((f) => f.geometry?.coordinates && score(f) >= min)
+    .map((f) => ({ lat: f.geometry!.coordinates![1], lng: f.geometry!.coordinates![0] }))
+    .filter((p) => distanceKm(at, p) <= HERE_KM);
+  const spots = found(home, await search(v.name, home), 0.5);
+  if (spots.length > 0) return { result: 'here', spots };
   for (const [town, at] of towns) {
     if (town === townName(v.city) || distanceKm(home, at) <= HERE_KM) continue;
-    if (found(at, await search(v.name, at), 0.9)) return 'elsewhere';
+    // Several of them is a chain, which may well have a branch at home too.
+    if (found(at, await search(v.name, at), 0.9).length === 1) return { result: 'elsewhere', spots };
   }
-  return 'unknown';
+  return { result: 'unknown', spots };
 }
 
 async function lookUp(input: TripInput, markdown: string): Promise<Lookups> {
@@ -131,11 +135,19 @@ async function lookUp(input: TripInput, markdown: string): Promise<Lookups> {
     if (best && fromTrip(best) <= LOST_KM) towns.set(townName(city), best);
   }
   const main = new Map([...towns].filter(([t]) => requested.some((r) => townName(r) === t)));
-  const verdicts = await Promise.all(venues.map(async (v): Promise<[string, VenueResult]> => {
+  const checked = await Promise.all(venues.map(async (v) => {
     const own = towns.get(townName(v.city));
-    return [venueKey(v), await lookUpVenue(v, own ? new Map(main).set(townName(v.city), own) : main)];
+    return { v, town: townName(v.city), ...(await lookUpVenue(v, own ? new Map(main).set(townName(v.city), own) : main)) };
   }));
-  return { towns, venues: new Map(verdicts) };
+  const patchy = (town: string) => {
+    const all = checked.filter((c) => c.town === town);
+    return all.filter((c) => c.result !== 'here').length > all.length * PATCHY;
+  };
+  return {
+    towns,
+    venues: new Map(checked.map((c) => [venueKey(c.v), c.result === 'elsewhere' && patchy(c.town) ? 'unknown' : c.result])),
+    spots: new Map(checked.map((c) => [venueKey(c.v), c.spots])),
+  };
 }
 
 interface Result {

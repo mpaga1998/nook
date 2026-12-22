@@ -31,4 +31,5 @@ dist-ssr
 /test-results/
 /playwright-report/
 /playwright/.cache/
-/blob-report/eval-facts/
+/blob-report/
+eval-facts/
