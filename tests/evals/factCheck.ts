@@ -77,6 +77,7 @@ export function parseStops(markdown: string): Stop[] {
   for (const { day, body } of splitItinerary(markdown).sections) {
     if (day === null) continue;
     for (const line of body.split('\n')) {
+      if (/before you go/i.test(line)) continue;
       const m = line.match(/^\s*[-*•]\s*[^*]{0,40}\*\*~?(\d{1,2}):(\d{2})[^*]*\*\*\s*(.*)$/);
       if (!m) continue;
       stops.push({
@@ -97,7 +98,7 @@ export function venuesOf(markdown: string): Venue[] {
 }
 
 const MODES: [Mode, RegExp][] = [
-  ['train', /\b(trains?|rail|railway|railjet|ice|ec|eurocity|intercity|ave|avlo|alfa pendular|frecciarossa|italo|eurostar|shinkansen|nozomi|hikari|sgr|madaraka|sleeper|jr|rapid)\b/i],
+  ['train', /\b(trains?|rail|railway|railjet|ice|ec|eurocity|intercity|ave|avlo|alfa pendular|frecciarossa|italo|eurostar|shinkansen|nozomi|hikari|sgr|madaraka|sleeper|jr|rapid|tgv|thalys|trenitalia|renfe|oncf|peru ?rail|inca ?rail)\b/i],
   ['bus', /\b(bus|buses|coach|flixbus|minivan|colectivo)\b/i],
   ['ferry', /\b(ferry|ferries|catamaran|boat|hydrofoil)\b/i],
   ['fly', /\b(fly|flight|flights|plane)\b/i],
@@ -106,6 +107,8 @@ const TRAVEL = /\b(transfer|taxi|grab|uber|bolt|drive|shuttle|van|depart|head|tr
 const MEAL = /^\W*(late |early |quick |last |easy |light )?(breakfast|brunch|lunch|dinner|coffee|snack|drinks?)\b/i;
 /** Waiting at the station isn't leaving yet. */
 const WAITING = /^\W*(check[- ]?in|be at|arrive (early )?at|pick up|collect|buy|book)\b.*\bfor\b/i;
+/** A ride to the station, whose minutes say nothing about the journey that follows. */
+const TO_STATION = /^\W*(grab|taxi|petit taxi|uber|bolt|metro|tram|head|go|walk|transfer|airport bus|leave)\b/i;
 const HUB = /\b(station|airport|port|terminal|hbf|hauptbahnhof|centrale|termini|główny|hotel|hostel|centre|center|old town)\b/i;
 
 const modesOf = (text: string) => MODES.filter(([, re]) => re.test(text)).map(([m]) => m);
@@ -238,14 +241,15 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     const dest = named[named.length - 1];
     if (travels && dest) {
       const direct = named.length > 1;
-      if (direct && !near(origin, here, modes.includes('fly') ? SAME_AREA_KM : SAME_TOWN_KM) && !near(dest, here)) {
+      if (direct && !near(origin, here, modes.includes('fly') ? SAME_AREA_KM : SAME_TOWN_KM) && !near(dest, here)
+        && (jumpedFrom === undefined || !near(origin, jumpedFrom))) {
         add('impossible day', stop, `leaves from ${origin}, but the traveler is in ${here}`);
       }
       const from = direct ? origin : here;
       const hop = findLeg(from, dest);
       const arriving = /^\W*arriv/i.test(stop.text);
       jumpedFrom = undefined;
-      if (hop && !arriving && modes.length > 0) {
+      if (hop && !arriving && modes.length > 0 && !TO_STATION.test(stop.text)) {
         const { leg, back } = hop;
         const known = modes.filter((m) => leg.modes[m]);
         const label = `${from} to ${dest}`;
@@ -254,18 +258,18 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
         } else {
           const min = Math.min(...known.map((m) => leg.modes[m]![0]));
           const max = Math.max(...known.map((m) => leg.modes[m]![1]));
+          const inParts = /\b(connection|change|then)\b/i.test(stop.text);
           // The longest time on the line is the journey; shorter ones are transfers and buffers.
           const [lo, hi] = (/door[- ]to[- ]door/i.test(stop.text) ? [] : durations(stop.text)).sort((a, b) => b[1] - a[1])[0] ?? [];
-          if (lo !== undefined && hi !== undefined && (hi < min * 0.85 || lo > max * 1.15)) {
+          if (lo !== undefined && hi !== undefined && ((hi < min * 0.85 && !inParts) || lo > max * 1.15)) {
             add('wrong time', stop, `says ${lo === hi ? lo : `${lo}–${hi}`} min for ${label}; it takes ${min}–${max}`);
           }
           const gap = next ? next.minutes - stop.minutes : undefined;
-          if (gap !== undefined && gap >= 0 && gap < min * 0.85 && !townsIn(next!).includes(from)) {
+          if (gap !== undefined && gap >= 0 && gap < min * 0.85 && !/\bon ?(board|(the )?(train|bus|ferry))\b/i.test(next!.text) && !townsIn(next!).includes(from)) {
             add('impossible day', stop, `${gap} min between leaving ${from} and the next stop; ${label} takes at least ${min}`);
           }
           const { departures } = leg;
-          if (departures && known.length === 1 && known[0] === departures.mode && !/\b(change|via|connection)\b/i.test(stop.text)
-            && !/^\W*(head|go|transfer|taxi|check)/i.test(stop.text)) {
+          if (departures && known.length === 1 && known[0] === departures.mode && !inParts && !/\bvia\b/i.test(stop.text)) {
             const times = back ? departures.back : departures.out;
             if (!times.some((t) => Math.abs(toMinutes(t) - stop.minutes) <= DEPARTURE_SLACK_MIN)) {
               add('wrong time', stop, `no direct ${departures.mode} at ${clock(stop.minutes)}; they leave at ${times.join(', ')}`);
@@ -314,7 +318,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // --- Venues that only exist somewhere else
     for (const v of stop.venues) {
       const asked = wished.some((w) => plain(v.name).toLowerCase().includes(w) || w.includes(plain(v.name).toLowerCase()));
-      if (!asked && !countries.includes(townName(v.city)) && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
+      if (!asked && !LEGS.some((l) => l.between.includes(townName(v.name))) && !countries.includes(townName(v.city)) && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
     }
   });
 

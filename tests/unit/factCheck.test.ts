@@ -96,6 +96,20 @@ describe('checkFacts', () => {
     ))).toEqual([]);
   });
 
+  it('does not take a ride to the airport for the flight, or one part for the whole journey', () => {
+    expect(found(input('Hoi An, Vietnam', 'Ho Chi Minh City, Vietnam'), days(
+      [`**08:00** Grab to ${link('Da Nang Airport', 'Da Nang')}, 45 min; fly to ${link('Tan Son Nhat Airport', 'Saigon')}`],
+    ))).toEqual([]);
+    expect(found(input('Lisbon, Portugal', 'Seville, Spain'), days(['**08:00** Bus Lisbon to Faro, 3h → train/bus connection to Seville'])))
+      .toEqual([]);
+  });
+
+  it('counts a detour once when the trip carries on from the right town', () => {
+    expect(found(input('Rome, Italy', 'Florence, Italy'), days(
+      [`**08:00** Breakfast: ${link('A', 'Porto')}`, `**09:30** Train ${link('Roma Termini', 'Rome')} → ${link('Firenze SMN', 'Florence')}, 1h 35m`],
+    ))).toEqual(['1 impossible day: in Porto without a journey from Rome']);
+  });
+
   it('starts "back to" journeys where the traveler is', () => {
     expect(found(input('Lisbon, Portugal', 'Porto, Portugal', { stops: ['Seville, Spain'] }), days(
       ['**08:00** Bus Lisbon → Seville, 6h 30m'], [`**09:00** Fly back to ${link('Lisbon Airport', 'Lisbon')}, then train to Porto`],
