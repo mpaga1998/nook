@@ -123,6 +123,11 @@ Vercel deploys `main` to production and every branch to a preview. Environment v
 are set in the Vercel project (same names as `.env.example`). Production migrations are
 applied to the Supabase project deliberately, after review, not by CI.
 
+The `keep-database-awake` schedule in `vercel.json` reads from the database every 6 hours,
+because Supabase pauses free-plan projects after about a week of low activity. It runs in
+production only; its history is under **Schedules** in the Vercel project. Remove it if the
+Supabase project moves to a paid plan.
+
 ## Project layout
 
 ```

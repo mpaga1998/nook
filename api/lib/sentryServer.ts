@@ -32,3 +32,12 @@ export function captureApiError(
   if (!_dsn) return;
   Sentry.captureException(err, ctx ? { extra: ctx } : undefined);
 }
+
+/**
+ * Wait (up to 2s) for captured errors to be sent. Use it where nothing else
+ * keeps the function alive after the error, such as scheduled runs.
+ */
+export async function flushApiErrors(): Promise<void> {
+  if (!_dsn) return;
+  await Sentry.flush(2000);
+}
