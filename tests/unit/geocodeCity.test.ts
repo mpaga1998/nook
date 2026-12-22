@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const cache = vi.hoisted(() => ({ getCachedGeocode: vi.fn(async () => null), setCachedGeocode: vi.fn(async () => {}) }));
 vi.mock('../../api/lib/geocodeCache.js', () => cache);
 
-import { geocodeCity } from '../../api/lib/geocodeCity.js';
+import { geocodeCity, townsNamed } from '../../api/lib/geocodeCity.js';
 
 const answer = (coords?: [number, number]) => ({
   ok: true,
@@ -48,9 +48,28 @@ describe('geocodeCity', () => {
     expect(await geocodeCity('Hvar, Croatia')).toEqual(town);
   });
 
+  it('finds the Puerto Escondido that travelers mean', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer([-99.0953, 19.5512])));
+    expect(await geocodeCity('Puerto Escondido, Mexico')).toEqual({ lat: 15.8636, lng: -97.0721 });
+  });
+
   it('returns null and caches nothing when Mapbox is unreachable', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     expect(await geocodeCity('Hoi An, Vietnam')).toBeNull();
     expect(cache.setCachedGeocode).not.toHaveBeenCalled();
+  });
+});
+
+describe('townsNamed', () => {
+  it('leaves out lookalikes, and looks near the trip', async () => {
+    vi.stubEnv('MAPBOX_TOKEN', 'tok');
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [
+      { relevance: 1, geometry: { coordinates: [25.375, 37.047] } }, { relevance: 0.9375, geometry: { coordinates: [22.967, 36.643] } },
+    ] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await townsNamed('Plaka, Greece', { lat: 37.1, lng: 25.4 })).toEqual([{ lat: 37.047, lng: 25.375 }]);
+    expect(sent(fetchMock).searchParams.get('proximity')).toBe('25.4,37.1');
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 });

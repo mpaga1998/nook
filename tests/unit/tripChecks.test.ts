@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TripInput } from '../../api/lib/types';
 import type { HopItem, MealItem, StopItem, TransportItem, TripDay, TripItem } from '../../api/lib/tripPlan';
-import { checkOrder, missedStops, startState, trimStays, type TripState } from '../../api/lib/tripChecks';
+import { checkOrder, isSerious, missedStops, startState, trimStays, type TripState } from '../../api/lib/tripChecks';
 
 const at = new Map(Object.entries({
   Rome: [41.9, 12.5], Florence: [43.77, 11.26], Venice: [45.44, 12.33], Tivoli: [41.96, 12.8], Mestre: [45.49, 12.24],
@@ -102,6 +102,25 @@ describe('checkOrder', () => {
     const again = [stop('10:00', 'Pantheon', 'Rome'), stop('12:00', 'Your hostel', 'Rome', { kind: 'rest' })];
     expect(check(3, again, { state })).toMatchObject({ fixes: ['Pantheon is already in the plan on day 2: pick a different place'], says: [undefined] });
     expect(check(3, again, { state, trip: { ...TRIP, desiredAttractions: ['Pantheon'] } }).fixes).toEqual([]);
+  });
+
+  it('only minds the same place for two meals in a day, or a sight seen twice', () => {
+    const market = [stop('10:00', 'Testaccio', 'Rome'), meal('13:00', 'lunch', 'Testaccio', 'Rome')];
+    expect(check(2, market).fixes).toEqual([]);
+    expect(check(2, [...market, meal('20:00', 'dinner', 'Testaccio', 'Rome')]).fixes).toEqual([expect.stringMatching(/already in the plan on day 2/)]);
+    const state = check(2, [meal('08:00', 'breakfast', 'Bar', 'Rome'), stop('10:00', 'Piazza Navona', 'Rome'), meal('20:00', 'dinner', 'Da Lino', 'Rome')]).after;
+    const next = checkOrder({ day: 3, date: '', title: '', items: [
+      meal('08:00', 'breakfast', 'Bar', 'Rome'), stop('10:00', 'Piazza Navona', 'Rome'), meal('20:00', 'dinner', 'Da Lino', 'Rome'),
+    ] }, state, TRIP, at, { lastDay: 5 }).problems;
+    expect(next.map((p) => p.fix)).toEqual([expect.stringMatching(/Piazza Navona/), expect.stringMatching(/Da Lino/)]);
+    expect(next.some(isSerious)).toBe(false);
+  });
+
+  it("doesn't take a station in town for the airport", () => {
+    const end = (station: string) => check(5, [hub('11:00', station, 'Venice'), hub('14:00', 'Venice Marco Polo Airport', 'Venice')], { from: 'Venice' }).fixes;
+    expect(end('Venezia Santa Lucia')).toEqual([expect.stringMatching(/no ride to Venice Marco Polo Airport/)]);
+    expect(end('Venice Mestre station')).toHaveLength(1);
+    expect(end('Marco Polo station')).toEqual([]);
   });
 
   it('starts anywhere when a day is rewritten on its own', () => {

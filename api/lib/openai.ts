@@ -20,7 +20,7 @@ import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
 import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
-import { checkOrder, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
+import { isSerious, checkOrder, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
 import { townFinder } from './tripTowns.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
@@ -75,7 +75,9 @@ function markPins(day: TripDay, pins: CommunityPinsContext['pins']): TripDay {
 /** A version of a day, and what is wrong with it. Without a `day` it can't be shown at all. */
 interface Version { day?: TripDay; problems: Problem[]; after?: TripState }
 
-const isBetter = (a: Version, b: Version) => (a.day && b.day ? a.problems.length < b.problems.length : Boolean(a.day));
+/** One serious problem outweighs any number of minor ones. */
+const weight = ({ problems }: Version) => problems.reduce((sum, p) => sum + (isSerious(p) ? 100 : 1), 0);
+const isBetter = (a: Version, b: Version) => (a.day && b.day ? weight(a) < weight(b) : Boolean(a.day));
 
 /** Asks again for one day that was missing or wrong. */
 function repairPrompt(day: number, { day: found, problems }: Version, state: TripState, endsIn?: string): string {
@@ -86,9 +88,9 @@ function repairPrompt(day: number, { day: found, problems }: Version, state: Tri
     `- \`days\` holds exactly one day, with \`day\`: ${day}. Follow every other rule.`,
     ...(state.here ? [`- The traveler starts this day in ${state.here}${state.freeAt > 0 ? `, where they arrive ${Math.round(state.freeAt)} minutes after midnight` : ''}.`] : []),
     ...(endsIn ? [`- They end it in ${endsIn}: the next day starts there.`] : []),
-    ...(used.length > 0 ? [`- These places are already on other days. Do not use them again: ${used.join('; ')}`] : []),
+    ...(used.length > 0 ? [`- These places are already on other days. Do not visit a sight again, and prefer other places for lunch and dinner: ${used.join('; ')}`] : []),
     `- ${found ? 'This version of the day does not work. Fix every problem and keep the rest' : 'The first version of this day could not be used'}:`,
-    ...problems.slice(0, 8).map((p) => `  - ${p.fix}`),
+    ...[...problems].sort((a, b) => Number(b.minor !== true) - Number(a.minor !== true)).slice(0, 8).map((p) => `  - ${p.fix}`),
     ...(found ? ['', JSON.stringify({ title: found.title, sleepIn: found.sleepIn, items: found.items })] : []),
   ].join('\n');
 }
@@ -212,7 +214,7 @@ export async function generateItinerary(
     let best = await check(raw, day);
     // Later days are written already, and start where this one was meant to end.
     const endsIn = day === total ? undefined : options.regenerateDay?.endsIn ?? best.day?.sleepIn;
-    for (let n = 0; n < TRIES_PER_DAY && best.problems.length > 0 && tries < TRIES_PER_TRIP; n++) {
+    for (let n = 0; n < TRIES_PER_DAY && best.problems.some(isSerious) && tries < TRIES_PER_TRIP; n++) {
       logger.warn({ day, problems: best.problems.map((p) => p.fix) }, 'OPENAI: Asking for a day again');
       tries++;
       if (!retriedDays.includes(day)) retriedDays.push(day);
@@ -232,7 +234,7 @@ export async function generateItinerary(
     }
     if (best.day) {
       state = best.after ?? state;
-      unsolved.push(...best.problems.map((p) => ({ day, problem: p.fix })));
+      unsolved.push(...best.problems.filter(isSerious).map((p) => ({ day, problem: p.fix })));
       keep(withDoubts(best.day, best.problems));
     } else {
       logger.error({ day, problems: best.problems }, 'OPENAI: Day still wrong');

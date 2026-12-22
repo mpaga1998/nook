@@ -1,10 +1,12 @@
 /** Finds where the towns in a plan are. */
-import { geocodeCity } from './geocodeCity.js';
+import { townsNamed } from './geocodeCity.js';
 import { distanceKm, type LatLng } from './placeMatch.js';
 import { townOf, type Positions } from './tripChecks.js';
 import type { TripInput } from './types.js';
 
-/** A town further than this from the whole trip is a namesake. */
+/** Of several towns with one name, only one this close to a town of the trip counts. */
+const CLOSE_KM = 100;
+/** The only town with its name can be further, up to here. */
 const LOST_KM = 600;
 /** "Overnight train" is not a town. */
 const NOT_A_TOWN = /\b(overnight|night|sleeper|on ?board)\b/i;
@@ -24,18 +26,21 @@ export function townFinder(trip: TripInput, known: Map<string, LatLng> = new Map
   const anchors = [...at.values()];
   const asked = new Set(at.keys());
 
-  const find = async (town: string) => {
-    if (anchors.length === 0 || NOT_A_TOWN.test(town)) return;
+  /** Without a sure answer the town stays unknown, and the checks stay silent about it. */
+  const find = async (town: string, near: LatLng) => {
+    if (NOT_A_TOWN.test(town)) return;
     const away = (p: LatLng) => Math.min(...anchors.map((a) => distanceKm(a, p)));
-    const found = await Promise.all(countries.map((c) => geocodeCity(`${townOf(town)}, ${c}`)));
-    const best = found.filter((p) => p !== null).sort((a, b) => away(a) - away(b))[0];
-    if (best && away(best) <= LOST_KM) at.set(town, best);
+    const found = (await Promise.all(countries.map((c) => townsNamed(`${townOf(town)}, ${c}`, near)))).flat();
+    const best = found.find((p) => away(p) <= CLOSE_KM) ?? (found.length === 1 && away(found[0]) <= LOST_KM ? found[0] : undefined);
+    if (best) at.set(town, best);
   };
 
+  /** `towns`: those of one day, so that the ones we know say where to look for the others. */
   return async (towns: string[]): Promise<Positions> => {
     const fresh = towns.filter((t) => !asked.has(t));
     fresh.forEach((t) => asked.add(t));
-    await Promise.all(fresh.map(find));
+    const near = towns.map((t) => at.get(t)).find((p) => p !== undefined) ?? anchors[0];
+    if (near) await Promise.all(fresh.map((t) => find(t, near)));
     return at;
   };
 }

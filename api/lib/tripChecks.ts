@@ -15,7 +15,11 @@ export interface Problem {
   fix: string;
   /** For the traveler, if it can't be fixed. Missing when it would not spoil their day. */
   say?: string;
+  /** Not worth asking for the day again, only to be fixed along with something else. */
+  minor?: true;
 }
+
+export const isSerious = (p: Problem) => !p.minor;
 
 /** Where the days so far leave the traveler. */
 export interface TripState {
@@ -46,7 +50,7 @@ const AIRPORT_LEAD = 90;
 const STATION_LEAD = 10;
 const SLACK = 5;
 const MEAL_MINUTES = 30;
-const MEAL_TIMES = { breakfast: [5 * 60, 11.5 * 60], lunch: [11 * 60, 16 * 60], dinner: [17.5 * 60, 24 * 60] };
+const MEAL_TIMES = { breakfast: [5 * 60, 11.5 * 60], lunch: [11 * 60, 16 * 60], dinner: [17 * 60, 24 * 60] };
 /** Faster than any real service, in a straight line. */
 const TOP_KMH: Record<TransportMode, number> = { train: 300, bus: 100, car: 110, ferry: 75, flight: 900 };
 const ARRIVES = { morning: 0, afternoon: 12 * 60, night: 18 * 60 };
@@ -58,6 +62,16 @@ const key = (name: string) => plain(name).toLowerCase().replace(/^the /, '');
 export const townOf = (place: string) => place.split(',')[0].trim();
 
 const isAirport = (name: string) => /\b(airport|aeroporto|aeropuerto|aeroport|flughafen)\b/i.test(plain(name));
+/** Walking through the old town again on another day is normal, seeing a museum again is not. */
+const OPEN_PLACE = /\b(old town|medina|town cent(er|re)|square|beach|street|market|promenade|waterfront|plaza|piazza|campo|playa|praia|boulevard|rynek)\b/i;
+const GENERIC = /^(airport|station|international|terminal|central|bus|train|the)$/;
+/** "Schiphol station" is at "Amsterdam Airport Schiphol", "Porto Campanhã station" is not at "Porto Airport". */
+function isAtAirport(stop: { name: string; town: string }, airport: string): boolean {
+  if (isAirport(stop.name)) return true;
+  const words = (name: string) => key(name).split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !GENERIC.test(w));
+  const town = words(stop.town);
+  return words(stop.name).some((w) => !town.includes(w) && words(airport).includes(w));
+}
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const clock = (at: number) => {
   const m = Math.round(at) % (24 * 60);
@@ -65,7 +79,7 @@ const clock = (at: number) => {
 };
 
 export function startState(from?: string, used: string[] = []): TripState {
-  return { here: from, freeAt: 0, used: new Map(used.map((name) => [key(name), { name, day: 0 }])), towns: from ? [from] : [] };
+  return { here: from, freeAt: 0, used: new Map(used.map((name) => [`any:${key(name)}`, { name, day: 0 }])), towns: from ? [from] : [] };
 }
 
 /** Every town a day names, for looking up where they are. */
@@ -138,7 +152,7 @@ export function checkOrder(
   const checkLead = (airport: string, leaves: number, hop: number | undefined) => {
     // A second flight: they are there already.
     if (landedAt !== undefined) return;
-    const there = previous?.type === 'transport' || (previous?.type === 'stop' && previous.kind === 'hub');
+    const there = previous?.type === 'transport' || (previous?.type === 'stop' && previous.kind === 'hub' && isAtAirport(previous, airport));
     const since = airportSince ?? (there || hop !== undefined ? free + (hop ?? 0) : undefined);
     if (since === undefined) {
       add(`there is no ride to ${airport}: add a transport item that arrives 2 hours before ${clock(leaves)}`,
@@ -230,9 +244,18 @@ export function checkOrder(
       : item.type === 'stop' && ['sight', 'activity', 'nightlife'].includes(item.kind) && !/\b(back|return)\b/i.test(item.lead ?? '') ? item.name
         : undefined;
     if (again !== undefined && !wished.includes(key(again))) {
-      const earlier = used.get(key(again));
-      if (earlier) add(`${again} is already in the plan${earlier.day > 0 ? ` on day ${earlier.day}` : ''}: pick a different place`);
-      else used.set(key(again), { name: again, day: day.day });
+      // Lunch at the market they visit is fine, and so is the same breakfast every day.
+      const id = `${item.type === 'meal' ? 'meal' : 'stop'}:${key(again)}`;
+      const earlier = used.get(id) ?? used.get(`any:${key(again)}`);
+      if (!earlier) {
+        used.set(id, { name: again, day: day.day });
+      } else if (item.type !== 'meal' && earlier.day !== day.day && OPEN_PLACE.test(plain(again))) {
+        problems.push({ fix: `${again} is already in the plan: pick a different place if there is a good one`, minor: true });
+      } else if (item.type !== 'meal' || earlier.day === day.day) {
+        add(`${again} is already in the plan${earlier.day > 0 ? ` on day ${earlier.day}` : ''}: pick a different place`);
+      } else if (item.meal !== 'breakfast') {
+        problems.push({ fix: `${again} is already in the plan: pick a different place for ${item.meal} if there is a good one`, minor: true });
+      }
     }
     previous = item;
   });
