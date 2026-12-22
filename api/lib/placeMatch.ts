@@ -6,6 +6,11 @@
 /** Far enough for day trips and islands, near enough to rule out a namesake. */
 const MAX_KM_FROM_CITY = 150;
 const MIN_MATCH = 0.5;
+/** A street or village only counts under its own full name: "Via San Giovanni" isn't Como San Giovanni. */
+const MIN_MATCH_ADDRESS = 0.9;
+/** The real Santa Maria delle Grazie, listed as its dome, beats a church of that exact name in the next town. */
+const LOST_PER_KM = 0.01;
+const MOST_LOST = 0.3;
 
 export interface LatLng {
   lat: number;
@@ -15,6 +20,7 @@ export interface LatLng {
 export interface SearchFeature {
   geometry?: { coordinates?: [number, number] };
   properties?: {
+    feature_type?: string;
     name?: string;
     name_preferred?: string;
     name_local?: Record<string, string>;
@@ -62,8 +68,8 @@ export function distanceKm(a: LatLng, b: LatLng): number {
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-/** The best result whose name matches and that is near `near`, or null. */
-export function pickBestMatch(name: string, features: SearchFeature[], near?: LatLng): LatLng | null {
+/** The best result whose name matches and that is within `maxKm` of `near`, or null. */
+export function pickBestMatch(name: string, features: SearchFeature[], near?: LatLng, maxKm = MAX_KM_FROM_CITY): LatLng | null {
   // Mapbox answers "清水寺" with "Kiyomizu-dera Temple", so names in another
   // script can't be compared. Trust the top result, but only near a known city.
   const comparable = /\p{Script=Latin}/u.test(name);
@@ -74,13 +80,16 @@ export function pickBestMatch(name: string, features: SearchFeature[], near?: La
     const coords = f.geometry?.coordinates;
     if (!coords) continue;
     const point = { lat: coords[1], lng: coords[0] };
-    if (near && distanceKm(near, point) > MAX_KM_FROM_CITY) continue;
+    const km = near ? distanceKm(near, point) : 0;
+    if (km > maxKm) continue;
     const p = f.properties ?? {};
     const names = [p.name, p.name_preferred, ...Object.values(p.name_local ?? {})];
-    const score = comparable
+    const match = comparable
       ? Math.max(0, ...names.filter((n): n is string => typeof n === 'string').map((n) => nameMatch(name, n)))
       : 1;
-    if (score >= MIN_MATCH && score > (best?.score ?? 0)) best = { point, score };
+    if (match < (/^(street|address|block|locality|neighborhood)$/.test(p.feature_type ?? '') ? MIN_MATCH_ADDRESS : MIN_MATCH)) continue;
+    const score = match - Math.min(MOST_LOST, km * LOST_PER_KM);
+    if (score > (best?.score ?? 0)) best = { point, score };
   }
   return best?.point ?? null;
 }

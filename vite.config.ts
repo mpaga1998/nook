@@ -44,6 +44,11 @@ const pwa = VitePWA({
     ],
   },
   workbox: {
+    // autoUpdate alone doesn't set these when the worker is registered by its
+    // own script: a new version then waited until every tab was closed, and
+    // phones ran old code for days. src/lib/appUpdate.ts loads the new page.
+    skipWaiting: true,
+    clientsClaim: true,
     importScripts: ['share-target-sw.js', 'push-sw.js'],
     globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
     // The map chunk (mapbox-gl) is ~1.7 MB; precaching it means the second

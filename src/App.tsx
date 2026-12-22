@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Toaster } from "sonner";
 
@@ -17,6 +17,7 @@ import { SessionProvider } from "./lib/SessionProvider";
 import { useSession } from "./lib/session";
 import { pinMapPath, tripPath, useGoBack, type MapRouteState } from "./lib/navigation";
 import { safeNextPath } from "./lib/guest";
+import { takeUpdate } from "./lib/appUpdate";
 import { AdultGate } from "./features/auth/AdultGate";
 import { shareTargetDestination } from "./features/import/shareTarget";
 
@@ -96,7 +97,20 @@ export default function App() {
   );
 }
 
+/** Loads a waiting new version of the app when the user goes to another page. */
+function useAppUpdate() {
+  const { pathname, state } = useLocation();
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    // Something handed to this page would arrive twice, so wait for the next one.
+    if (!state && takeUpdate()) window.location.reload();
+  }, [pathname, state]);
+}
+
 function AppRoutes() {
+  useAppUpdate();
   return (
     <Routes>
       <Route path="/terms" element={<LegalRoute page="terms" />} />

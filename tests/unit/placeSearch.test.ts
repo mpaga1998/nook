@@ -42,6 +42,22 @@ describe('pickBestMatch', () => {
     expect(pickBestMatch('Senhora do Monte', features)).toEqual({ lat: 38.7189, lng: -9.1328 });
   });
 
+  it('prefers the place in town over its namesake in the next one', () => {
+    const features = [feature('Santa Maria delle Grazie', 45.5917, 9.2849), feature('Cupola di Santa Maria delle Grazie', 45.466, 9.1714)];
+    expect(pickBestMatch('Santa Maria delle Grazie', features, MILAN)).toEqual({ lat: 45.466, lng: 9.1714 });
+  });
+
+  it('takes a street or village only under its full name, and nothing past the limit', () => {
+    const como = { lat: 45.8117, lng: 9.0796 };
+    const village = feature('San Giovanni', 46.0849, 9.1393, { feature_type: 'locality' });
+    const street = feature('Via San Giovanni da Meda', 45.7954, 9.065, { feature_type: 'street' });
+    expect(pickBestMatch('Como San Giovanni', [village, street], como)).toBeNull();
+    expect(pickBestMatch('Brera', [feature('Brera', 45.472, 9.187, { feature_type: 'neighborhood' })], MILAN)).not.toBeNull();
+    const albiate = feature('Il solito posto', 45.657, 9.2577);
+    expect(pickBestMatch('Il Solito Posto', [albiate], como)).not.toBeNull();
+    expect(pickBestMatch('Il Solito Posto', [albiate], como, 20)).toBeNull();
+  });
+
   it('matches the local name when the main one is translated', () => {
     const castle = feature('Chapultepec Castle', 19.4205, -99.1819, { name_local: { es: 'Castillo de Chapultepec' } });
     expect(pickBestMatch('Castillo de Chapultepec', [castle])).toEqual({ lat: 19.4205, lng: -99.1819 });

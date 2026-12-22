@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 import './index.css'
+import { watchForUpdates } from './lib/appUpdate'
 import App from './App.tsx'
 import { listenForInstallPrompt } from './lib/installHint'
 import { ConsentBanner } from './components/ConsentBanner'
@@ -81,6 +82,7 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 10_000);
+watchForUpdates();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
