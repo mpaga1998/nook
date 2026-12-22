@@ -55,6 +55,16 @@ describe('findVenue', () => {
     expect(await findVenue('Confeitaria Nacional', near)).toEqual({ lat: 38.71, lng: -9.13 });
   });
 
+  it("asks for the local name when Mapbox's first answer has another one", async () => {
+    const milan = { lat: 45.464, lng: 9.189, country: 'it' };
+    const at = (name: string, lng: number) => ({ geometry: { coordinates: [lng, 45.47] }, properties: { name } });
+    const mock = mapbox((u) => [at(u.searchParams.get('language') === 'it' ? 'Castello Sforzesco' : 'Sforza Castle', 9.179), at('castello sforzesco', 9.14)]);
+    expect(await findVenue('Castello Sforzesco', milan)).toEqual({ lat: 45.47, lng: 9.179 });
+    expect(mock).toHaveBeenCalledTimes(2);
+    await findVenue('Sforza Castle', milan);
+    expect(mock).toHaveBeenCalledTimes(3);
+  });
+
   it('waits and retries once when Mapbox is busy', async () => {
     vi.useFakeTimers();
     let calls = 0;
