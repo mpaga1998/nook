@@ -19,7 +19,7 @@ import OpenAI from 'openai';
 import { initSupabase } from './supabaseServer.js';
 import { logger } from './log.js';
 import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
-import { searchPlace } from './placeSearch.js';
+import { MapboxTokenError, searchPlace } from './placeSearch.js';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
@@ -116,11 +116,14 @@ async function extractPlacesFromMarkdown(markdown: string): Promise<RawPlace[]> 
 /** Mapbox Search Box allows 10 requests a second. */
 const SEARCH_CONCURRENCY = 5;
 
-/** Run `fn` over `items`, a few at a time. A rejected item becomes null. */
+/** Run `fn` over `items`, a few at a time. A rejected item becomes null, except when Mapbox refuses our token. */
 async function mapInBatches<T, R>(items: T[], fn: (item: T) => Promise<R | null>): Promise<(R | null)[]> {
   const out: (R | null)[] = [];
   for (let i = 0; i < items.length; i += SEARCH_CONCURRENCY) {
     const batch = await Promise.allSettled(items.slice(i, i + SEARCH_CONCURRENCY).map(fn));
+    for (const r of batch) {
+      if (r.status === 'rejected' && r.reason instanceof MapboxTokenError) throw r.reason;
+    }
     out.push(...batch.map((r) => (r.status === 'fulfilled' ? r.value : null)));
   }
   return out;

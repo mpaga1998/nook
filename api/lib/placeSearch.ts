@@ -95,16 +95,31 @@ export function pickBestMatch(name: string, features: SearchFeature[], near?: La
   return best?.point ?? null;
 }
 
+/** MAPBOX_TOKEN is missing, deleted, or not allowed to be used from a server. */
+export class MapboxTokenError extends Error {
+  constructor(status?: number) {
+    super(
+      status
+        ? `Mapbox refused MAPBOX_TOKEN (${status}). It must be a token without URL restrictions.`
+        : 'MAPBOX_TOKEN is not set',
+    );
+    this.name = 'MapboxTokenError';
+  }
+}
+
+/** Null when the place isn't found. Throws MapboxTokenError, because then no place would ever be found. */
 export async function searchPlace(name: string, near?: LatLng): Promise<LatLng | null> {
   const token = process.env.MAPBOX_TOKEN;
   const q = name.trim().slice(0, 200);
-  if (!token || !q) return null;
+  if (!q) return null;
+  if (!token) throw new MapboxTokenError();
   const params = new URLSearchParams({ q, access_token: token, limit: '5' });
   if (near) params.set('proximity', `${near.lng},${near.lat}`);
   try {
     const res = await fetch(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    if (res.status === 401 || res.status === 403) throw new MapboxTokenError(res.status);
     if (!res.ok) {
       logger.warn({ status: res.status }, 'PLACE_SEARCH: Mapbox refused the request');
       return null;
@@ -112,6 +127,7 @@ export async function searchPlace(name: string, near?: LatLng): Promise<LatLng |
     const json = (await res.json()) as { features?: SearchFeature[] };
     return pickBestMatch(q, json.features ?? [], near);
   } catch (err) {
+    if (err instanceof MapboxTokenError) throw err;
     logger.warn({ err: err instanceof Error ? err.message : err }, 'PLACE_SEARCH: request failed');
     return null;
   }
