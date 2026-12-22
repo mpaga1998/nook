@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   listSavedPlaces,
   addSavedPlace,
+  addSavedPlaces,
   updateSavedPlace,
   deleteSavedPlace,
   saveCommunityPin,
@@ -47,6 +48,17 @@ export function useSavedPlaces(userId: string | null) {
     const place = await addSavedPlace(input);
     setPlaces((prev) => [place, ...prev]);
     return place;
+  }, []);
+
+  const addMany = useCallback(async (inputs: AddSavedPlaceInput[]): Promise<SavedPlace[]> => {
+    const added = await addSavedPlaces(inputs);
+    setPlaces((prev) => [...added, ...prev]);
+    return added;
+  }, []);
+
+  /** The place now has a public pin (already written by publishPlace). */
+  const markPublished = useCallback((id: string, pinId: string) => {
+    setPlaces((prev) => prev.map((p) => (p.id === id ? { ...p, pinId } : p)));
   }, []);
 
   const savePin = useCallback(async (pin: Pin): Promise<SavedPlace> => {
@@ -104,5 +116,5 @@ export function useSavedPlaces(userId: string | null) {
     setPlaces((prev) => prev.map((p) => (p.listId === listId ? { ...p, listId: null } : p)));
   }, []);
 
-  return { places, loading, add, savePin, update, toggleVisited, remove, savedPinIds, forgetList };
+  return { places, loading, add, addMany, markPublished, savePin, update, toggleVisited, remove, savedPinIds, forgetList };
 }

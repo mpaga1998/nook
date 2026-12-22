@@ -1,6 +1,7 @@
 import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import type { Tables } from '../../lib/dbRows';
 import type { Pin } from '../pins/pinTypes';
+import { placeTypeToCategory } from '../pins/categories';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -53,6 +54,8 @@ export interface SavedPlacePatch {
   visited?: boolean;
   category?: string;
   listId?: string | null;
+  /** The public pin this place was published as. */
+  pinId?: string;
 }
 
 // ── Internal row type ─────────────────────────────────────────────────────────
@@ -75,7 +78,7 @@ function toSavedPlace(row: DbRow): SavedPlace {
     pinId: row.pin_id,
     title: row.title,
     note: row.note,
-    category: row.category,
+    category: row.category ? placeTypeToCategory(row.category) : null,
     lat: row.lat,
     lng: row.lng,
     city: row.city,
@@ -128,13 +131,19 @@ export async function countSavedPlaces(): Promise<number> {
 }
 
 export async function addSavedPlace(input: AddSavedPlaceInput): Promise<SavedPlace> {
+  const [place] = await addSavedPlaces([input]);
+  return place;
+}
+
+/** Saves several places in one request: either all of them are saved or none. */
+export async function addSavedPlaces(inputs: AddSavedPlaceInput[]): Promise<SavedPlace[]> {
   const { data: auth } = await getAuthUser();
   const user = auth.user;
   if (!user) throw new Error('Not authenticated');
 
   const { data, error } = await supabase
     .from('saved_places')
-    .insert({
+    .insert(inputs.map((input) => ({
       user_id: user.id,
       pin_id: input.pinId ?? null,
       title: input.title,
@@ -148,12 +157,11 @@ export async function addSavedPlace(input: AddSavedPlaceInput): Promise<SavedPla
       source_url: input.sourceUrl ?? null,
       source_author: input.sourceAuthor ?? null,
       list_id: input.listId ?? null,
-    })
-    .select()
-    .single();
+    })))
+    .select();
 
   if (error) throw error;
-  return toSavedPlace(data);
+  return data.map(toSavedPlace);
 }
 
 export async function updateSavedPlace(
@@ -166,6 +174,7 @@ export async function updateSavedPlace(
   if (patch.visited !== undefined) dbPatch.visited = patch.visited;
   if (patch.category !== undefined) dbPatch.category = patch.category;
   if (patch.listId !== undefined) dbPatch.list_id = patch.listId;
+  if (patch.pinId !== undefined) dbPatch.pin_id = patch.pinId;
 
   const { error } = await supabase.from('saved_places').update(dbPatch).eq('id', id);
   if (error) throw error;

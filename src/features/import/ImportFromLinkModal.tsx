@@ -1,21 +1,21 @@
 import { ArrowSquareOut, Bank, Bed, Camera, Check, ClipboardText, ForkKnife, MagnifyingGlass, MapPin, Martini, ShoppingBag, Star, Train, WarningCircle, X, type IconProps } from "@phosphor-icons/react";
 /**
- * B2.2 + A1: Import a place from a social link.
+ * B2.2 + A1: Import places from a social link or screenshot.
  *
- * Six states:
  *   input   — URL field + platform guidance
  *   loading — spinner while the API works
- *   results — card list of geocoded candidates
+ *   results — everything found, ticked; save, or save and make public
+ *   publish — review step for the public pins (PublishPlaces)
+ *   saved   — what happened, and where to go next
  *   empty   — extraction succeeded but found no named places
  *   error   — network / moderation / unsupported platform
- *   saved   — place persisted to My Map; offers "share as public pin" (A1)
  *
- * On candidate selection the modal calls onPlaceSelected (parent pans the map
- * and writes saved_places), then stays open on the saved step so the user can
- * optionally publish the place as an attributed community pin via onShareAsPin.
+ * Places are always saved to My Map first, so nothing is lost if the user
+ * stops at the review step; they can publish later from My Map or My places.
  */
 
 import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { Button } from '../../components/ui';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import type { SocialCandidate, SocialAttribution } from './socialImportApi';
 import {
@@ -26,6 +26,8 @@ import {
 } from './socialImportApi';
 import { SCREENSHOT_IMPORT, takeSharedImage } from './shareTarget';
 import { track } from '../../lib/analytics';
+import { PublishPlaces } from '../savedPlaces/PublishPlaces';
+import type { SavedPlace } from '../savedPlaces/savedPlacesApi';
 
 // ── Place-type icons ─────────────────────────────────────────────────────────
 
@@ -55,48 +57,57 @@ const CONFIDENCE_STYLE: Record<string, { bg: string; text: string; label: string
 type ModalStep =
   | { step: 'input' }
   | { step: 'loading'; what: 'link' | 'screenshot' }
-  | { step: 'results'; candidates: SocialCandidate[]; attribution: SocialAttribution; platform: string; what: 'link' | 'screenshot' }
-  | { step: 'empty';   attribution: SocialAttribution; platform: string; what: 'link' | 'screenshot' }
-  | { step: 'error';   message: string; platformUnavailable?: boolean }
-  // A1: post-save step — the place is on My Map; offer to also publish it
-  // as a public community pin (with attribution, per the B0.1 guardrail).
   | {
-      step: 'saved';
-      candidate: SocialCandidate;
+      step: 'results';
+      candidates: SocialCandidate[];
+      /** Indexes of the ticked candidates. */
+      picked: ReadonlySet<number>;
+      saving: 'save' | 'publish' | null;
+      saveFailed: boolean;
       attribution: SocialAttribution;
       platform: string;
-      shareState: 'offer' | 'sharing' | 'shared' | 'failed';
-    };
+      what: 'link' | 'screenshot';
+    }
+  | { step: 'empty';   attribution: SocialAttribution; platform: string; what: 'link' | 'screenshot' }
+  | { step: 'error';   message: string; platformUnavailable?: boolean }
+  | { step: 'publish'; places: SavedPlace[]; published: number }
+  | { step: 'saved'; places: SavedPlace[]; published: number };
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface ImportFromLinkModalProps {
   onClose: () => void;
-  /** Called when the user confirms a candidate. Parent pans map + saves to My Map. */
-  onPlaceSelected: (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => void;
+  /** Saves the ticked places to My Map (all or none) and returns them. */
+  onSave: (
+    candidates: SocialCandidate[],
+    attribution: SocialAttribution,
+    platform: string,
+  ) => Promise<SavedPlace[]>;
+  /** A saved place now has a public pin. */
+  onPublished: (placeId: string, pinId: string) => void;
+  /** Close the dialog and show My Map. */
+  onShowMyMap: () => void;
   /**
    * Batch 9: what the share sheet handed over. A link starts the scan right
    * away; "screenshot" reads the shared image from the share-target cache.
    */
   initialRequest?: string | null;
-  /**
-   * A1: called when the user opts to also publish the saved place as a public
-   * community pin. Parent handles moderation + createPin + reload. When
-   * omitted, the share offer is hidden.
-   */
-  onShareAsPin?: (
-    candidate: SocialCandidate,
-    attribution: SocialAttribution,
-    platform: string,
-  ) => Promise<void>;
+}
+
+/** Everything but "City only" matches, which are rarely what the post is about. */
+function tickedAtFirst(candidates: SocialCandidate[]): Set<number> {
+  const all = candidates.map((_, i) => i);
+  const specific = all.filter((i) => candidates[i].confidence !== 'low');
+  return new Set(specific.length > 0 ? specific : all);
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function ImportFromLinkModal({
   onClose,
-  onPlaceSelected,
-  onShareAsPin,
+  onSave,
+  onPublished,
+  onShowMyMap,
   initialRequest = null,
 }: ImportFromLinkModalProps) {
   const [url, setUrl] = useState(
@@ -104,6 +115,8 @@ export function ImportFromLinkModal({
   );
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [state, setState] = useState<ModalStep>({ step: 'input' });
+  const [publishing, setPublishing] = useState(false);
+  const busy = publishing || (state.step === 'results' && state.saving !== null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   // F21: keep Tab inside the dialog (Escape is handled by handleKeyDown).
   const panelRef = useRef<HTMLDivElement>(null);
@@ -124,6 +137,9 @@ export function ImportFromLinkModal({
         setState({
           step: 'results',
           candidates: result.candidates,
+          picked: tickedAtFirst(result.candidates),
+          saving: null,
+          saveFailed: false,
           attribution: result.attribution,
           platform: result.platform,
           what,
@@ -183,28 +199,42 @@ export function ImportFromLinkModal({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') onClose();
+    if (e.key === 'Escape' && !busy) onClose();
     if (e.key === 'Enter' && state.step === 'input') void handleExtract();
   };
 
-  // A1: candidate tap — save to My Map (parent) and move to the share offer.
-  const handleSelect = (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => {
-    onPlaceSelected(candidate, attribution, platform);
-    setState({ step: 'saved', candidate, attribution, platform, shareState: 'offer' });
+  // A stray tap outside must not throw away ticks or typed text.
+  const closeFromBackdrop = () => {
+    if (state.step !== 'results' && state.step !== 'publish') onClose();
   };
 
-  const handleShare = async () => {
-    if (state.step !== 'saved' || !onShareAsPin) return;
-    const { candidate, attribution, platform } = state;
-    setState({ ...state, shareState: 'sharing' });
+  const togglePicked = (idx: number) => {
+    if (state.step !== 'results') return;
+    const picked = new Set(state.picked);
+    if (!picked.delete(idx)) picked.add(idx);
+    setState({ ...state, picked });
+  };
+
+  const handleSave = async (then: 'save' | 'publish') => {
+    if (state.step !== 'results' || state.picked.size === 0) return;
+    const { candidates, picked, attribution, platform } = state;
+    setState({ ...state, saving: then, saveFailed: false });
     try {
-      await onShareAsPin(candidate, attribution, platform);
-      setState({ step: 'saved', candidate, attribution, platform, shareState: 'shared' });
-    } catch {
-      // Parent surfaces the specific error (e.g. moderation) via toast.
-      setState({ step: 'saved', candidate, attribution, platform, shareState: 'failed' });
+      const places = await onSave(candidates.filter((_, i) => picked.has(i)), attribution, platform);
+      setState({ step: then === 'publish' ? 'publish' : 'saved', places, published: 0 });
+    } catch (e) {
+      console.error('import save failed:', e);
+      setState({ ...state, saving: null, saveFailed: true });
     }
   };
+
+  const handlePublished = (placeId: string, pinId: string) => {
+    onPublished(placeId, pinId);
+    setState((s) => (s.step === 'publish' ? { ...s, published: s.published + 1 } : s));
+  };
+
+  const finishPublishing = () =>
+    setState((s) => (s.step === 'publish' ? { ...s, step: 'saved' } : s));
 
   // ── Platform label ───────────────────────────────────────────────────────────
 
@@ -222,7 +252,7 @@ export function ImportFromLinkModal({
       role="dialog"
       aria-modal="true"
       aria-label="Import places from a link or screenshot"
-      onClick={onClose}
+      onClick={closeFromBackdrop}
       onKeyDown={handleKeyDown}
       tabIndex={-1}
       className={`fixed inset-0 bg-black/40 flex justify-center z-[1002] ${
@@ -245,10 +275,11 @@ export function ImportFromLinkModal({
           }`}
         >
           <h2 className={`m-0 font-display text-ink ${isMobile ? 'text-xl' : 'text-2xl'}`}>
-            Import places
+            {state.step === 'publish' ? 'Make public' : 'Import places'}
           </h2>
           <button
             onClick={onClose}
+            disabled={busy}
             aria-label="Close import modal"
             className="border-none bg-transparent text-2xl cursor-pointer px-2 py-1 text-sand-500 flex-shrink-0"
           >
@@ -382,7 +413,7 @@ export function ImportFromLinkModal({
               <p className="text-sm text-sand-600 m-0">
                 Found <strong>{state.candidates.length}</strong> place
                 {state.candidates.length !== 1 ? 's' : ''}.
-                Select one to see it on the map.
+                Untick any you don't want.
               </p>
 
               {/* Candidate cards */}
@@ -390,12 +421,21 @@ export function ImportFromLinkModal({
                 {state.candidates.map((c, idx) => {
                   const conf = CONFIDENCE_STYLE[c.confidence] ?? CONFIDENCE_STYLE.medium;
                   return (
-                    <button
+                    <label
                       key={idx}
-                      type="button"
-                      onClick={() => handleSelect(c, state.attribution, state.platform)}
-                      className="text-left px-4 py-3 rounded-xl border border-black/[0.12] bg-white hover:bg-brand-50 hover:border-brand-300 transition-colors cursor-pointer flex flex-col gap-1.5"
+                      className={`px-3 py-3 rounded-xl border transition-colors cursor-pointer flex items-start gap-3 ${
+                        state.picked.has(idx) ? 'border-brand-300 bg-brand-50' : 'border-black/[0.12] bg-white'
+                      }`}
                     >
+                      <input
+                        type="checkbox"
+                        checked={state.picked.has(idx)}
+                        onChange={() => togglePicked(idx)}
+                        disabled={busy}
+                        aria-label={c.name}
+                        className="w-5 h-5 shrink-0 mt-0.5 accent-brand-700"
+                      />
+                      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <span className="font-bold text-sand-900 text-sm leading-snug">
                           <TypeIcon type={c.type} />{c.name}
@@ -407,52 +447,46 @@ export function ImportFromLinkModal({
                         </span>
                       </div>
                       {c.city && (
-                        <span className="text-xs text-sand-500">{c.city}</span>
+                        <span className="text-xs text-sand-600">{c.city}</span>
                       )}
-                      <span className="text-xs text-sand-500 italic leading-relaxed line-clamp-2">
+                      <span className="text-xs text-sand-600 italic leading-relaxed line-clamp-2">
                         "{c.context}"
                       </span>
-                    </button>
+                      </div>
+                    </label>
                   );
                 })}
               </div>
             </div>
           )}
 
-          {/* ── Saved step (A1: share offer) ──────────────────────────── */}
+          {/* ── Publish step ──────────────────────────────────────────── */}
+          {state.step === 'publish' && (
+            <PublishPlaces
+              places={state.places}
+              onPublished={handlePublished}
+              onBusyChange={setPublishing}
+              onDone={finishPublishing}
+              onCancel={finishPublishing}
+            />
+          )}
+
+          {/* ── Saved step ────────────────────────────────────────────── */}
           {state.step === 'saved' && (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <div className="flex flex-col items-center gap-3 py-6 text-center" role="status">
               <Star size={40} weight="fill" className="text-brand-700" aria-hidden="true" />
               <p className="text-sm font-bold text-sand-900 m-0">
-                {state.candidate.name} saved to My Map
+                {state.places.length === 1
+                  ? `${state.places[0].title} is saved to My Map`
+                  : `${state.places.length} places are saved to My Map`}
               </p>
-
-              {state.shareState === 'offer' && onShareAsPin && (
-                <p className="text-xs text-sand-500 m-0 max-w-[320px] leading-relaxed">
-                  Also share it as a <strong>public pin</strong> so other travelers can
-                  find it? The pin will credit the original post
-                  {state.attribution.author ? <> by <strong>@{state.attribution.author}</strong></> : null}.
-                </p>
-              )}
-
-              {state.shareState === 'sharing' && (
-                <div className="flex items-center gap-2 text-xs text-sand-500">
-                  <div className="w-4 h-4 border-2 border-sand-200 border-t-brand rounded-full animate-spin" />
-                  Publishing pin…
-                </div>
-              )}
-
-              {state.shareState === 'shared' && (
-                <p className="text-xs font-semibold text-emerald-700 m-0">
-                  Shared! Other travelers can now find this place.
-                </p>
-              )}
-
-              {state.shareState === 'failed' && (
-                <p className="text-xs text-red-600 m-0 max-w-[320px]">
-                  Couldn't publish the pin — the place is still saved to My Map.
-                </p>
-              )}
+              <p className="text-xs text-sand-600 m-0 max-w-[320px] leading-relaxed">
+                {state.published === 0
+                  ? 'Only you can see that. To share a place later, open it on My Map and tap Make public.'
+                  : state.published === state.places.length
+                    ? `Other travelers can now find ${state.places.length === 1 ? 'it' : 'them'} on the public map too.`
+                    : `${state.published} of them ${state.published === 1 ? 'is' : 'are'} on the public map too.`}
+              </p>
             </div>
           )}
 
@@ -497,8 +531,8 @@ export function ImportFromLinkModal({
           )}
         </div>
 
-        {/* Footer */}
-        <div
+        {/* Footer (the publish step brings its own buttons) */}
+        {state.step !== 'publish' && <div
           className={`border-t border-black/[0.08] flex-shrink-0 ${
             isMobile ? 'p-4' : 'p-5'
           } flex gap-3`}
@@ -537,7 +571,44 @@ export function ImportFromLinkModal({
             </button>
           )}
 
-          {(state.step === 'results' || state.step === 'empty' || state.step === 'error') && (
+          {state.step === 'results' && (
+            <div className="flex-1 flex flex-col gap-2">
+              {state.saveFailed && (
+                <p role="alert" className="m-0 text-xs text-red-700 text-center">
+                  Couldn't save. Nothing was added, so you can try again.
+                </p>
+              )}
+              <div className="flex gap-3">
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="flex-1 !text-sm"
+                  onClick={() => void handleSave('save')}
+                  disabled={busy || state.picked.size === 0}
+                >
+                  {state.saving === 'save' ? 'Saving…' : 'Save to My Map'}
+                </Button>
+                <Button
+                  size="lg"
+                  className="flex-1 !text-sm"
+                  onClick={() => void handleSave('publish')}
+                  disabled={busy || state.picked.size === 0}
+                >
+                  {state.saving === 'publish' ? 'Saving…' : 'Save and make public'}
+                </Button>
+              </div>
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={busy}
+                className="self-center border-none bg-transparent text-xs font-semibold text-brand-700 cursor-pointer min-h-[36px]"
+              >
+                Try another link
+              </button>
+            </div>
+          )}
+
+          {(state.step === 'empty' || state.step === 'error') && (
             <>
               <button
                 type="button"
@@ -566,31 +637,17 @@ export function ImportFromLinkModal({
             </button>
           )}
 
-          {/* A1: saved-step footer */}
           {state.step === 'saved' && (
             <>
-              {(state.shareState === 'offer' || state.shareState === 'failed') && onShareAsPin && (
-                <button
-                  type="button"
-                  onClick={() => void handleShare()}
-                  className="flex-1 px-4 py-3 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-sm min-h-[44px]"
-                >
-                  {state.shareState === 'failed' ? 'Try sharing again' : 'Share publicly'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={state.shareState === 'sharing'}
-                className={`flex-1 px-4 py-3 rounded-[10px] border-none bg-sand-100 text-sand-900 font-semibold text-sm min-h-[44px] ${
-                  state.shareState === 'sharing' ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                }`}
-              >
-                Done
-              </button>
+              <Button variant="secondary" size="lg" className="flex-1 !text-sm" onClick={handleReset}>
+                Import more
+              </Button>
+              <Button size="lg" className="flex-1 !text-sm" onClick={onShowMyMap}>
+                See on My Map
+              </Button>
             </>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

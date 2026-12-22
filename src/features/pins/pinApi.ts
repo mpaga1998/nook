@@ -167,6 +167,7 @@ export async function uploadPinImage(file: File): Promise<string> {
   return data.publicUrl;
 }
 
+/** Publishes a pin and returns its id. */
 export async function createPin(input: {
   title: string;
   description: string;
@@ -181,14 +182,14 @@ export async function createPin(input: {
   sourceUrl?: string;
   sourceAuthor?: string;
   sourcePlatform?: 'tiktok' | 'pinterest' | 'instagram';
-}): Promise<void> {
+}): Promise<string> {
   const { data: userData, error: userErr } = await getAuthUser();
   if (userErr) throw userErr;
 
   const user = userData.user;
   if (!user) throw new Error("Not authenticated");
 
-  const { error } = await supabase.from("pins").insert({
+  const { data, error } = await supabase.from("pins").insert({
     created_by: user.id,
     title: input.title,
     description: input.description,
@@ -202,12 +203,13 @@ export async function createPin(input: {
     source_platform: input.sourcePlatform ?? null,
     address: input.address?.trim() || null,
     best_time: input.bestTime?.trim() || null,
-  });
+  }).select("id").single();
 
   if (error) {
     console.error("createPin failed:", error);
     throw error;
   }
+  return data.id;
 }
 
 /**

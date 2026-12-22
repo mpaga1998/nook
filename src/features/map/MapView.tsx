@@ -42,8 +42,11 @@ import { useMapPins } from "./hooks/useMapPins";
 import { useSavedPlaces } from "../savedPlaces/useSavedPlaces";
 import { useTripLists } from "../savedPlaces/useTripLists";
 import { TripListBar } from "../savedPlaces/TripListBar";
+import { PublishPlacesModal } from "../savedPlaces/PublishPlaces";
+import { canPublish, isPublished } from "../savedPlaces/publishPlaces";
+import { toSavedPlaceInput } from "../import/importedPlaces";
 import { MAX_LIST_NAME, mainCity, type TripList } from "../savedPlaces/tripListsApi";
-import type { ListPicker } from "./PinPopup";
+import type { ListPicker, PublicState } from "./PinPopup";
 import { useConfirm, usePrompt } from "../../components/dialogContext";
 import type { SavedPlace } from "../savedPlaces/savedPlacesApi";
 import { useNavigate } from "react-router";
@@ -383,80 +386,31 @@ export function MapView({
     }
   }, [removePin]);
 
-  // --- Social import (C4.1 — persist confirmed places to saved_places) -----
-  // A1: the modal stays OPEN after selection so it can offer "share as a
-  // public pin" — it closes itself via its Done button.
-  const handlePlaceSelected = useCallback(
-    async (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => {
-      mapRef.current?.flyTo({
-        center: [candidate.lng, candidate.lat],
-        zoom: 15,
-        duration: 900,
-      });
-      try {
-        const src =
-          platform === 'tiktok' || platform === 'pinterest' || platform === 'instagram'
-            ? platform
-            : 'manual';
-        await savedPlacesHook.add({
-          title: candidate.name,
-          lat: candidate.lat,
-          lng: candidate.lng,
-          category: candidate.type,
-          city: candidate.city,
-          source: src,
-          sourceUrl: attribution.sourceUrl || undefined,
-          sourceAuthor: attribution.author,
-        });
-        toast.success(`${candidate.name} saved to My Map!`);
-      } catch {
-        toast.success(`Showing ${candidate.name} on the map`);
-      }
+  // --- Social import (C4.1) ------------------------------------------------
+  // Saved first, all or none; the dialog then offers to publish them.
+  const { addMany: addSavedPlaces, markPublished } = savedPlacesHook;
+  const handleImportSave = useCallback(
+    async (candidates: SocialCandidate[], attribution: SocialAttribution, platform: string) => {
+      const saved = await addSavedPlaces(candidates.map((c) => toSavedPlaceInput(c, attribution, platform)));
+      const lngs = saved.map((p) => p.lng);
+      const lats = saved.map((p) => p.lat);
+      mapRef.current?.fitBounds(
+        [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+        { padding: 80, maxZoom: 15, duration: 900 },
+      );
+      return saved;
     },
-    [savedPlacesHook]
+    [addSavedPlaces]
   );
 
-  // --- A1: publish an imported place as a public community pin --------------
-  const handleShareAsPin = useCallback(
-    async (candidate: SocialCandidate, attribution: SocialAttribution, platform: string) => {
-      // Same moderation pre-flight as the draft-pin flow. The caption was
-      // already moderated server-side during extraction, but the pin title +
-      // context become standalone public content — check them as such.
-      const rejection = await checkContent(
-        [candidate.name, candidate.context].filter(Boolean).join('\n')
-      );
-      if (rejection) {
-        toast.error(rejection);
-        throw new Error('moderation rejected');
-      }
-
-      const CATEGORY_MAP: Record<string, PinCategory> = {
-        food: 'food',
-        sight: 'sight',
-        nightlife: 'nightlife',
-        shop: 'shop',
-        accommodation: 'stay',
-      };
-      const category = CATEGORY_MAP[candidate.type] ?? 'other';
-      const sourcePlatform = (['tiktok', 'pinterest', 'instagram'] as const).find(
-        (p) => p === platform
-      );
-
-      await createPin({
-        title: candidate.name,
-        description: candidate.context,
-        category,
-        lat: candidate.lat,
-        lng: candidate.lng,
-        sourceUrl: attribution.sourceUrl || undefined,
-        sourceAuthor: attribution.author,
-        sourcePlatform,
-      });
-      track('pin_created', { category, via: 'social_import' });
-      toast.success('Shared as a public pin!');
-      await reload();
+  // --- Saved place → public pin --------------------------------------------
+  const [publishingPlace, setPublishingPlace] = useState<SavedPlace | null>(null);
+  const handlePublished = useCallback(
+    (placeId: string, pinId: string) => {
+      markPublished(placeId, pinId);
+      void reload();
     },
-    [reload]
+    [markPublished, reload]
   );
 
   // --- Save community pin to My Map (C3.3) ---------------------------------
@@ -542,6 +496,16 @@ export function MapView({
       };
     },
     [currentUserId, mapType, savedPlaces, tripListItems, moveToList, askNewList]
+  );
+
+  const publicStateFor = useCallback(
+    (pin: Pin): PublicState | undefined => {
+      const place = mapType === 'my_map' ? savedPlaces.find((p) => p.id === pin.id) : undefined;
+      if (!place) return undefined;
+      if (isPublished(place)) return { published: true };
+      return canPublish(place) ? { published: false, onMakePublic: () => setPublishingPlace(place) } : undefined;
+    },
+    [mapType, savedPlaces]
   );
 
   const handleNewList = useCallback(async () => {
@@ -734,6 +698,7 @@ export function MapView({
             onSaveToMyMap={handleSaveToMyMap}
             onOpenProfile={(handle) => navigate(profilePath(handle))}
             listPickerFor={listPickerFor}
+            publicStateFor={publicStateFor}
           />
 
           {mapType === 'my_map' && currentUserId && (
@@ -846,11 +811,25 @@ export function MapView({
                   setImportModalOpen(false);
                   setImportInitial(null);
                 }}
-                onPlaceSelected={handlePlaceSelected}
-                onShareAsPin={handleShareAsPin}
+                onSave={handleImportSave}
+                onPublished={handlePublished}
+                onShowMyMap={() => {
+                  setImportModalOpen(false);
+                  setImportInitial(null);
+                  setMapType('my_map');
+                }}
               />
               </Suspense>
             </FeatureErrorBoundary>
+          )}
+
+          {publishingPlace && (
+            <PublishPlacesModal
+              places={[publishingPlace]}
+              isMobile={isMobile}
+              onPublished={handlePublished}
+              onClose={() => setPublishingPlace(null)}
+            />
           )}
 
           {tipsViewerOpen && viewerTips.length > 0 && (

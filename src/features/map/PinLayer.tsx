@@ -3,7 +3,7 @@ import type { Map as MapboxMap, GeoJSONSource, MapLayerMouseEvent, ExpressionSpe
 import Supercluster from "supercluster";
 import type { Pin } from "../pins/pinTypes";
 import { MOBILE_BREAKPOINT } from "./mapConstants";
-import { PinPopup, type ListPicker } from "./PinPopup";
+import { PinPopup, type ListPicker, type PublicState } from "./PinPopup";
 import { PinSheet } from "./PinSheet";
 import { CLUSTER_COLORS } from "./mapTheme";
 import { addPinImages, pinCategoryKey, pinImageId, type PinTone } from "./pinMark";
@@ -51,6 +51,8 @@ export type PinLayerProps = {
   onOpenProfile?: (handle: string) => void;
   /** Batch 10: trip-list picker for a pin, when it is (or is saved as) a My Map place. */
   listPickerFor?: (pin: Pin) => ListPicker | undefined;
+  /** My Map: whether the place can be made public, or already is. */
+  publicStateFor?: (pin: Pin) => PublicState | undefined;
 };
 
 /**
@@ -82,6 +84,7 @@ export function PinLayer({
   onSaveToMyMap,
   onOpenProfile,
   listPickerFor,
+  publicStateFor,
 }: PinLayerProps) {
   const listPickerForRef = useRef(listPickerFor);
   useEffect(() => { listPickerForRef.current = listPickerFor; }, [listPickerFor]);
@@ -383,6 +386,7 @@ export function PinLayer({
         onSaveToMyMap={onSaveToMyMap ? () => onSaveToMyMap(pin) : undefined}
         onOpenProfile={openProfile}
         listPicker={listPickerFor?.(pin)}
+        publicState={publicStateFor?.(pin)}
       />
     </PinSheet>
   );

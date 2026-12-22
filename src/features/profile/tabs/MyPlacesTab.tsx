@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, CheckCircle, Circle, NavigationArrow, Sparkle, Star } from "@phosphor-icons/react";
+import { ArrowLeft, Check, CheckCircle, Circle, GlobeHemisphereWest, NavigationArrow, Sparkle, Star } from "@phosphor-icons/react";
 import { toast } from 'sonner';
 import { getMapsUrl } from '../../../lib/mapsUtils';
 import { Skeleton } from '../../../components/Skeleton';
@@ -10,6 +10,8 @@ import {
   type SavedPlace,
 } from '../../savedPlaces/savedPlacesApi';
 import { CategoryIcon } from '../../../components/ui';
+import { PublishPlacesModal } from '../../savedPlaces/PublishPlaces';
+import { canPublish, isPublished } from '../../savedPlaces/publishPlaces';
 
 const SOURCE_LABEL: Record<string, string> = {
   manual: 'Added manually',
@@ -62,7 +64,7 @@ function PlaceCard({
             </span>
           )}
           <span className="text-[10px] text-sand-400">
-            {SOURCE_LABEL[place.source] ?? place.source}
+            {isPublished(place) ? 'Public pin' : SOURCE_LABEL[place.source] ?? place.source}
           </span>
         </div>
       </div>
@@ -71,28 +73,33 @@ function PlaceCard({
 }
 
 function PlaceDetail({
-  place: initial,
+  place,
   isMobile,
   onBack,
   onDeleted,
+  onChanged,
+  onMakePublic,
+  onOpenPin,
 }: {
   place: SavedPlace;
   isMobile: boolean;
   onBack: () => void;
   onDeleted: (id: string) => void;
+  onChanged: (id: string, patch: Partial<SavedPlace>) => void;
+  onMakePublic: (place: SavedPlace) => void;
+  onOpenPin?: (pinId: string) => void;
 }) {
-  const [place, setPlace] = useState(initial);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(place.note ?? '');
   const [busy, setBusy] = useState(false);
 
   const toggle = async () => {
     const next = !place.visited;
-    setPlace((p) => ({ ...p, visited: next }));
+    onChanged(place.id, { visited: next });
     try {
       await updateSavedPlace(place.id, { visited: next });
     } catch {
-      setPlace((p) => ({ ...p, visited: !next }));
+      onChanged(place.id, { visited: !next });
       toast.error('Failed to update.');
     }
   };
@@ -101,7 +108,7 @@ function PlaceDetail({
     setBusy(true);
     try {
       await updateSavedPlace(place.id, { note: noteDraft.trim() || undefined });
-      setPlace((p) => ({ ...p, note: noteDraft.trim() || null }));
+      onChanged(place.id, { note: noteDraft.trim() || null });
       setEditingNote(false);
       toast.success('Note saved.');
     } catch {
@@ -220,6 +227,22 @@ function PlaceDetail({
 
       {/* Actions */}
       <div className="flex flex-col gap-2 mt-auto pt-3 border-t border-black/[0.08]">
+        {canPublish(place) && (
+          <button
+            onClick={() => onMakePublic(place)}
+            className="w-full px-4 py-2.5 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm cursor-pointer min-h-[44px]"
+          >
+            <GlobeHemisphereWest size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />Make public
+          </button>
+        )}
+        {isPublished(place) && onOpenPin && (
+          <button
+            onClick={() => onOpenPin(place.pinId!)}
+            className="w-full px-4 py-2.5 rounded-[10px] border-none bg-brand-700 hover:bg-brand-800 text-white font-semibold text-sm cursor-pointer min-h-[44px]"
+          >
+            <GlobeHemisphereWest size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />See the public pin
+          </button>
+        )}
         <button
           onClick={() => window.open(getMapsUrl(place.lat, place.lng, place.title), '_blank')}
           className="w-full px-4 py-2.5 rounded-[10px] border-2 border-brand bg-white text-brand-700 font-semibold text-sm cursor-pointer"
@@ -242,12 +265,17 @@ export interface MyPlacesTabProps {
   isMobile: boolean;
   /** C4.2: fired with want-to-visit place titles when the user wants to plan a trip around them. */
   onPlanTrip?: (titles: string[]) => void;
+  /** Open a published place's pin on the public map. */
+  onOpenPin?: (pinId: string) => void;
 }
 
-export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
+export function MyPlacesTab({ isMobile, onPlanTrip, onOpenPin }: MyPlacesTabProps) {
   const [places, setPlaces] = useState<SavedPlace[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<SavedPlace | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState<SavedPlace[] | null>(null);
+  const selected = places.find((p) => p.id === selectedId) ?? null;
+  const publishable = places.filter(canPublish);
   const [filter, setFilter] = useState<'all' | 'want' | 'visited'>('all');
 
   useEffect(() => {
@@ -265,14 +293,34 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
 
   const onDeleted = (id: string) => setPlaces((prev) => prev.filter((p) => p.id !== id));
 
+  const onChanged = (id: string, patch: Partial<SavedPlace>) =>
+    setPlaces((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+
+  const publishModal = publishing && (
+    <PublishPlacesModal
+      places={publishing}
+      startSelected={publishing.length === 1}
+      isMobile={isMobile}
+      onPublished={(id, pinId) => onChanged(id, { pinId })}
+      onClose={() => setPublishing(null)}
+    />
+  );
+
   if (selected) {
     return (
+      <>
       <PlaceDetail
+        key={selected.id}
         place={selected}
         isMobile={isMobile}
-        onBack={() => setSelected(null)}
+        onBack={() => setSelectedId(null)}
         onDeleted={onDeleted}
+        onChanged={onChanged}
+        onMakePublic={(p) => setPublishing([p])}
+        onOpenPin={onOpenPin}
       />
+      {publishModal}
+      </>
     );
   }
 
@@ -335,6 +383,18 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
         </div>
       )}
 
+      {publishable.length > 0 && (
+        <div className="px-4 pb-2">
+          <button
+            onClick={() => setPublishing(publishable)}
+            className="w-full px-4 py-2.5 rounded-[10px] border border-brand-700 bg-white text-brand-700 font-semibold text-sm cursor-pointer min-h-[44px]"
+          >
+            <GlobeHemisphereWest size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />Make places public
+          </button>
+        </div>
+      )}
+      {publishModal}
+
       {filtered.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sand-400 p-8 text-center">
           <Star size={40} className="text-brand-700" aria-hidden="true" />
@@ -358,7 +418,7 @@ export function MyPlacesTab({ isMobile, onPlanTrip }: MyPlacesTabProps) {
               key={place.id}
               place={place}
               isMobile={isMobile}
-              onClick={() => setSelected(place)}
+              onClick={() => setSelectedId(place.id)}
             />
           ))}
         </div>

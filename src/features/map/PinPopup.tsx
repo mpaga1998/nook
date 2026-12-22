@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut, Clock, DotsThree, FolderSimple, Heart, HeartBreak, Lightbulb, MapPin, NavigationArrow, PencilSimple, Flag, ShareNetwork, Star, CheckCircle, ListBullets, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, Clock, DotsThree, FolderSimple, GlobeHemisphereWest, Heart, HeartBreak, Lightbulb, MapPin, NavigationArrow, PencilSimple, Flag, ShareNetwork, Star, CheckCircle, ListBullets, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { Pin } from "../pins/pinTypes";
 import { reportPin } from "../pins/pinApi";
@@ -44,7 +44,11 @@ export type PinPopupProps = {
   onOpenProfile?: (handle: string) => void;
   /** Batch 10: put the saved place into a trip list. Shown once the place is on My Map. */
   listPicker?: ListPicker;
+  /** My Map places the user may publish, or already has. */
+  publicState?: PublicState;
 };
+
+export type PublicState = { published: true } | { published: false; onMakePublic: () => void };
 
 export type ListPicker = {
   lists: ReadonlyArray<{ id: string; name: string }>;
@@ -105,6 +109,7 @@ export function PinPopup({
   onSaveToMyMap,
   onOpenProfile,
   listPicker,
+  publicState,
 }: PinPopupProps) {
   const isMobile = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
 
@@ -214,7 +219,7 @@ export function PinPopup({
         <div className="flex gap-2 flex-wrap mb-2.5">
           {isMyMapPin ? (
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-brand/15 text-brand-700 text-xs font-semibold">
-              <Star size={14} weight="fill" aria-hidden="true" />My Map
+              <Star size={14} weight="fill" aria-hidden="true" />My Map{publicState?.published ? " and public" : ""}
             </span>
           ) : isItineraryPin ? (
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-800 text-xs font-semibold">
@@ -324,6 +329,16 @@ export function PinPopup({
           >
             <NavigationArrow size={18} aria-hidden="true" /> Directions
           </button>
+
+          {isMyMapPin && publicState?.published === false && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); publicState.onMakePublic(); }}
+              className={actionBtnClass("!border-brand-700 !bg-brand-700 !text-white hover:!bg-brand-800")}
+            >
+              <GlobeHemisphereWest size={18} aria-hidden="true" /> Make public
+            </button>
+          )}
 
           {!isItineraryPin && !isMyMapPin && (
             <button
