@@ -16,6 +16,7 @@
 
 import { logger } from './log.js';
 import { geocodeCity } from './geocodeCity.js';
+import { distanceKm } from './placeMatch.js';
 
 const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
 
@@ -24,6 +25,12 @@ const FETCH_TIMEOUT_MS = 2000;
 
 /** Max POI results to fetch per category per location. */
 const RESULTS_PER_CATEGORY = 8;
+
+/**
+ * Mapbox answers with the nearest places it knows, however far away: for Fes in
+ * Morocco that was eight restaurants in Ceuta, 200 km north.
+ */
+const MAX_KM_FROM_TOWN = 25;
 
 export interface NearbyPlace {
   name: string;
@@ -69,6 +76,7 @@ async function fetchNearbyCategory(
 
     const data = await res.json() as {
       features?: Array<{
+        geometry?: { coordinates?: [number, number] };
         properties?: {
           name?: string;
           poi_category?: string[];
@@ -80,7 +88,10 @@ async function fetchNearbyCategory(
     };
 
     return (data.features ?? [])
-      .filter((f) => f.properties?.name)
+      .filter((f) => {
+        const at = f.geometry?.coordinates;
+        return f.properties?.name && at && distanceKm({ lat, lng }, { lat: at[1], lng: at[0] }) <= MAX_KM_FROM_TOWN;
+      })
       .map((f) => {
         const p = f.properties!;
         return {
