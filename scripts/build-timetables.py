@@ -30,11 +30,10 @@ SOURCES = {
     'netherlands': 'https://gtfs.openov.nl/gtfs-rt/gtfs-openov-nl.zip',
     'finland': 'https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger-stops.zip',
     'poland': 'https://gtfs.kasznia.net/static/polish-trains.zip',
-    'croatia': 'https://www.hzpp.hr/api/v1/repository/download/852f76d2-8df3-4957-b30b-dc4b88b1caca',
     'spain': 'https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip',
     'france': 'https://www.data.gouv.fr/api/1/datasets/r/9ae758ec-cd7a-40cd-a890-bb3963224942',
-    'eurostar': 'https://www.data.gouv.fr/api/1/datasets/r/9c3a3d5c-a52c-451e-89c8-32822af20bee',
-    'flixbus': 'http://gtfs.gis.flix.tech/gtfs_generic_eu.zip',
+    'eurostar': 'https://www.data.gouv.fr/api/1/datasets/r/bfd97acd-63f3-4ea4-bfe8-70e4c7fd8d13',
+    'flixbus': 'https://www.data.gouv.fr/api/1/datasets/r/30d94e83-48a4-4c44-8a96-c082377f5221',
     'blablacar': 'https://www.data.gouv.fr/api/1/datasets/r/fd54f81f-4389-4e73-be75-491133d011c3',
 }
 WEEKS = 8
@@ -69,11 +68,15 @@ def rows(archive, name):
     if not found:
         return
     with archive.open(found) as raw:
-        yield from csv.DictReader(io.TextIOWrapper(raw, 'utf-8-sig', newline=''))
+        lines = csv.reader(io.TextIOWrapper(raw, 'utf-8-sig', newline=''))
+        # Renfe pads its lines with spaces.
+        header = [h.strip() for h in next(lines)]
+        for line in lines:
+            yield dict(zip(header, map(str.strip, line)))
 
 
-def usual_days(archive, today):
-    """For each service, the weekdays (Monday first) it runs on in most of the coming weeks, as seven bits."""
+def run_dates(archive, today):
+    """The dates in the coming weeks on which each service runs."""
     window = [today + datetime.timedelta(n) for n in range(WEEKS * 7)]
     runs = collections.defaultdict(set)
     names = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -89,16 +92,26 @@ def usual_days(archive, today):
     return runs
 
 
-def bits(dates, weeks):
-    per_day = collections.Counter(d.weekday() for d in dates)
-    return sum(1 << w for w, n in per_day.items() if n * 2 > weeks)
+def full_dates(all_dates):
+    """
+    The dates by weekday, without those that say little about a usual week:
+    holidays, and the end of a file, where only a few trips are in yet.
+    """
+    per_date = collections.Counter(d for dates in all_dates for d in dates)
+    full = collections.defaultdict(set)
+    for weekday in range(7):
+        counts = {d: n for d, n in per_date.items() if d.weekday() == weekday}
+        full[weekday] = {d for d, n in counts.items() if n * 2 >= max(counts.values())}
+    return full
+
+
+def bits(dates, full):
+    """The weekdays on which it runs at least every other week, Monday first."""
+    return sum(1 << w for w in range(7) if full[w] and len(dates & full[w]) * 2 >= len(full[w]))
 
 
 def convert(archive, today):
-    runs = usual_days(archive, today)
-    # Some sources reach less far ahead than others.
-    last = max((max(d) for d in runs.values() if d), default=today)
-    weeks = max(1, math.ceil(((last - today).days + 1) / 7))
+    runs = run_dates(archive, today)
     agencies = {r.get('agency_id', ''): r['agency_name'] for r in rows(archive, 'agency.txt')}
     routes = {}
     for r in rows(archive, 'routes.txt'):
@@ -128,8 +141,9 @@ def convert(archive, today):
             closed = (1 if r.get('pickup_type') == '1' else 0) + (2 if r.get('drop_off_type') == '1' else 0)
             calls[r['trip_id']].append((int(r['stop_sequence']), stop, minutes(arrives), minutes(leaves), closed))
 
-    # One train can be several trips that run on different dates.
-    dates = collections.defaultdict(set)
+    # One train is several trips when its dates are split, or when it takes a few
+    # minutes longer in some weeks. The times it has most often stand for all.
+    dates = collections.defaultdict(lambda: collections.defaultdict(set))
     for trip, at in calls.items():
         at.sort()
         points = [stops[c[1]][1:] for c in at]
@@ -140,13 +154,15 @@ def convert(archive, today):
         name = ' '.join(dict.fromkeys(p for p in (line, number) if p)) if m == 'train' else line
         start = at[0][3]
         path = tuple((c[1], c[2] - start, c[3] - start, c[4]) for c in at)
-        dates[(m, name, agency, path, start)] |= runs[service]
+        dates[(m, name, agency, at[0][1], at[-1][1], start)][path] |= runs[service]
 
     index = {}
     used = []
     paths = collections.defaultdict(list)
-    for (m, name, agency, path, start), days in sorted(dates.items()):
-        week = bits(days, weeks)
+    full = full_dates([set().union(*versions.values()) for versions in dates.values()])
+    for (m, name, agency, _, _, start), versions in sorted(dates.items()):
+        path = max(versions, key=lambda p: len(versions[p]))
+        week = bits(set().union(*versions.values()), full)
         if not week:
             continue
         for c in path:
@@ -176,9 +192,10 @@ def main():
             try:
                 file = folder / f'{source}.zip'
                 if not file.exists():
-                    request = urllib.request.Request(SOURCES[source], headers={'User-Agent': 'timetable-builder'})
+                    request = urllib.request.Request(SOURCES[source], headers={'User-Agent': 'timetable-builder', 'Accept-Encoding': 'gzip'})
                     with urllib.request.urlopen(request, timeout=120) as answer, open(f'{file}.part', 'wb') as f:
-                        shutil.copyfileobj(answer, f)
+                        packed = answer.headers.get('Content-Encoding') == 'gzip'
+                        shutil.copyfileobj(gzip.GzipFile(fileobj=answer) if packed else answer, f)
                     pathlib.Path(f'{file}.part').rename(file)
                 with zipfile.ZipFile(file) as archive:
                     table = convert(archive, datetime.date.today())
