@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { pinMapPath } from '../../lib/navigation';
 import { Bell, CaretRight, ShieldCheck, SignOut, Star, UserCircle, WarningCircle } from '@phosphor-icons/react';
 import { supabase } from '../../lib/supabaseClient';
 import { Skeleton } from '../../components/Skeleton';
@@ -132,6 +133,7 @@ export function ProfilePage({ onBack }: { onBack?: () => void }) {
         ) : section === 'saved' ? (
           <MyPlacesTab
             isMobile={isMobile}
+            onOpenPin={(pinId) => navigate(pinMapPath(pinId))}
             onPlanTrip={(titles) => {
               const state: PlanRouteState = { openPlanner: true, attractions: titles };
               navigate('/plan', { state });

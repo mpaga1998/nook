@@ -29,6 +29,14 @@ export function toPinCategory(raw: string | null | undefined): PinCategory {
   return isPinCategory(raw) ? raw : "other";
 }
 
+/**
+ * Category for a place that came out of a social import or a trip, where the
+ * extractor uses its own words ("accommodation", "transport").
+ */
+export function placeTypeToCategory(raw: string | null | undefined): PinCategory {
+  return raw === "accommodation" ? "stay" : toPinCategory(raw);
+}
+
 export function categoryEmoji(cat: string | null | undefined): string {
   return BY_VALUE.get(toPinCategory(cat))!.emoji;
 }

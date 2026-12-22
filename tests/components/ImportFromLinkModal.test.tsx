@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { SocialExtractResult } from '../../src/features/import/socialImportApi';
+import type { SocialAttribution, SocialCandidate, SocialExtractResult } from '../../src/features/import/socialImportApi';
 
 const extractFromUrl = vi.fn();
 const extractFromScreenshot = vi.fn();
@@ -18,6 +18,9 @@ vi.mock('../../src/features/import/shareTarget', async (orig) => ({
 }));
 
 import { ImportFromLinkModal } from '../../src/features/import/ImportFromLinkModal';
+import { toSavedPlaceInput } from '../../src/features/import/importedPlaces';
+import { PublishRejectedError } from '../../src/features/savedPlaces/publishPlaces';
+import { makeSavedPlace } from './fixtures';
 import { PlatformUnavailableError } from '../../src/features/import/socialImportApi';
 
 const URL_IN = 'https://www.tiktok.com/@ana/video/123';
@@ -31,11 +34,22 @@ const result: SocialExtractResult = {
   ],
 };
 
-function renderModal(withShare = true, initialRequest: string | null = null) {
+const publishPlace = vi.fn();
+vi.mock('../../src/features/savedPlaces/publishPlaces', async (orig) => ({
+  ...(await orig<typeof import('../../src/features/savedPlaces/publishPlaces')>()),
+  publishPlace: (...a: unknown[]) => publishPlace(...a),
+}));
+
+/** What the parent returns once the ticked places are on My Map. */
+const saveAll = async (candidates: SocialCandidate[], attribution: SocialAttribution, platform: string) =>
+  candidates.map((c) => makeSavedPlace({ ...toSavedPlaceInput(c, attribution, platform), id: c.name }));
+
+function renderModal(initialRequest: string | null = null) {
   const props = {
     onClose: vi.fn(),
-    onPlaceSelected: vi.fn(),
-    onShareAsPin: withShare ? vi.fn().mockResolvedValue(undefined) : undefined,
+    onSave: vi.fn(saveAll),
+    onPublished: vi.fn(),
+    onShowMyMap: vi.fn(),
     initialRequest,
   };
   render(<ImportFromLinkModal {...props} />);
@@ -52,6 +66,7 @@ describe('ImportFromLinkModal', () => {
     extractFromUrl.mockReset();
     extractFromScreenshot.mockReset();
     takeSharedImage.mockReset();
+    publishPlace.mockReset().mockResolvedValue('pin-9');
   });
 
   it('keeps Find places disabled until a URL is entered', async () => {
@@ -74,36 +89,72 @@ describe('ImportFromLinkModal', () => {
     expect(screen.getByRole('link', { name: /View original post/ })).toHaveAttribute('href', URL_IN);
   });
 
-  it('saves the picked place, then shares it as a public pin', async () => {
+  it('saves every ticked place at once, without publishing', async () => {
     extractFromUrl.mockResolvedValue(result);
     const props = renderModal();
     await submitUrl();
-    await userEvent.click(await screen.findByRole('button', { name: /Alfama/ }));
-    expect(props.onPlaceSelected).toHaveBeenCalledWith(result.candidates[1], result.attribution, 'tiktok');
-    expect(screen.getByText('Alfama saved to My Map')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: /Share publicly/ }));
-    expect(props.onShareAsPin).toHaveBeenCalledWith(result.candidates[1], result.attribution, 'tiktok');
-    expect(await screen.findByText(/Shared! Other travelers/)).toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: 'Alfama' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Save to My Map' }));
+    expect(props.onSave).toHaveBeenCalledWith(result.candidates, result.attribution, 'tiktok');
+    expect(await screen.findByText('2 places are saved to My Map')).toBeInTheDocument();
+    expect(publishPlace).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'See on My Map' }));
+    expect(props.onShowMyMap).toHaveBeenCalled();
   });
 
-  it('offers a retry when sharing fails', async () => {
+  it('leaves out unticked places and starts with "City only" ones unticked', async () => {
+    extractFromUrl.mockResolvedValue({
+      ...result,
+      candidates: [...result.candidates, { ...result.candidates[0], name: 'Lisbon', confidence: 'low' }],
+    });
+    const props = renderModal();
+    await submitUrl();
+    expect(await screen.findByRole('checkbox', { name: 'Lisbon' })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Alfama' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save to My Map' }));
+    expect(props.onSave).toHaveBeenCalledWith([result.candidates[0]], result.attribution, 'tiktok');
+  });
+
+  it('saves, lets the user edit, and publishes everything with one button', async () => {
     extractFromUrl.mockResolvedValue(result);
     const props = renderModal();
-    props.onShareAsPin!.mockRejectedValueOnce(new Error('moderation'));
     await submitUrl();
-    await userEvent.click(await screen.findByRole('button', { name: /Alfama/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Share publicly/ }));
-    expect(await screen.findByText(/Couldn't publish the pin/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Try sharing again/ })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and make public' }));
+    const alfama = within(await screen.findByRole('group', { name: 'Alfama' }));
+    const why = alfama.getByRole('textbox', { name: 'Why go?' });
+    expect(why).toHaveValue('wander the alleys');
+    await userEvent.clear(why);
+    await userEvent.type(why, 'Go at dusk');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish 2 pins' }));
+
+    expect(await screen.findByText(/find them on the public map too/)).toBeInTheDocument();
+    expect(publishPlace).toHaveBeenCalledTimes(2);
+    expect(publishPlace.mock.calls[1][1]).toMatchObject({ title: 'Alfama', description: 'Go at dusk', category: 'sight' });
+    expect(props.onPublished).toHaveBeenCalledWith('Alfama', 'pin-9');
   });
 
-  it('hides the share offer when the parent does not support it', async () => {
+  it('keeps only the failed place in the list, so a retry cannot publish twice', async () => {
     extractFromUrl.mockResolvedValue(result);
-    renderModal(false);
+    publishPlace.mockResolvedValueOnce('pin-1').mockRejectedValueOnce(new PublishRejectedError('Please revise.'));
+    renderModal();
     await submitUrl();
-    await userEvent.click(await screen.findByRole('button', { name: /Alfama/ }));
-    expect(screen.queryByRole('button', { name: /Share publicly/ })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and make public' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish 2 pins' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please revise.');
+    expect(screen.queryByRole('group', { name: 'Pastéis de Belém' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish pin' }));
+    expect(await screen.findByText(/find them on the public map too/)).toBeInTheDocument();
+    expect(publishPlace.mock.calls.map((c) => c[0].title)).toEqual(['Pastéis de Belém', 'Alfama', 'Alfama']);
+  });
+
+  it('says so when saving fails, and keeps the results', async () => {
+    extractFromUrl.mockResolvedValue(result);
+    const props = renderModal();
+    props.onSave.mockRejectedValueOnce(new Error('offline'));
+    await submitUrl();
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and make public' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save");
+    expect(screen.getByRole('checkbox', { name: 'Alfama' })).toBeChecked();
   });
 
   it('explains when no places were found', async () => {
@@ -159,7 +210,7 @@ describe('ImportFromLinkModal', () => {
 
   it('starts on a link that was shared to nook', async () => {
     extractFromUrl.mockResolvedValue(result);
-    renderModal(true, URL_IN);
+    renderModal(URL_IN);
     expect(await screen.findByText(/Pastéis de Belém/)).toBeInTheDocument();
     expect(extractFromUrl).toHaveBeenCalledWith(URL_IN);
   });
@@ -168,14 +219,14 @@ describe('ImportFromLinkModal', () => {
     const blob = new Blob(['x'], { type: 'image/png' });
     takeSharedImage.mockResolvedValue(blob);
     extractFromScreenshot.mockResolvedValue(result);
-    renderModal(true, 'screenshot');
+    renderModal('screenshot');
     expect(await screen.findByText(/Pastéis de Belém/)).toBeInTheDocument();
     expect(extractFromScreenshot).toHaveBeenCalledWith(blob);
   });
 
   it('says so when the shared image is gone', async () => {
     takeSharedImage.mockResolvedValue(null);
-    renderModal(true, 'screenshot');
+    renderModal('screenshot');
     expect(await screen.findByText(/shared image didn't come through/)).toBeInTheDocument();
   });
 });

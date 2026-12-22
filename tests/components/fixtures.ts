@@ -1,4 +1,5 @@
 import type { Pin } from '../../src/features/pins/pinTypes';
+import type { SavedPlace } from '../../src/features/savedPlaces/savedPlacesApi';
 
 export function makePin(overrides: Partial<Pin> = {}): Pin {
   return {
@@ -24,6 +25,28 @@ export function makePin(overrides: Partial<Pin> = {}): Pin {
     sourceUrl: null,
     sourceAuthor: null,
     sourcePlatform: null,
+    ...overrides,
+  };
+}
+
+export function makeSavedPlace(overrides: Partial<SavedPlace> = {}): SavedPlace {
+  return {
+    id: 'place-1',
+    userId: 'user-viewer',
+    pinId: null,
+    title: 'Pastéis de Belém',
+    note: 'best custard tarts',
+    category: 'food',
+    lat: 38.69,
+    lng: -9.2,
+    city: 'Lisbon',
+    country: null,
+    source: 'tiktok',
+    sourceUrl: 'https://www.tiktok.com/@ana/video/123',
+    sourceAuthor: 'ana',
+    visited: false,
+    createdAt: '2026-12-01T10:00:00Z',
+    listId: null,
     ...overrides,
   };
 }

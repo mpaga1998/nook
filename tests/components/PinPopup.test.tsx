@@ -202,5 +202,17 @@ describe('PinPopup', () => {
     renderPopup();
     expect(screen.queryByRole('combobox', { name: 'Trip list' })).not.toBeInTheDocument();
   });
-});
 
+  it('offers to publish an unpublished My Map place, and only that', async () => {
+    const onMakePublic = vi.fn();
+    renderPopup({ isMyMapPin: true, publicState: { published: false, onMakePublic } });
+    await userEvent.click(screen.getByRole('button', { name: 'Make public' }));
+    expect(onMakePublic).toHaveBeenCalled();
+  });
+
+  it('marks a My Map place that is already public', () => {
+    renderPopup({ isMyMapPin: true, publicState: { published: true } });
+    expect(screen.getByText('My Map and public')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make public' })).not.toBeInTheDocument();
+  });
+});
