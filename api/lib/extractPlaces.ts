@@ -19,6 +19,7 @@ import OpenAI from 'openai';
 import { initSupabase } from './supabaseServer.js';
 import { logger } from './log.js';
 import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
+import { searchPlace } from './placeSearch.js';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
@@ -112,27 +113,34 @@ async function extractPlacesFromMarkdown(markdown: string): Promise<RawPlace[]> 
 // Geocoding
 // ---------------------------------------------------------------------------
 
-/** Exported for unit testing. Bias is optional — omit for unbiased global search. */
-export async function geocodePlace(
-  name: string,
-  biasLat?: number,
-  biasLng?: number
-): Promise<{ lat: number; lng: number } | null> {
+/** Mapbox Search Box allows 10 requests a second. */
+const SEARCH_CONCURRENCY = 5;
+
+/** Run `fn` over `items`, a few at a time. A rejected item becomes null. */
+async function mapInBatches<T, R>(items: T[], fn: (item: T) => Promise<R | null>): Promise<(R | null)[]> {
+  const out: (R | null)[] = [];
+  for (let i = 0; i < items.length; i += SEARCH_CONCURRENCY) {
+    const batch = await Promise.allSettled(items.slice(i, i + SEARCH_CONCURRENCY).map(fn));
+    out.push(...batch.map((r) => (r.status === 'fulfilled' ? r.value : null)));
+  }
+  return out;
+}
+
+/** Coordinates of a city, area or country. Venues go through searchPlace instead. */
+export async function geocodeCity(city: string): Promise<{ lat: number; lng: number } | null> {
   if (!MAPBOX_TOKEN) return null;
 
-  // Cache check — venue names are stable; avoid repeat Mapbox calls.
-  const cacheKey = `venue:${name}`;
+  const cacheKey = `city:${city}`;
   const cached = await getCachedGeocode(cacheKey);
   if (cached) return cached;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
   try {
-    const hasBias = biasLat != null && biasLng != null;
     const url =
-      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(name)}.json` +
-      `?access_token=${MAPBOX_TOKEN}&limit=1` +
-      (hasBias ? `&proximity=${biasLng},${biasLat}` : '');
+      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(city)}.json` +
+      // Without autocomplete=false, "Porto" finds Portugal and "Roma" finds Romania.
+      `?access_token=${MAPBOX_TOKEN}&limit=1&autocomplete=false&types=place,locality,neighborhood,district,region,country`;
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) return null;
     const json = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] } }[] };
@@ -187,20 +195,16 @@ export async function extractPlacesOnly(
   biasLng: number
 ): Promise<ExtractedPlace[]> {
   const raw = await extractPlacesFromMarkdown(markdown);
-  const settled = await Promise.allSettled(
-    raw.map(async (p): Promise<ExtractedPlace | null> => {
-      const coords = await geocodePlace(p.name, biasLat, biasLng);
-      if (!coords) return null;
-      const validTypes: PlaceType[] = ['food', 'sight', 'nightlife', 'shop', 'transport', 'accommodation'];
-      const type: PlaceType = validTypes.includes(p.type as PlaceType)
-        ? (p.type as PlaceType)
-        : 'sight';
-      return { name: p.name, day: p.day, type, context: p.context, ...coords };
-    })
-  );
-  return settled
-    .map((r) => (r.status === 'fulfilled' ? r.value : null))
-    .filter((p): p is ExtractedPlace => p !== null);
+  const located = await mapInBatches(raw, async (p): Promise<ExtractedPlace | null> => {
+    const coords = await searchPlace(p.name, { lat: biasLat, lng: biasLng });
+    if (!coords) return null;
+    const validTypes: PlaceType[] = ['food', 'sight', 'nightlife', 'shop', 'transport', 'accommodation'];
+    const type: PlaceType = validTypes.includes(p.type as PlaceType)
+      ? (p.type as PlaceType)
+      : 'sight';
+    return { name: p.name, day: p.day, type, context: p.context, ...coords };
+  });
+  return located.filter((p): p is ExtractedPlace => p !== null);
 }
 
 /**
@@ -263,6 +267,8 @@ export interface RawSocialPlace {
   name: string;
   /** City / area hint extracted from the caption — used for Mapbox proximity bias. */
   city?: string;
+  /** Country of that city. Only used to look the city up. */
+  country?: string;
   type: string;
   context: string;
   confidence: SocialConfidence;
@@ -283,12 +289,15 @@ export interface SocialCandidate {
 const SOCIAL_EXTRACTION_SYSTEM =
   `You are a place-extraction assistant. Extract every specifically named place from a social media caption. ` +
   `Only include places with a proper name (a specific restaurant, landmark, beach, hotel, neighbourhood, etc.) — ` +
-  `not vague descriptions like "a little café" or "some viewpoint". Return ONLY a JSON array, no prose, no markdown fences.`;
+  `not vague descriptions like "a little café" or "some viewpoint". ` +
+  `Leave out the city, neighbourhood, address or country that a listed place is in, and transport lines; ` +
+  `list a city or area only when it is itself what the post recommends. Return ONLY a JSON array, no prose, no markdown fences.`;
 
 const SOCIAL_EXTRACTION_USER = (caption: string) =>
   `Extract all named places from this social media caption. For each return:\n` +
   `- name: the exact place name (as written or clearly implied)\n` +
-  `- city: the city or area it's in (omit if unknown)\n` +
+  `- city: the city it's in, not the neighbourhood (omit if unknown)\n` +
+  `- country: the country that city is in (omit if unknown)\n` +
   `- type: one of "food" | "sight" | "nightlife" | "shop" | "accommodation" | "other"\n` +
   `- context: the phrase or sentence that mentions this place\n` +
   `- confidence: "high" (specific named venue) | "medium" (named neighbourhood/area) | "low" (only city implied)\n\n` +
@@ -317,7 +326,8 @@ export function parseRawSocialPlacesJson(raw: string): RawSocialPlace[] {
         const conf = rec.confidence;
         return {
           name: rec.name as string,
-          city: typeof rec.city === 'string' ? rec.city : undefined,
+          city: typeof rec.city === 'string' && rec.city.trim() ? rec.city.trim() : undefined,
+          country: typeof rec.country === 'string' && rec.country.trim() ? rec.country.trim() : undefined,
           type: rec.type as string,
           context: rec.context as string,
           confidence:
@@ -328,6 +338,12 @@ export function parseRawSocialPlacesJson(raw: string): RawSocialPlace[] {
     logger.warn({ sample: cleaned.slice(0, 200) }, 'SOCIAL_EXTRACT: JSON parse failed');
     return [];
   }
+}
+
+/** Drop bare cities when the post also names somewhere specific. Exported for unit testing. */
+export function onlySpecificPlaces(places: RawSocialPlace[]): RawSocialPlace[] {
+  const specific = places.filter((p) => p.confidence !== 'low');
+  return specific.length > 0 ? specific : places;
 }
 
 /** Call the LLM to extract raw place candidates from a social caption. */
@@ -348,65 +364,46 @@ async function extractRawSocialPlaces(caption: string): Promise<RawSocialPlace[]
 /**
  * Extract named places from a social caption and geocode each one.
  *
- * Uses the `city` field extracted by the LLM as a Mapbox proximity bias so
- * "Café Central" resolves to Vienna rather than some other city.
- * City geocodes are deduplicated within the call so a caption mentioning
- * the same city many times only fires one extra Mapbox request.
+ * Uses the city and country extracted by the LLM to search near the right
+ * city, so "Café Central" resolves to Vienna rather than some other city.
  *
- * Best-effort: places that fail to geocode are silently dropped.
+ * Best-effort: places the map search doesn't know are dropped.
  */
 export async function extractAndGeocodeSocialPlaces(
   caption: string
 ): Promise<SocialCandidate[]> {
   if (!caption.trim()) return [];
 
-  const rawPlaces = await extractRawSocialPlaces(caption);
+  const rawPlaces = onlySpecificPlaces(await extractRawSocialPlaces(caption));
   if (!rawPlaces.length) return [];
 
-  // Pre-geocode unique city names so we reuse coords across places in the same city.
-  const cityCoordCache = new Map<string, { lat: number; lng: number } | null>();
-  const uniqueCities = [...new Set(rawPlaces.map((p) => p.city).filter(Boolean) as string[])];
-  await Promise.all(
-    uniqueCities.map(async (city) => {
-      // Prefer the geocode cache; fall back to a fresh Mapbox call.
-      const cached = await getCachedGeocode(city).catch(() => null);
-      if (cached) { cityCoordCache.set(city, cached); return; }
-      const coords = await geocodePlace(city); // unbiased — it IS the city
-      cityCoordCache.set(city, coords);
-      if (coords) void setCachedGeocode(city, coords.lat, coords.lng);
-    })
-  );
+  // Look up each city once. The country keeps "Córdoba, Spain" out of Argentina.
+  const cityKey = (p: RawSocialPlace) => [p.city, p.country].filter(Boolean).join(', ');
+  const cityCoords = new Map<string, { lat: number; lng: number } | null>();
+  const uniqueCities = [...new Set(rawPlaces.map(cityKey).filter(Boolean))];
+  await Promise.all(uniqueCities.map(async (city) => cityCoords.set(city, await geocodeCity(city))));
 
-  const settled = await Promise.allSettled(
-    rawPlaces.map(async (p): Promise<SocialCandidate | null> => {
-      const cityCoords = p.city ? cityCoordCache.get(p.city) : undefined;
-      const coords = await geocodePlace(
-        p.name,
-        cityCoords?.lat,
-        cityCoords?.lng
-      );
-      if (!coords) return null;
+  const located = await mapInBatches(rawPlaces, async (p): Promise<SocialCandidate | null> => {
+    const coords = await searchPlace(p.name, cityCoords.get(cityKey(p)) ?? undefined);
+    if (!coords) return null;
 
-      const validTypes: PlaceType[] = [
-        'food', 'sight', 'nightlife', 'shop', 'transport', 'accommodation',
-      ];
-      const type: PlaceType = validTypes.includes(p.type as PlaceType)
-        ? (p.type as PlaceType)
-        : 'sight';
+    const validTypes: PlaceType[] = [
+      'food', 'sight', 'nightlife', 'shop', 'transport', 'accommodation',
+    ];
+    const type: PlaceType = validTypes.includes(p.type as PlaceType)
+      ? (p.type as PlaceType)
+      : 'sight';
 
-      return {
-        name: p.name,
-        lat: coords.lat,
-        lng: coords.lng,
-        type,
-        context: p.context,
-        confidence: p.confidence,
-        city: p.city,
-      };
-    })
-  );
+    return {
+      name: p.name,
+      lat: coords.lat,
+      lng: coords.lng,
+      type,
+      context: p.context,
+      confidence: p.confidence,
+      city: p.city,
+    };
+  });
 
-  return settled
-    .map((r) => (r.status === 'fulfilled' ? r.value : null))
-    .filter((c): c is SocialCandidate => c !== null);
+  return located.filter((c): c is SocialCandidate => c !== null);
 }

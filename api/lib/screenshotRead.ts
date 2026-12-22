@@ -46,16 +46,19 @@ export function isValidImageDataUrl(value: unknown): value is string {
 }
 
 const SYSTEM =
-  'You read screenshots of social media posts so a travel app can find the places in them. ' +
+  'You transcribe screenshots of social media posts and maps so a travel app can look for places in the text. ' +
   'Return ONLY a JSON object, no prose, no markdown fences.';
 
+// The model only copies text. Asking it to also decide whether the text names a
+// place made it return nothing for a plain "📍 BAR BASSO, Milano"; that decision
+// belongs to the place extractor.
 const USER =
-  'Read this screenshot. Return {"app": "instagram" | "tiktok" | "pinterest" | "other", ' +
+  'Transcribe this screenshot. Return {"app": "instagram" | "tiktok" | "pinterest" | "other", ' +
   '"author": the poster\'s handle without "@" or null, ' +
-  '"text": every piece of text that could name or locate a place: the location tag, the caption, ' +
-  'text written on the photo or video, place stickers, and any place names in visible comments}. ' +
-  'Copy names exactly as written. Leave out likes, follower counts, buttons and app menus. ' +
-  'If nothing names a place, return an empty "text".';
+  '"text": all the text in the post, one line per block: the location tag, the caption with its hashtags, ' +
+  'text written on the photo or video, stickers, titles, addresses, and visible comments}. ' +
+  'Copy names exactly as written. Leave out only the clock and status bar, like and follower counts, buttons and app menus. ' +
+  'Return an empty "text" only when the image has no other text at all.';
 
 /**
  * Parse the model's JSON. Returns null when it isn't a usable object.
@@ -81,7 +84,7 @@ export function parseScreenshotReading(raw: string): ScreenshotReading | null {
   }
 }
 
-/** Ask a vision model what the screenshot says. Throws on API failure. */
+/** Ask a vision model what the screenshot says. Throws on API failure or an unusable reply. */
 export async function readScreenshot(dataUrl: string): Promise<ScreenshotReading> {
   const model =
     process.env.OPENAI_VISION_MODEL || process.env.OPENAI_FALLBACK_MODEL || 'gpt-5.4-mini';
@@ -97,10 +100,14 @@ export async function readScreenshot(dataUrl: string): Promise<ScreenshotReading
         ],
       },
     ],
+    response_format: { type: 'json_object' },
     max_completion_tokens: 2000,
   });
   const raw = response.choices[0]?.message?.content?.trim() ?? '';
-  return parseScreenshotReading(raw) ?? { app: 'other', text: '' };
+  const reading = parseScreenshotReading(raw);
+  // Not "no places found": the person should be told to try again.
+  if (!reading) throw new Error('Screenshot reply was not usable JSON');
+  return reading;
 }
 
 const HANDLE_RE = /^[A-Za-z0-9._]{1,30}$/;

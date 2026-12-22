@@ -19,6 +19,7 @@
     "test:unit": "vitest run",
     "test:a11y": "playwright test -c playwright.a11y.config.ts",
     "eval": "tsx tests/evals/runner.ts",
+    "eval:screenshots": "tsx tests/evals/screenshots.ts",
     "plan": "node scripts/plan-status.mjs",
     "check:hex": "node scripts/check-hex.mjs"
   },

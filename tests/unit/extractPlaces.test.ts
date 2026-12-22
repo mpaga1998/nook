@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 // The OpenAI client is instantiated at module-level in extractPlaces.ts.
 // Mock it before any import so it does not throw for a missing API key.
@@ -9,7 +9,7 @@ vi.mock('openai', () => ({
   },
 }));
 
-import { parseRawPlacesJson } from '../../api/lib/extractPlaces.js';
+import { onlySpecificPlaces, parseRawPlacesJson, type RawSocialPlace } from '../../api/lib/extractPlaces.js';
 
 // ---------------------------------------------------------------------------
 // parseRawPlacesJson — pure JSON parsing
@@ -97,82 +97,17 @@ describe('parseRawPlacesJson', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// geocodePlace — no-token fast path
-//
-// MAPBOX_TOKEN is a module-level constant captured at import time.
-// vi.resetModules() must run BEFORE vi.stubEnv so that the dynamic import
-// picks up a fresh module with the stubbed value.
-// vi.mock('openai') is registered globally and survives module resets.
-// ---------------------------------------------------------------------------
-
-describe('geocodePlace — no MAPBOX_TOKEN', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
+describe('onlySpecificPlaces', () => {
+  const place = (name: string, confidence: RawSocialPlace['confidence']): RawSocialPlace => ({
+    name, confidence, type: 'sight', context: '',
   });
 
-  it('returns null immediately when MAPBOX_TOKEN is empty', async () => {
-    vi.resetModules();
-    vi.stubEnv('MAPBOX_TOKEN', '');
-
-    const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
-    expect(await geocodePlace('Colosseum', 41.89, 12.49)).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// geocodePlace — fetch failure paths
-// ---------------------------------------------------------------------------
-
-describe('geocodePlace — fetch failures', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
+  it('drops the city when a venue is named', () => {
+    const places = [place('Milano', 'low'), place('Bar Basso', 'high')];
+    expect(onlySpecificPlaces(places).map((p) => p.name)).toEqual(['Bar Basso']);
   });
 
-  it('returns null when fetch throws (network error)', async () => {
-    vi.resetModules();
-    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')));
-
-    const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
-    expect(await geocodePlace('Colosseum', 41.89, 12.49)).toBeNull();
-  });
-
-  it('returns null when Mapbox returns a non-OK response', async () => {
-    vi.resetModules();
-    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
-
-    const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
-    expect(await geocodePlace('Colosseum', 41.89, 12.49)).toBeNull();
-  });
-
-  it('returns null when Mapbox returns no features', async () => {
-    vi.resetModules();
-    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ features: [] }),
-    }));
-
-    const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
-    expect(await geocodePlace('Completely Unknown Place XYZ', 0, 0)).toBeNull();
-  });
-
-  it('returns coordinates when Mapbox returns a valid feature', async () => {
-    vi.resetModules();
-    vi.stubEnv('MAPBOX_TOKEN', 'fake-token');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        features: [{ geometry: { coordinates: [12.4924, 41.8902] } }],
-      }),
-    }));
-
-    const { geocodePlace } = await import('../../api/lib/extractPlaces.js');
-    const result = await geocodePlace('Colosseum', 41.89, 12.49);
-    expect(result).toEqual({ lat: 41.8902, lng: 12.4924 });
+  it('keeps the city when it is all there is', () => {
+    expect(onlySpecificPlaces([place('Milano', 'low')])).toHaveLength(1);
   });
 });
