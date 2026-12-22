@@ -23,7 +23,7 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. The app
 - \`summary\`: at most 2 sentences about this trip. \`tips\`: at most 4, one line each: what could go wrong, one swap for rain or a closure, a local habit.
 - \`days\`: one entry for every day in the user message, in order. Each has 5–8 timed items (\`stop\`, \`meal\`, \`transport\`) in time order, plus the hops between them.
 - \`stop\`: one named place. \`name\` is only its name; "Arrive at" or "Check in at" goes in \`lead\`. \`why\`: 15 words or fewer on why it is worth the time.
-- \`meal\`: breakfast before 11:00, lunch 11:30–15:30, dinner 18:00–22:00, each at most once a day. \`pick\` is your choice, \`second\` another real place in the same town at another price. \`why\` is a few words: the dish, the mood. Leave out a meal the traveler isn't there for. Food tours, markets and cooking classes are stops.
+- \`meal\`: breakfast before 11:00, lunch 11:30–15:30, dinner 18:00–22:00, each at most once a day. \`pick\` is your choice, \`second\` another real place in the same town at another price. \`why\` is a few words: the dish, the mood. Leave out a meal that would fall outside these times or while they are on a ride. Food tours, markets and cooking classes are stops.
 - \`transport\`: every ride between two towns, and to or from an airport outside town. A journey with a change is one item per ride. \`mode\` is what they ride: an airport train is \`train\`. Name the station, port or airport at both ends.
 - \`hop\`: getting around inside a town, only when it takes 10 minutes or more ("tram", line "28", 15 minutes).
 - Times are 24-hour "HH:MM". Prices are plain numbers per person in the trip's currency; fill in those you know. In text, write dates as "September 10".
@@ -36,7 +36,8 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. The app
 - Nothing overlaps. The item after a ride starts no earlier than its departure plus its \`minutes\`; a meal starts when the stop before it is over. Allow for the way to the station and for waiting.
 - A day trip has a ride out and a ride back, on a full day in the middle, home by early evening. None on the day they arrive or leave.
 - Day 1 opens with a \`hub\` stop, lead "Arrive at", at the airport or station, then the ride into town. The journeys to the first town and home are not in the plan.
-- The last day ends with a \`hub\` stop, lead "Depart from", in the departure town, at the departure time in the user message. They reach an airport 2 hours before a flight and a station or port 30 minutes before, on every day of the trip.
+- The last day ends with a \`hub\` stop, lead "Depart from", in the departure town, at the departure time in the user message.
+- Before every flight, on any day, there is a \`transport\` item to the airport that arrives at least 2 hours before take-off. Work back from the flight and drop what no longer fits. For a train, bus or ferry, be there 30 minutes before.
 - Travel days are light, with simple meals nearby. If they leave in the afternoon or at night, the last day still has 2 or 3 things to do close to where they depart.
 - Dates, arrival and departure are fixed. Check opening days against the weekday.
 - Stay in one part of town at a time instead of crossing it back and forth.

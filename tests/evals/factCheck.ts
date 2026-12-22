@@ -53,7 +53,7 @@ const ALIASES: Record<string, string> = {
   marrakesh: 'Marrakech', fez: 'Fes', fira: 'Santorini', thira: 'Santorini', 'aguas calientes': 'Machu Picchu',
   'machu picchu pueblo': 'Machu Picchu', cdmx: 'Mexico City', cuzco: 'Cusco', 'oaxaca city': 'Oaxaca',
   'oaxaca de juarez': 'Oaxaca', 'hvar town': 'Hvar', 'korcula town': 'Korcula', praha: 'Prague', 'santorini island': 'Santorini',
-  'naxos town': 'Naxos', chora: 'Naxos',
+  'naxos town': 'Naxos', chora: 'Naxos', 'vatican city': 'Rome',
 };
 
 /** One spelling per town: "Kraków" and "Krakow, Poland" are both "Krakow". */
@@ -143,8 +143,11 @@ function findLeg(a: string, b: string): { leg: Leg; back: boolean } | undefined 
 const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
+/** Malpensa is 40 km from Milan, and Kansai airport 38 km from Osaka. */
+const AIRPORT_KM = 50;
+
 /** Real, but missing from Mapbox under this name. */
-const MAPBOX_MISSES = new Set(['fortica fortress|hvar', 'museo de arte popular|mexico city']);
+const MAPBOX_MISSES = new Set(['fortica fortress|hvar', 'museo de arte popular|mexico city', 'praia dos estudantes|lagos']);
 
 export function checkFacts(input: TripInput, markdown: string, lookups: Lookups): Issue[] {
   const issues: Issue[] = [];
@@ -315,13 +318,13 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // --- Venues that only exist somewhere else
     for (const v of stop.venues) {
       const asked = wished.some((w) => plain(v.name).toLowerCase().includes(w) || w.includes(plain(v.name).toLowerCase()));
-      if (!asked && !LEGS.some((l) => l.between.includes(townName(v.name))) && !countries.includes(townName(v.city)) && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
+      if (!asked && !/^your /i.test(v.name) && !LEGS.some((l) => l.between.includes(townName(v.name))) && !countries.includes(townName(v.city)) && !MAPBOX_MISSES.has(venueKey(v)) && lookups.venues.get(venueKey(v)) === 'elsewhere') add('wrong town', stop, `${v.name} is not in ${v.city}`);
     }
   });
 
   const last = stops[stops.length - 1];
   if (last) {
-    if (!near(here, requested[requested.length - 1])) {
+    if (!near(here, requested[requested.length - 1], /\bairport\b/i.test(last.text) ? AIRPORT_KM : SAME_TOWN_KM)) {
       add('impossible day', last, `ends in ${here}, not ${requested[requested.length - 1]}`);
     }
     for (const town of requested) {
