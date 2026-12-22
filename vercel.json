@@ -16,6 +16,16 @@
     },
     "api/push/send.ts": {
       "maxDuration": 15
+    },
+    "api/schedules/keep-awake.ts": {
+      "maxDuration": 30,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "keep-database-awake": {
+      "schedule": "0 */6 * * *",
+      "function": "api/schedules/keep-awake"
     }
   },
   "rewrites": [
