@@ -54,7 +54,7 @@ export function nameMatch(wanted: string, candidate: string): number {
   return found / want.length - Math.min(0.2, extra * 0.04);
 }
 
-function distanceKm(a: LatLng, b: LatLng): number {
+export function distanceKm(a: LatLng, b: LatLng): number {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +

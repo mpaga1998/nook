@@ -83,6 +83,7 @@ need `npm run dev` (run `vercel link` once first).
 | `npx supabase test db` | pgTAP RLS tests in `supabase/tests/` | local Supabase running |
 | `npm run test:e2e` | Playwright smoke against `PLAYWRIGHT_BASE_URL` or local Vite | signed-in tier needs `NOOK_E2E_EMAIL` / `NOOK_E2E_PASSWORD` |
 | `npm run eval` | Itinerary quality evals (calls the LLM) | `OPENAI_API_KEY` |
+| `npm run eval:facts` | Plans 20 trips and counts wrong times, wrong towns and impossible days (about $0.40); `-- --from eval-facts` rescores them for free | `OPENAI_API_KEY`, `VITE_MAPBOX_TOKEN` |
 
 > **Previews and prod share one database.** Vercel preview deployments point at the
 > production Supabase project. Never run destructive tests (deleting accounts, pins or
