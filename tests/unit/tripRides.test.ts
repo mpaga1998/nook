@@ -61,6 +61,13 @@ describe('matchRides', () => {
     expect(order({ ...found, items: [...found.items, dinner], sleepIn: 'Krakow' })).toEqual([]);
   });
 
+  it('moves the arrival at the station to when the ride gets there', async () => {
+    const hub = (lead: string) => ({ type: 'stop', time: '15:02', lead, name: 'Kraków Główny', town: 'Krakow', kind: 'hub', why: '' }) as TripItem;
+    const time = async (lead: string) => (await matchRides(day(ride('08:50'), hub(lead)), at)).day.items[1];
+    expect(await time('Arrive at')).toMatchObject({ time: '16:02' });
+    expect(await time('Depart from')).toMatchObject({ time: '15:02' });
+  });
+
   it('checks a ride from the airport against rides that call there', async () => {
     const from = { name: 'Berlin Airport', town: 'Berlin' };
     const [file] = table(...THREE);

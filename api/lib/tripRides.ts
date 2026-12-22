@@ -1,7 +1,7 @@
 /** Gives the planner real departures, and checks the rides it plans against them. */
 import { distanceKm, type LatLng } from './placeMatch.js';
 import { clock, plain, townOf, type Positions, type Problem } from './tripChecks.js';
-import { dateOfDay, type TransportItem, type TripDay } from './tripPlan.js';
+import { clockMinutes, dateOfDay, type TransportItem, type TripDay, type TripItem } from './tripPlan.js';
 import { directRides, journeys, timetablesFor, type Journey, type Ride, type RideMode } from './timetables.js';
 import type { TripInput } from './types.js';
 
@@ -90,6 +90,17 @@ const withRide = (item: TransportItem, ride: Ride): TransportItem => ({
   from: { ...item.from, name: ride.from }, to: { ...item.to, name: ride.to },
 });
 
+/** "Arrive at Seville bus station" comes when the ride does. The model forgets that clocks differ. */
+function withArrivals(items: TripItem[]): TripItem[] {
+  return items.map((item, i) => {
+    if (item.type !== 'stop' || item.kind !== 'hub' || /depart|leave/i.test(item.lead ?? '')) return item;
+    const ride = items[i - 1];
+    if (ride?.type !== 'transport' || ride.timing !== 'checked' || ride.to.town !== item.town) return item;
+    const arrives = minutesOf(ride.time) + clockMinutes(ride)!;
+    return arrives < 24 * 60 && minutesOf(item.time) < arrives ? { ...item, time: clock(arrives) } : item;
+  });
+}
+
 /**
  * Puts the real departure in place of each planned ride that comes close to
  * one, and reports a ride at a time when nothing leaves. A ride the timetables
@@ -133,5 +144,5 @@ export async function matchRides(day: TripDay, at: Positions): Promise<{ day: Tr
     }
     return item;
   });
-  return { day: { ...day, items }, problems };
+  return { day: { ...day, items: withArrivals(items) }, problems };
 }
