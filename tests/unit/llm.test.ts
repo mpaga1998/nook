@@ -69,8 +69,16 @@ describe('OpenAI thinking', () => {
     openaiCreate.mockResolvedValue((async function* () {})());
     await run();
     const { reasoning_effort, temperature, max_completion_tokens } = openaiCreate.mock.calls[0][0];
+    expect(openaiCreate.mock.calls[0][0]).not.toHaveProperty('service_tier');
     expect(JSON.parse(JSON.stringify({ reasoning_effort, temperature, max_completion_tokens }))).toEqual(wanted);
   });
+});
+
+it('asks for the fast tier only when it is switched on', async () => {
+  vi.stubEnv('OPENAI_SERVICE_TIER', 'fast');
+  openaiCreate.mockResolvedValue((async function* () {})());
+  await run();
+  expect(openaiCreate.mock.calls[0][0].service_tier).toBe('fast');
 });
 
 describe('streamCompletion backup', () => {

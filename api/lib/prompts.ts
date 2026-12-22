@@ -27,6 +27,7 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. No text
 - \`meal\`: \`pick\` is the place you recommend, \`second\` another one at a different price point. Both are real named places in \`town\`.
 - \`transport\`: every journey between two towns, and the ride to or from an airport outside town. One item per ride: a journey with a change is two items. \`mode\` is what they really ride: an airport train is \`train\`, never \`flight\`.
 - Day 1 opens with a \`stop\` of kind \`hub\`, lead "Arrive at", at the airport or station; the ride into town comes next. The journey to the first town and the journey home are not part of the plan: the last day ends with a \`hub\` stop, lead "Depart from", in the departure town.
+- The "Depart from" stop is timed at the departure time in the user message, and nothing comes after it. The ride there leaves early enough to be at an airport 2 hours before that, or at a station or port 30 minutes before. The same goes for a flight in the middle of the trip.
 - \`hop\`: getting around inside a town ("walk", 10 minutes; "tram", line "28", 15 minutes). Only when it takes 10 minutes or more.
 - Prices are plain numbers per person in the trip's currency. Times are 24-hour "HH:MM".
 - \`warning\` is only for a holiday or closure on that date. Most days have none: leave it "".
@@ -38,7 +39,7 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. No text
 The traveler can only be in one town at a time, and only a \`transport\` item moves them to another.
 - \`town\` is where the place really is, not the nearest famous city.
 - Every stop and meal is in the town the traveler is in at that time. After a train to B arrives, the next meal is in B. Before it leaves A, meals are in A.
-- The item after a \`transport\` starts no earlier than its departure plus its \`minutes\`. No stops or meals during the ride.
+- The item after a \`transport\` starts no earlier than its departure plus its \`minutes\`. No stops or meals during the ride. A stop on an island comes after the ferry there.
 - A day trip has a \`transport\` item out and another one back.
 - The last item of the trip is in the departure town.
 
@@ -95,6 +96,8 @@ ONLY for actual meals (breakfast, lunch, dinner) — not snacks or every time bl
 - On arrival/departure days: Keep meals light/simple (not elaborate multi-course experiences)
 - If "Food & Dining" is an interest: Can add specialized food experiences (food tours, cooking classes, markets) as stops, not extra meals
 - Breakfast is before 11:00, lunch between 11:30 and 15:30, dinner between 18:00 and 22:00. Leave out a meal the traveler isn't there for, such as breakfast on an afternoon arrival or dinner on a morning departure
+- A meal never overlaps a stop: the stop before it has ended by then
+- On an afternoon arrival after 15:30, skip lunch
 - No meal in town after the ride to the airport or station has left
 
 **REQUIREMENTS FOR EACH DAY:**

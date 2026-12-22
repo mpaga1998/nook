@@ -42,3 +42,6 @@ export function openaiEffort(): Effort {
   const wanted = process.env.OPENAI_REASONING_EFFORT?.trim();
   return wanted === 'low' || wanted === 'medium' || wanted === 'high' ? wanted : 'none';
 }
+
+/** OPENAI_SERVICE_TIER=fast pays OpenAI more per token for quicker answers. */
+export const openaiTier = (): 'fast' | undefined => (process.env.OPENAI_SERVICE_TIER?.trim() === 'fast' ? 'fast' : undefined);
