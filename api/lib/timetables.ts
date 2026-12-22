@@ -92,8 +92,21 @@ export async function timetablesFor(points: LatLng[]): Promise<Timetable[]> {
   return loaded;
 }
 
+/** Short names in the files for trains that people know by another one. */
+const KNOWN_AS: Record<string, string> = { THA: 'Eurostar', TGD: 'TGV', ES: 'European Sleeper', NJ: 'Nightjet', 'SNCF VOYAGEURS': 'SNCF' };
+
+/** What a traveler would call it. "FRPNO -> NLAMA 9351" and "651A" are codes only the company knows. */
+function lineName(mode: RideMode, company: string, name: string): string {
+  const by = KNOWN_AS[company] ?? company.replace(/-eu$/, '');
+  const line = name.replace(/\(.*?\)/g, ' ').replace(/\S+ -> \S+/, ' ').replace(/^(\S+) \1\b/, '$1').replace(/\s+/g, ' ').trim();
+  if (!line || (mode === 'train' && /^\d{1,3}[A-Z]?$/.test(line))) return by;
+  // A bus line is only a number, and a ticket is only good with one company.
+  return /^\d/.test(line) || (mode === 'bus' && !line.toLowerCase().includes(by.toLowerCase())) ? `${by} ${line}` : KNOWN_AS[line] ?? line;
+}
+
 /** "MADRID-PUERTA DE ATOCHA" is written as "Madrid-Puerta de Atocha". */
-function tidy(name: string): string {
+function tidy(raw: string): string {
+  const name = raw.replace(/^S\+U /, '');
   if (name !== name.toUpperCase()) return name;
   return name.toLowerCase().replace(/(^|[^\p{L}])(\p{L}+)/gu, (_, before: string, word: string) =>
     before + (before && /^(de|do|da|del|la|sur|a|le|les|et)$/.test(word) ? word : word[0].toUpperCase() + word.slice(1)));
@@ -125,8 +138,6 @@ function ridesAlong(table: Timetable, p: number, from: number, to: number, date:
   const [a, b] = [table.stops[calls[from * 4]], table.stops[calls[to * 4]]];
   const [out, back] = [calls[from * 4 + 2], calls[to * 4 + 1]];
   const today = weekdayOf(date);
-  // A bus line is only a number, and a ticket is only good with one company.
-  const lineOf = (name: string) => (!name ? by : mode === 'bus' && !name.toLowerCase().includes(by.toLowerCase()) ? `${by} ${name}` : name);
   const rides: Ride[] = [];
   for (const [start, week, name] of runs) {
     // A night train that started yesterday can still pick someone up today.
@@ -134,7 +145,7 @@ function ridesAlong(table: Timetable, p: number, from: number, to: number, date:
       const leaves = start + out + (a[3] ?? 0) - ago * DAY;
       if (leaves < 0 || leaves >= until || !(week & (1 << ((today - ago + 7) % 7)))) continue;
       rides.push({
-        mode, line: lineOf(name), from: tidy(a[0]), to: tidy(b[0]), leaves,
+        mode, line: lineName(mode, by, name), from: tidy(a[0]), to: tidy(b[0]), leaves,
         arrives: start + back + (b[3] ?? 0) - ago * DAY, minutes: back - out, checked: table.checked,
       });
     }
@@ -154,16 +165,29 @@ function withoutDoubles(rides: Ride[]): Ride[] {
   return kept;
 }
 
+/** Fewer than this, and what is less convenient is worth knowing too. */
+const ENOUGH = 3;
+/** The rides that fit best for each way to travel, or all of them when only a few do. */
+const preferring = <T>(list: T[], modeOf: (x: T) => RideMode, fits: (x: T) => boolean): T[] => (['train', 'bus', 'ferry'] as const).flatMap((mode) => {
+  const all = list.filter((x) => modeOf(x) === mode);
+  const good = all.filter(fits);
+  return good.length >= ENOUGH ? good : all;
+});
+const CENTRAL_KM = 7;
+
 /** Every ride without a change on this date, by departure. */
 export function directRides(tables: Timetable[], from: LatLng, to: LatLng, date: string): Ride[] {
-  return withoutDoubles(tables.flatMap((table) => {
+  const found = tables.flatMap((table) => {
     const ends = pathsNear(table, to);
     return [...pathsNear(table, from)].flatMap(([path, starts]) => {
       const start = starts.find((s) => canGetOn(table, path, s.place));
       const end = start && ends.get(path)?.find((e) => e.place > start.place && canGetOff(table, path, e.place));
-      return start && end ? ridesAlong(table, path, start.place, end.place, date) : [];
+      if (!start || !end) return [];
+      const far = Math.max(start.km, end.km);
+      return ridesAlong(table, path, start.place, end.place, date).map((ride) => ({ ride, far }));
     });
-  }));
+  });
+  return withoutDoubles(preferring(found, (f) => f.ride.mode, (f) => f.far <= CENTRAL_KM).map((f) => f.ride));
 }
 
 const MIN_CHANGE = 10;
@@ -224,13 +248,16 @@ function withOneChange(tables: Timetable[], from: LatLng, to: LatLng, date: stri
   return found;
 }
 
-/** Fewer direct rides than this, and journeys with a change are worth knowing. */
-const ENOUGH = 3;
-
 /** The sensible ways to go on this date: no journey that leaves earlier and arrives later than another. */
 export function journeys(tables: Timetable[], from: LatLng, to: LatLng, date: string): Journey[] {
-  const direct = directRides(tables, from, to, date).map((r): Journey => ({ rides: [r], leaves: r.leaves, arrives: r.arrives }));
-  const changing = direct.filter((j) => j.rides[0].mode !== 'bus').length < ENOUGH ? withOneChange(tables, from, to, date) : [];
+  const rides = directRides(tables, from, to, date);
+  const quickest = new Map<RideMode, number>();
+  for (const r of rides) quickest.set(r.mode, Math.min(r.minutes, quickest.get(r.mode) ?? Infinity));
+  // Not the train that stops everywhere, when there are faster ones.
+  const direct = preferring(rides, (r) => r.mode, (r) => r.minutes <= quickest.get(r.mode)! * 1.25 + 10).map((r): Journey => ({ rides: [r], leaves: r.leaves, arrives: r.arrives }));
+  const changing = direct.filter((j) => j.rides[0].mode !== 'bus').length < ENOUGH ? withOneChange(tables, from, to, date)
+    // Nobody wants to change in the middle of the night, or to a bus when there is a direct one.
+    .filter((j) => j.rides[1].leaves % DAY >= 5 * 60 && (direct.length < ENOUGH || j.rides.every((r) => r.mode !== 'bus'))) : [];
   const all = [...direct, ...changing];
   const length = (j: Journey) => j.arrives - j.leaves;
   const fastest = Math.min(...all.map(length));

@@ -45,7 +45,7 @@ describe('matchRides', () => {
 
   it('stays silent when it knows too little', async () => {
     timetablesFor.mockResolvedValue(table([530, DAILY, 'EC 43']));
-    const items = [ride('13:00'), ride('08:50', { mode: 'bus' }), ride('08:50', { mode: 'car' }), ride('08:50', { from: { name: 'Berlin Airport', town: 'Berlin' } }), ride('08:50', { to: { name: 'X', town: 'Nowhere' } })];
+    const items = [ride('13:00'), ride('08:30'), ride('08:50', { minutes: 200 }), ride('08:50', { mode: 'bus' }), ride('08:50', { mode: 'car' }), ride('08:50', { from: { name: 'Berlin Airport', town: 'Berlin' } }), ride('08:50', { to: { name: 'X', town: 'Nowhere' } })];
     expect(await matchRides(day(...items), at)).toEqual({ day: day(...items), problems: [] });
   });
 
@@ -61,10 +61,15 @@ describe('realDepartures', () => {
   const known = new Map([['Berlin, Germany', BERLIN], ['Krakow, Poland', KRAKOW]]);
 
   it('lists them with the days they run on', async () => {
-    timetablesFor.mockResolvedValue(table([530, DAILY, 'EC 43'], [770, 16, 'EC 45'], [1010, 64, 'EC 47']));
+    timetablesFor.mockResolvedValue(table(...THREE, [800, 16, 'EC 99'], [1100, 64, 'EC 11']));
     const text = await realDepartures(trip, known);
-    expect(text).toContain('- Berlin to Krakow:\n  - 08:50–16:02 train EC 43, Berlin Hbf to Kraków Główny, 432 minutes\n  - 12:50–20:02 train EC 45, Berlin Hbf to Kraków Główny, 432 minutes (only Fri)');
-    expect(text).not.toContain('EC 47');
+    expect(text).toContain('- Berlin to Krakow:\n  - 08:50–16:02 train EC 43, Berlin Hbf to Kraków Główny, 432 minutes\n  - 12:50–20:02 train EC 45, Berlin Hbf to Kraków Główny, 432 minutes\n  - 13:20–20:32 train EC 99, Berlin Hbf to Kraków Główny, 432 minutes (only Fri)');
+    expect(text).not.toContain('EC 11');
+  });
+
+  it('says when it does not know every train', async () => {
+    timetablesFor.mockResolvedValue(table([530, DAILY, 'NJ 1']));
+    expect(await realDepartures(trip, known)).toContain("Berlin to Krakow (we don't know every train here");
   });
 
   it('is empty without timetables or without legs', async () => {

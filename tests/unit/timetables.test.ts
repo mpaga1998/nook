@@ -52,9 +52,14 @@ describe('directRides', () => {
   });
 
   it('names the company of a bus, and writes names in capitals normally', () => {
-    const tables = open({ ...train([1, 0, 0, 0, 3, 420, 420, 0], [[at(8), DAILY, '815']]), mode: 'bus', by: 'FlixBus' });
+    const tables = open({ ...train([1, 0, 0, 0, 3, 420, 420, 0], [[at(8), DAILY, '815']]), mode: 'bus', by: 'FlixBus-eu' });
     expect(directRides(tables, BERLIN, KRAKOW, FRIDAY)).toMatchObject([{ line: 'FlixBus 815', from: 'Berlin Sud' }]);
   });
+});
+
+it('drops the codes only the company knows', () => {
+  const lines = (name: string) => directRides(open(train(DIRECT, [[at(8), DAILY, name]])), BERLIN, KRAKOW, FRIDAY)[0].line;
+  expect(['FRPNO -> NLAMA 9351', '651A', 'R R (HL 9661)', 'IC 59 Galicja (Px51)', ''].map(lines)).toEqual(['PKP 9351', 'PKP', 'R', 'IC 59 Galicja', 'PKP']);
 });
 
 describe('journeys', () => {

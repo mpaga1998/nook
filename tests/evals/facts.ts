@@ -17,6 +17,7 @@ import { distanceKm, nameMatch, type LatLng, type SearchFeature } from '../../ap
 import type { GenerationResult } from '../../api/lib/openai.js';
 import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays } from '../../api/lib/tripChecks.js';
 import { placeChecker } from '../../api/lib/placeCheck.js';
+import { matchRides } from '../../api/lib/tripRides.js';
 import { townFinder } from '../../api/lib/tripTowns.js';
 import { readPlan, type TripPlan } from '../../api/lib/tripPlan.js';
 import { tripDays } from '../../api/lib/itineraryBudget.js';
@@ -179,6 +180,7 @@ async function ownChecks(input: TripInput, plan: TripPlan): Promise<{ left: stri
   for (const day of plan.days) {
     if (day.items.length === 0) { left.push(`day ${day.day}: empty`); state = { ...state, here: undefined, freeAt: 0 }; continue; }
     const at = await findTowns(townsIn(day));
+    left.push(...(await matchRides(day, at)).problems.map((p) => `day ${day.day}: ${p.fix}`));
     unreal.push(...(await checkPlaces(day, at)).problems.map((p) => `day ${day.day}: ${p.fix}`));
     const { problems, after } = checkOrder(trimStays(day.day === plan.days.length ? leaveInTime(day, input) : day), state, input, at, { lastDay: plan.days.length });
     left.push(...problems.filter(isSerious).map((p) => `day ${day.day}: ${p.fix}`));
@@ -189,6 +191,8 @@ async function ownChecks(input: TripInput, plan: TripPlan): Promise<{ left: stri
 
 interface Result {
   id: string;
+  /** Trains, buses and ferries between towns. */
+  rides: string[];
   /** From ownChecks(). */
   left: string[];
   /** Places in a launch city that neither source knows. */
@@ -227,13 +231,15 @@ async function run(id: string, input: TripInput, file: string, saved?: string): 
   }
   const seconds = (Date.now() - start) / 1000;
   if (!saved) writeFileSync(join(out, `${file}.md`), markdown);
-  if (error) return { id: file, seconds, error, left: [], unreal: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
+  if (error) return { id: file, seconds, error, left: [], unreal: [], rides: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
 
   const lookups = await lookUp(input, markdown);
   const venues = venuesOf(markdown);
   return {
     id: file, seconds, ...form,
     ...(trip ? await ownChecks(input, trip) : { left: [], unreal: [] }),
+    rides: (trip?.days ?? []).flatMap((d) => d.items.flatMap((i) => (i.type === 'transport' && i.mode !== 'flight' && i.mode !== 'car' && i.from.town !== i.to.town
+      ? [`${i.timing} day ${d.day} ${i.time} ${i.mode} ${i.line ?? ''} ${i.from.name} (${i.from.town}) to ${i.to.name} (${i.to.town}), ${i.minutes} min`] : []))),
     issues: checkFacts(input, markdown, lookups),
     venues: venues.length,
     unconfirmed: venues.filter((v) => lookups.venues.get(venueKey(v)) === 'unknown').map((v) => `${v.name} (${v.city})`),
@@ -269,6 +275,7 @@ for (const r of planned) {
   console.log(`\n${r.id}: ${mistakes(r).length} mistakes`);
   for (const i of r.issues) console.log(`  day ${i.day} [${i.kind}] ${i.what}\n      > ${i.line.slice(0, 170)}`);
   for (const u of r.unreal) console.log(`  place not found: ${u}`);
+  for (const ride of r.rides) console.log(`  ride: ${ride}`);
   for (const l of r.left) console.log(`  own check: ${l}`);
   if (r.unplacedTowns.length > 0) console.log(`  towns not found: ${r.unplacedTowns.join(', ')}`);
 }
@@ -281,6 +288,8 @@ for (const kind of MISTAKES) {
 }
 console.log(`Trips the planner's own checks pass: ${planned.filter((r) => r.left.length === 0).length} of ${results.length}, ${sum((r) => r.left.length)} problems left`);
 console.log(`Launch city places that can't be found: ${sum((r) => r.unreal.length)} in ${planned.filter((r) => r.unreal.length > 0).length} trips`);
+const checked = (r: Result) => r.rides.filter((x) => x.startsWith('checked')).length;
+console.log(`Rides between towns from a timetable: ${sum(checked)} of ${sum((r) => r.rides.length)}`);
 console.log(`Repeated sights (not counted): ${sum((r) => r.issues.length - mistakes(r).length)}`);
 console.log(`Venues Mapbox couldn't confirm (not counted): ${sum((r) => r.unconfirmed.length)} of ${sum((r) => r.venues)}`);
 if (!saved) {

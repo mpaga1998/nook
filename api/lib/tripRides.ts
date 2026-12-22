@@ -13,7 +13,12 @@ const SHOWN: Record<RideMode, number> = { train: 8, bus: 4, ferry: 6 };
 const SNAP_MINUTES = 45;
 /** With fewer rides a day our file may only have the night train, and not the hourly local one. */
 const MIN_RIDES = 3;
+/** So then it only counts as the planned ride when it leaves about then and takes about as long. */
+const SURE_MINUTES = 10;
+const SURE_SHARE = 0.25;
 const MEAL_MINUTES = 25;
+/** Nobody plans to leave between midnight and this. */
+const EARLIEST = 5 * 60;
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const isAirport = (name: string) => /\b(airport|aeroporto|aeropuerto|aeroport|flughafen)\b/i.test(plain(name));
@@ -29,7 +34,8 @@ function spread<T>(list: T[], most: number): T[] {
 function legLines(byDay: Map<string, Journey[]>): string[] {
   const all = new Map<string, { journey: Journey; days: string[] }>();
   for (const [day, list] of byDay) {
-    for (const journey of list) {
+    const awake = list.filter((j) => j.leaves >= EARLIEST);
+    for (const journey of awake.length > 0 ? awake : list) {
       const text = journey.rides.map(rideText).join(', then ');
       const known = all.get(text) ?? { journey, days: [] };
       known.days.push(day);
@@ -61,8 +67,12 @@ export async function realDepartures(trip: TripInput, known: Map<string, LatLng>
   places.slice(1).forEach((place, i) => {
     const [from, to] = [known.get(places[i]), known.get(place)];
     if (!from || !to || distanceKm(from, to) < MIN_KM) return;
-    const lines = legLines(new Map([...dates].map(([day, date]) => [day, journeys(tables, from, to, date)])));
-    if (lines.length > 0) legs.set(`- ${townOf(places[i])} to ${townOf(place)}:`, lines);
+    const byDay = new Map([...dates].map(([day, date]) => [day, journeys(tables, from, to, date)]));
+    const lines = legLines(byDay);
+    // Italy's trains, for one, are in none of the files.
+    const trains = Math.max(...[...byDay.values()].map((list) => list.filter((j) => j.rides.every((r) => r.mode === 'train')).length));
+    const note = trains < MIN_RIDES ? ' (we don\'t know every train here: if a train or ferry is the usual way, plan that with your best estimate)' : '';
+    if (lines.length > 0) legs.set(`- ${townOf(places[i])} to ${townOf(place)}${note}:`, lines);
   });
   if (legs.size === 0) return '';
   return [
@@ -102,7 +112,9 @@ export async function matchRides(day: TripDay, at: Positions): Promise<{ day: Tr
     const off = (r: Ride) => (r.leaves >= planned ? r.leaves - planned : (planned - r.leaves) * 1.5);
     const byDistance = [...rides].sort((a, b) => off(a) - off(b));
     const [best] = byDistance;
-    if (best && off(best) <= SNAP_MINUTES) {
+    const sure = best && (rides.length >= MIN_RIDES || (off(best) <= SURE_MINUTES
+      && Math.abs(best.minutes - (item.minutes ?? best.minutes)) <= best.minutes * SURE_SHARE));
+    if (sure && off(best) <= SNAP_MINUTES) {
       const before = day.items.slice(0, i).reverse().find((b) => b.type !== 'hop');
       if (before?.type === 'meal' && !nextDay && best.leaves < minutesOf(before.time) + MEAL_MINUTES) {
         problems.push({ fix: `${before.meal} at ${before.time} leaves no time for the ${item.mode} at ${clock(best.leaves)}: move it or leave it out` });

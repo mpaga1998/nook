@@ -156,7 +156,7 @@ function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string
           {item.note && <p className="m-0 text-[13px]">{item.note}</p>}
           <p className={`m-0 mt-1 flex items-center gap-1 text-[13px] font-medium ${item.timing === 'checked' ? 'text-muted' : 'text-peach-800'}`}>
             <Clock size={14} className="shrink-0" aria-hidden="true" />
-            {item.timing === 'checked' ? `From the ${timetableOf(item)}.` : 'Estimated. Check before you go.'}
+            {item.timing === 'checked' ? `${capital(timetableOf(item))}. Check for changes.` : 'Estimated. Check before you go.'}
           </p>
         </div>
       </Row>
