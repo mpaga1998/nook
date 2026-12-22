@@ -86,6 +86,22 @@ it.each([
   expect(openaiCreate.mock.calls[0][0].service_tier).toBe(tier);
 });
 
+it.each([
+  ['gemini', { model: 'gemini-3.5-flash-lite', reasoning_effort: 'minimal', max_tokens: 8100 }, 'json_schema'],
+  ['deepseek', { model: 'deepseek-flash', reasoning_effort: 'none', max_tokens: 100 }, 'json_object'],
+  ['meta', { model: 'muse-ember-1.1', reasoning_effort: 'minimal', max_completion_tokens: 8100 }, 'json_schema'],
+])('asks %s in the way it understands', async (provider, wanted, format) => {
+  vi.stubEnv('LLM_PROVIDER', provider);
+  openaiCreate.mockResolvedValue((async function* () { yield { choices: [{ delta: { content: 'Day 1' } }] }; })());
+  const schema = { name: 'day', schema: { type: 'object' } };
+  let out = '';
+  for await (const chunk of streamCompletion([{ role: 'system', content: 'Rules.' }, { role: 'user', content: 'plan' }], { maxTokens: 100, temperature: 0.7, schema })) out += chunk;
+  expect(out).toBe('Day 1');
+  const request = openaiCreate.mock.calls[0][0];
+  expect(request).toMatchObject({ ...wanted, response_format: { type: format } });
+  expect(request.messages[0].content.includes('"type":"object"')).toBe(format === 'json_object');
+});
+
 describe('streamCompletion backup', () => {
   it.each([404, 429, 503])('uses the backup when the main provider answers %i', async (status) => {
     openaiCreate.mockRejectedValue(new FakeAPIError(status));
@@ -95,6 +111,14 @@ describe('streamCompletion backup', () => {
     // Current Claude models answer 400 to a custom temperature.
     expect(request).not.toHaveProperty('temperature');
     expect(request.max_tokens).toBeGreaterThan(7000);
+  });
+
+  it.each([['claude-haiku-5-5', { type: 'disabled' }], ['claude-sonnet-5-6', undefined]])('%s gets thinking %o', async (model, thinking) => {
+    vi.stubEnv('LLM_PROVIDER', 'anthropic');
+    vi.stubEnv('ANTHROPIC_MODEL', model);
+    anthropicCreate.mockResolvedValue(events('end_turn'));
+    await run();
+    expect(anthropicCreate.mock.calls[0][0].thinking).toEqual(thinking);
   });
 
   it('holds both providers to the schema', async () => {

@@ -7,7 +7,7 @@ const TOWNS: Record<string, [number, number]> = {
   Berlin: [52.52, 13.4], Krakow: [50.06, 19.94], Rome: [41.9, 12.5], Florence: [43.77, 11.26],
   Lisbon: [38.72, -9.14], Porto: [41.15, -8.61], Seville: [37.39, -5.99], 'Hoi An': [15.88, 108.33],
   'Da Nang': [16.07, 108.21], 'Ho Chi Minh City': [10.78, 106.7], Sofia: [42.7, 23.32], Nairobi: [-1.29, 36.82],
-  Mombasa: [-4.04, 39.67],
+  Mombasa: [-4.04, 39.67], Milan: [45.46, 9.19], Ferno: [45.62, 8.75],
 };
 const towns = new Map(Object.entries(TOWNS).map(([k, [lat, lng]]) => [k, { lat, lng }]));
 
@@ -152,6 +152,18 @@ describe('checkFacts', () => {
   it('finds a trip that skips a stop or ends in the wrong town', () => {
     expect(found(input('Lisbon, Portugal', 'Porto, Portugal', { stops: ['Seville, Spain'] }), days([`**10:00** ${link('A', 'Lisbon')}`])))
       .toEqual(['1 impossible day: ends in Lisbon, not Porto', '1 impossible day: never goes to Seville', '1 impossible day: never goes to Porto']);
+  });
+
+  it('lets a trip end at an airport well outside the city', () => {
+    const airport = `**11:00** Depart from ${link('Milan Malpensa Airport', 'Ferno')}`;
+    const ride = `**09:00** Train ${link('Milano Centrale', 'Milan')} → ${link('Milan Malpensa Airport', 'Ferno')}`;
+    expect(found(input('Milan, Italy', 'Milan, Italy'), days([], [ride, airport]))).toEqual([]);
+    expect(found(input('Milan, Italy', 'Milan, Italy'), days([], [ride, `**11:00** ${link('Chiesa', 'Ferno')}`]))).toEqual(['2 impossible day: ends in Ferno, not Milan']);
+  });
+
+  it('does not look up "Your hostel", and counts Vatican City as Rome', () => {
+    expect(found(input('Rome, Italy', 'Rome, Italy'), days([`**15:00** Check in at ${link('Your hostel', 'Rome')}`, `**17:00** ${link('Vatican Museums', 'Vatican City')}`]),
+      new Map([[venueKey({ name: 'Your hostel', city: 'Rome' }), 'elsewhere']]))).toEqual([]);
   });
 
   it('reports a venue from another town, but not one the user asked for', () => {
