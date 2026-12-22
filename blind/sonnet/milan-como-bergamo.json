@@ -1,0 +1,552 @@
+{
+  "version": 1,
+  "title": "Milan, Lake Como and Bergamo",
+  "summary": "Based in Milan, with Saturday on Lake Como, Sunday in Bergamo's upper town and green, food-filled days either side. I've assumed Malpensa flights, landing around 14:00 on arrival and leaving at 22:00, so shift the airport timings if yours differ.",
+  "currency": "EUR",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-04-23",
+      "title": "Park life and a hidden farmhouse",
+      "sleepIn": "Milan",
+      "items": [
+        {
+          "type": "stop",
+          "time": "14:00",
+          "lead": "Arrive at",
+          "name": "Milano Malpensa Airport",
+          "town": "Ferno",
+          "kind": "hub",
+          "why": "Follow the train signs for the Malpensa Express.",
+          "minutes": 30
+        },
+        {
+          "type": "transport",
+          "time": "14:40",
+          "mode": "train",
+          "from": {
+            "name": "Malpensa Aeroporto Terminal 1",
+            "town": "Ferno"
+          },
+          "to": {
+            "name": "Milano Cadorna",
+            "town": "Milan"
+          },
+          "minutes": 40,
+          "price": 15,
+          "note": "Malpensa Express; validate paper tickets before boarding.",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 18
+        },
+        {
+          "type": "stop",
+          "time": "15:45",
+          "lead": "Check in at",
+          "name": "Ostello Bello",
+          "town": "Milan",
+          "kind": "stay",
+          "why": "Sociable, central hostel, easy for meeting people.",
+          "minutes": 30
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "16:45",
+          "name": "Parco Sempione",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "Lawns, ponds and locals unwinding behind the Sforza castle.",
+          "minutes": 75,
+          "price": 0,
+          "pinId": "b066a890-2684-488a-ae01-c451dd3bb92b"
+        },
+        {
+          "type": "stop",
+          "time": "18:10",
+          "name": "Torre Branca",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "A slim steel tower with rooftop views; opening hours vary, so check.",
+          "minutes": 30,
+          "price": 6,
+          "pinId": "bbc9498d-6b05-47fd-9a0a-ada1f514ac33"
+        },
+        {
+          "type": "meal",
+          "time": "19:15",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Cascina Nascosta",
+            "why": "Farmhouse tucked in the park, relaxed aperitivo and plates",
+            "price": 25,
+            "pinId": "3e3989bc-39e6-42f8-826a-a3c1015dde16"
+          },
+          "second": {
+            "name": "Ravioleria Sarpi",
+            "why": "Quick Chinese dumplings, eaten on the street",
+            "price": 8
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-04-24",
+      "title": "Lake Como from above",
+      "sleepIn": "Milan",
+      "items": [
+        {
+          "type": "transport",
+          "time": "08:40",
+          "mode": "train",
+          "from": {
+            "name": "Milano Cadorna",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Como Nord Lago",
+            "town": "Como"
+          },
+          "minutes": 65,
+          "price": 5.2,
+          "note": "Trenord regional; grab a cornetto at Cadorna first.",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 10
+        },
+        {
+          "type": "transport",
+          "time": "10:10",
+          "mode": "train",
+          "from": {
+            "name": "Funicolare Como-Brunate, Como station",
+            "town": "Como"
+          },
+          "to": {
+            "name": "Funicolare Como-Brunate, Brunate station",
+            "town": "Brunate"
+          },
+          "minutes": 8,
+          "price": 3.6,
+          "note": "Funicular; weekend queues build quickly, so go early.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "10:30",
+          "name": "Faro Voltiano",
+          "town": "Brunate",
+          "kind": "activity",
+          "why": "Steep woodland walk from Brunate to a lighthouse above the lake.",
+          "minutes": 100,
+          "dontMiss": true
+        },
+        {
+          "type": "transport",
+          "time": "12:30",
+          "mode": "train",
+          "from": {
+            "name": "Funicolare Como-Brunate, Brunate station",
+            "town": "Brunate"
+          },
+          "to": {
+            "name": "Funicolare Como-Brunate, Como station",
+            "town": "Como"
+          },
+          "minutes": 8,
+          "price": 3.6,
+          "note": "Funicular back down to the lakefront.",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 10
+        },
+        {
+          "type": "meal",
+          "time": "13:00",
+          "meal": "lunch",
+          "town": "Como",
+          "pick": {
+            "name": "Osteria del Gallo",
+            "why": "Old wine shop, short daily menu",
+            "price": 25
+          },
+          "second": {
+            "name": "Il Solito Posto",
+            "why": "Cosier sit-down Lombard cooking",
+            "price": 40
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "14:45",
+          "name": "Villa Olmo",
+          "town": "Como",
+          "kind": "sight",
+          "why": "Lakeside gardens reached by a gentle waterfront stroll.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "transport",
+          "time": "17:15",
+          "mode": "train",
+          "from": {
+            "name": "Como Nord Lago",
+            "town": "Como"
+          },
+          "to": {
+            "name": "Milano Cadorna",
+            "town": "Milan"
+          },
+          "minutes": 65,
+          "price": 5.2,
+          "note": "Trenord regional back to the city.",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "19:30",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Pizzeria Spontini",
+            "why": "Thick, soft pizza by the slice",
+            "price": 12,
+            "pinId": "9aaa7e15-be6c-4b80-8e1e-eb31ed7a6a08"
+          },
+          "second": {
+            "name": "Trattoria Milanese",
+            "why": "Old-school risotto and cotoletta, book ahead",
+            "price": 40
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-04-25",
+      "title": "Bergamo's walled upper town",
+      "sleepIn": "Milan",
+      "warning": "April 25 is Liberation Day: expect crowds, holiday timetables and an afternoon march through central Milan.",
+      "items": [
+        {
+          "type": "meal",
+          "time": "07:45",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Gran Caffe Visconteo",
+            "why": "Coffee and cornetto near the Duomo",
+            "price": 6
+          },
+          "second": {
+            "name": "12oz Coffee Joint",
+            "why": "Bigger takeaway coffees",
+            "price": 8
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "M3",
+          "minutes": 15
+        },
+        {
+          "type": "transport",
+          "time": "09:00",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Bergamo railway station",
+            "town": "Bergamo"
+          },
+          "minutes": 55,
+          "price": 6,
+          "note": "Regionale; check the holiday timetable the day before.",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "line": "1",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "10:30",
+          "name": "Piazza Vecchia",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "The upper town's handsome heart, with lanes to wander all around.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Bergamo",
+          "pick": {
+            "name": "Il Circolino di Città Alta",
+            "why": "Local social club, garden, casoncelli",
+            "price": 20
+          },
+          "second": {
+            "name": "Da Mimmo",
+            "why": "Family-run, fuller sit-down Bergamo meal",
+            "price": 35
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "13:45",
+          "name": "Orto Botanico di Bergamo Lorenzo Rota",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "Small hillside botanical garden with views over the roofs.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "15:10",
+          "name": "Castello di San Vigilio",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "Leafy ruins above the crowds, looking toward the foothills.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "line": "1",
+          "minutes": 35
+        },
+        {
+          "type": "transport",
+          "time": "17:40",
+          "mode": "train",
+          "from": {
+            "name": "Bergamo railway station",
+            "town": "Bergamo"
+          },
+          "to": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "minutes": 55,
+          "price": 6,
+          "note": "Regionale back to Milan.",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "M1",
+          "minutes": 20
+        },
+        {
+          "type": "meal",
+          "time": "19:45",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Trattoria da Abele",
+            "why": "Neighbourhood favourite for risotto, book ahead",
+            "price": 35
+          },
+          "second": {
+            "name": "Mercato Centrale Milano",
+            "why": "Casual food hall at the station",
+            "price": 18
+          }
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2027-04-26",
+      "title": "Green Milan, then home",
+      "items": [
+        {
+          "type": "meal",
+          "time": "09:15",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Pasticceria Cova",
+            "why": "Elegant old pastry shop; the counter is cheaper",
+            "price": 10,
+            "pinId": "47407b33-e5f3-4e06-8573-6ac60aef311d"
+          },
+          "second": {
+            "name": "Matilde Bakery",
+            "why": "Casual bakes and coffee",
+            "price": 7
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 12
+        },
+        {
+          "type": "stop",
+          "time": "10:15",
+          "name": "Giardini Indro Montanelli",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "Shady old public gardens, an easy slow morning.",
+          "minutes": 60,
+          "price": 0,
+          "pinId": "84d91142-bfea-4586-bfcd-1590745d29f8"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 22
+        },
+        {
+          "type": "stop",
+          "time": "11:45",
+          "name": "Biblioteca degli Alberi",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "Modern park of tree circles beneath the Porta Nuova towers.",
+          "minutes": 45,
+          "price": 0,
+          "pinId": "4be45900-381d-44d3-992e-c2b375b60028"
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "M3",
+          "minutes": 18
+        },
+        {
+          "type": "meal",
+          "time": "13:00",
+          "meal": "lunch",
+          "town": "Milan",
+          "pick": {
+            "name": "Luini",
+            "why": "Hot fried panzerotti; join the queue",
+            "price": 8,
+            "pinId": "2b5eecc1-60a7-47c5-bff8-704677117cfb"
+          },
+          "second": {
+            "name": "Ristorante Pizzeria Dogana",
+            "why": "Sit-down pizza near the Duomo",
+            "price": 22
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "14:30",
+          "name": "Orto Botanico di Brera",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "A quiet walled garden hidden behind the Brera palace.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "17:00",
+          "lead": "Collect your bags at",
+          "name": "Ostello Bello",
+          "town": "Milan",
+          "kind": "stay",
+          "why": "Leave luggage here after check-out; confirm when booking.",
+          "minutes": 20
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 18
+        },
+        {
+          "type": "transport",
+          "time": "18:30",
+          "mode": "train",
+          "from": {
+            "name": "Milano Cadorna",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Malpensa Aeroporto Terminal 1",
+            "town": "Ferno"
+          },
+          "minutes": 40,
+          "price": 15,
+          "note": "Malpensa Express; check your terminal.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "22:00",
+          "lead": "Depart from",
+          "name": "Milano Malpensa Airport",
+          "town": "Ferno",
+          "kind": "hub",
+          "why": "Time for security and one last espresso."
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "Pack layers and a light rain jacket; wear grippy shoes for the Brunate walk.",
+    "If Saturday is wet, skip the lighthouse and visit Como's cathedral and Tempio Voltiano.",
+    "Book hostel and dinners early for the holiday weekend; sit-down places often add coperto.",
+    "Aperitivo is the local ritual; refill your bottle free at public fountains."
+  ]
+}

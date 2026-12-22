@@ -1,0 +1,1057 @@
+{
+  "version": 1,
+  "title": "Tokyo, Kyoto and Osaka: Temples and Counters",
+  "summary": "Three nights each in Tokyo and Kyoto, then two in Osaka via Nara, built around food and culture during blossom season. I've assumed a 14:00 landing at Haneda and a 15:00 flight from Kansai Airport.",
+  "currency": "JPY",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-04-02",
+      "title": "Land and settle into Asakusa",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "stop",
+          "time": "14:00",
+          "lead": "Arrive at",
+          "name": "Haneda Airport Terminal 3",
+          "town": "Tokyo",
+          "kind": "hub",
+          "why": "Pick up a Suica or Pasmo card and data before leaving.",
+          "minutes": 45
+        },
+        {
+          "type": "transport",
+          "time": "14:50",
+          "mode": "train",
+          "from": {
+            "name": "Haneda Airport Terminal 3 Station",
+            "town": "Tokyo"
+          },
+          "to": {
+            "name": "Asakusa Station",
+            "town": "Tokyo"
+          },
+          "minutes": 40,
+          "price": 650,
+          "note": "Keikyu through service onto the Asakusa Line",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "16:00",
+          "lead": "Check in at",
+          "name": "Nui. Hostel & Bar Lounge",
+          "town": "Tokyo",
+          "kind": "stay",
+          "why": "Friendly Kuramae base with a ground-floor bar locals actually use.",
+          "minutes": 45
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "17:15",
+          "name": "Senso-ji",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Lanterns come on and day crowds thin around Tokyo's old temple.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Sometaro",
+            "why": "Cook your own okonomiyaki on tatami",
+            "price": 1800
+          },
+          "second": {
+            "name": "Asakusa Imahan Kokusai-dori Honten",
+            "why": "Sukiyaki splurge",
+            "price": 9000
+          }
+        },
+        {
+          "type": "stop",
+          "time": "20:00",
+          "name": "Hoppy Street",
+          "town": "Tokyo",
+          "kind": "nightlife",
+          "why": "Stew, highballs and stools on the pavement.",
+          "minutes": 75,
+          "price": 2000
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-04-03",
+      "title": "Market, shrine and Shibuya",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:00",
+          "meal": "breakfast",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Kitsuneya",
+            "why": "Rich beef offal rice bowl, eaten standing",
+            "price": 1000
+          },
+          "second": {
+            "name": "Sushizanmai Honten",
+            "why": "Sit-down sushi breakfast",
+            "price": 3000
+          }
+        },
+        {
+          "type": "stop",
+          "time": "08:45",
+          "name": "Tsukiji Outer Market",
+          "town": "Tokyo",
+          "kind": "activity",
+          "why": "Graze on tamagoyaki and seafood while the stalls are lively.",
+          "minutes": 75
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Hibiya and Chiyoda",
+          "minutes": 35
+        },
+        {
+          "type": "stop",
+          "time": "10:45",
+          "name": "Meiji Jingu",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Forest paths, sake barrels and often a Saturday wedding procession.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "meal",
+          "time": "12:15",
+          "meal": "lunch",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Harajuku Gyozaro",
+            "why": "Cheap, crisp gyoza at a counter",
+            "price": 900
+          },
+          "second": {
+            "name": "Maisen Aoyama Honten",
+            "why": "Tender tonkatsu in an old bathhouse",
+            "price": 2500
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Nezu Museum",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Asian art and a hushed garden; book a timed ticket.",
+          "minutes": 105,
+          "price": 1600
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Kaikaya by the Sea",
+            "why": "Lively seafood izakaya; reserve",
+            "price": 5000
+          },
+          "second": {
+            "name": "Uobei Shibuya Dogenzaka",
+            "why": "Fast conveyor sushi",
+            "price": 1500
+          }
+        },
+        {
+          "type": "stop",
+          "time": "20:00",
+          "name": "Nonbei Yokocho",
+          "town": "Tokyo",
+          "kind": "nightlife",
+          "why": "Tiny bars by the tracks; expect a small cover charge.",
+          "minutes": 90,
+          "price": 3000
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-04-04",
+      "title": "Old Yanaka to neon Shinjuku",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Kayaba Coffee",
+            "why": "Egg sandwich in an old wooden house",
+            "price": 1200
+          },
+          "second": {
+            "name": "Doutor Coffee Shop Ueno Park",
+            "why": "Quick, cheap toast set",
+            "price": 600
+          }
+        },
+        {
+          "type": "stop",
+          "time": "09:30",
+          "name": "Yanaka Cemetery",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "A calm avenue of cherry trees among old family graves.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "10:20",
+          "name": "Yanaka Ginza",
+          "town": "Tokyo",
+          "kind": "activity",
+          "why": "Neighbourhood shopping street with croquettes and craft shops.",
+          "minutes": 60
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "meal",
+          "time": "11:40",
+          "meal": "lunch",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Nezu Kamachiku",
+            "why": "Handmade udon beside a garden",
+            "price": 1800
+          },
+          "second": {
+            "name": "Hantei",
+            "why": "Skewers in a wooden townhouse",
+            "price": 3500
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "13:30",
+          "name": "Tokyo National Museum",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Samurai armour, screens and Buddhist sculpture explain what you'll see later.",
+          "minutes": 150,
+          "price": 1000
+        },
+        {
+          "type": "hop",
+          "mode": "train",
+          "line": "JR Yamanote",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Tsunahachi Shinjuku Sohonten",
+            "why": "Tempura fried in front of you",
+            "price": 3500
+          },
+          "second": {
+            "name": "Menya Musashi Shinjuku",
+            "why": "Big bowl of ramen",
+            "price": 1300
+          }
+        },
+        {
+          "type": "stop",
+          "time": "19:45",
+          "name": "Shinjuku Golden Gai",
+          "town": "Tokyo",
+          "kind": "nightlife",
+          "why": "Matchbox bars; pick one with its cover charge posted.",
+          "minutes": 100,
+          "price": 3000
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2027-04-05",
+      "title": "Bullet train to Kyoto",
+      "sleepIn": "Kyoto",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:00",
+          "meal": "breakfast",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Pelican Cafe",
+            "why": "Thick toast from a beloved bakery",
+            "price": 1200
+          },
+          "second": {
+            "name": "Komeda's Coffee Asakusa",
+            "why": "Coffee with free morning toast",
+            "price": 700
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "train",
+          "line": "Asakusa Line, then walk",
+          "minutes": 30
+        },
+        {
+          "type": "transport",
+          "time": "09:30",
+          "mode": "train",
+          "from": {
+            "name": "Tokyo Station",
+            "town": "Tokyo"
+          },
+          "to": {
+            "name": "Kyoto Station",
+            "town": "Kyoto"
+          },
+          "minutes": 135,
+          "price": 14200,
+          "note": "Tokaido Shinkansen; sit on the right for Mount Fuji",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Honke Daiichi-Asahi",
+            "why": "Soy-broth ramen, quick-moving queue",
+            "price": 1100
+          },
+          "second": {
+            "name": "Katsukura Kyoto Station",
+            "why": "Tonkatsu set with refills",
+            "price": 2200
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Karasuma and walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "13:30",
+          "lead": "Drop bags at",
+          "name": "Piece Hostel Sanjo",
+          "town": "Kyoto",
+          "kind": "stay",
+          "why": "Stylish, central and walkable to dinner.",
+          "minutes": 30
+        },
+        {
+          "type": "stop",
+          "time": "14:30",
+          "name": "Nishiki Market",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Pickles, tofu doughnuts and knives along one narrow arcade.",
+          "minutes": 75
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "16:30",
+          "name": "Maruyama Park",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Blossom picnics around a great weeping cherry.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "meal",
+          "time": "18:15",
+          "meal": "dinner",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Menami",
+            "why": "Kyoto home-style small plates; reserve",
+            "price": 4500
+          },
+          "second": {
+            "name": "Pontocho Robin",
+            "why": "Seasonal splurge by the river",
+            "price": 8000
+          }
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "date": "2027-04-06",
+      "title": "Eastern hills and tea",
+      "sleepIn": "Kyoto",
+      "items": [
+        {
+          "type": "meal",
+          "time": "07:15",
+          "meal": "breakfast",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Inoda Coffee Honten",
+            "why": "Old-school Kyoto morning set",
+            "price": 1800
+          },
+          "second": {
+            "name": "Komeda's Coffee Karasuma Takoyakushi",
+            "why": "Cheaper toast and coffee",
+            "price": 700
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "line": "207",
+          "minutes": 30
+        },
+        {
+          "type": "stop",
+          "time": "08:45",
+          "name": "Kiyomizu-dera",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Wooden stage over the hillside; go before the crush.",
+          "minutes": 90,
+          "price": 500
+        },
+        {
+          "type": "stop",
+          "time": "10:30",
+          "name": "Sannenzaka",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Sloping lanes of wooden shopfronts on the way down.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "11:30",
+          "meal": "lunch",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Omen Kodai-ji",
+            "why": "Udon dipped with seasonal vegetables",
+            "price": 1800
+          },
+          "second": {
+            "name": "Hisago",
+            "why": "Silky chicken-and-egg rice",
+            "price": 1300
+          }
+        },
+        {
+          "type": "stop",
+          "time": "13:00",
+          "name": "Tea Ceremony Camellia",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Whisk matcha with a clear, warm explanation; book ahead.",
+          "minutes": 60,
+          "price": 4000
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 35
+        },
+        {
+          "type": "stop",
+          "time": "15:00",
+          "name": "Nanzen-ji",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Huge gate, mossy grounds and a brick aqueduct.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "16:10",
+          "name": "Philosopher's Path",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Canal walk under cherry trees in softer evening light.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Gion Tanto",
+            "why": "Okonomiyaki by the Shirakawa canal",
+            "price": 2500
+          },
+          "second": {
+            "name": "Issen Yoshoku",
+            "why": "Cheap folded savoury pancake",
+            "price": 1000
+          }
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "date": "2027-04-07",
+      "title": "Torii gates and sake",
+      "sleepIn": "Kyoto",
+      "items": [
+        {
+          "type": "meal",
+          "time": "07:00",
+          "meal": "breakfast",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Shinshindo Sanjo Kawaramachi",
+            "why": "Fresh bakery breakfast",
+            "price": 1100
+          },
+          "second": {
+            "name": "Sukiya Sanjo Kawaramachi",
+            "why": "Budget Japanese breakfast",
+            "price": 500
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "train",
+          "line": "Keihan Main",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "08:00",
+          "name": "Fushimi Inari Taisha",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Climb past the first crowds; torii trails grow quiet higher up.",
+          "minutes": 150,
+          "price": 0,
+          "dontMiss": true
+        },
+        {
+          "type": "hop",
+          "mode": "train",
+          "line": "Keihan Main",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "11:00",
+          "name": "Gekkeikan Okura Sake Museum",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Brewing history and tastings in the old sake district.",
+          "minutes": 60,
+          "price": 600
+        },
+        {
+          "type": "meal",
+          "time": "12:10",
+          "meal": "lunch",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Torisei Honten",
+            "why": "Yakitori and sake in a brewery building",
+            "price": 1800
+          },
+          "second": {
+            "name": "Kizakura Kappa Country",
+            "why": "Brewery restaurant, fuller sets",
+            "price": 2500
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "train",
+          "line": "Keihan and Tozai subway",
+          "minutes": 35
+        },
+        {
+          "type": "stop",
+          "time": "14:15",
+          "name": "Nijo Castle",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Painted shogun halls and floors that chirp underfoot.",
+          "minutes": 120,
+          "price": 1300
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Tozai",
+          "minutes": 15
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Katsukura Sanjo Honten",
+            "why": "Crunchy pork, grind your own sesame",
+            "price": 2200
+          },
+          "second": {
+            "name": "Musashi Sushi Sanjo",
+            "why": "Cheerful conveyor sushi",
+            "price": 1500
+          }
+        },
+        {
+          "type": "stop",
+          "time": "19:45",
+          "name": "Sake Bar Yoramu",
+          "town": "Kyoto",
+          "kind": "nightlife",
+          "why": "A devoted owner guides you through unusual aged sake.",
+          "minutes": 75,
+          "price": 2500
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "date": "2027-04-08",
+      "title": "Nara on the way to Osaka",
+      "sleepIn": "Osaka",
+      "items": [
+        {
+          "type": "meal",
+          "time": "07:30",
+          "meal": "breakfast",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Smart Coffee",
+            "why": "Fluffy French toast, retro room",
+            "price": 1400
+          },
+          "second": {
+            "name": "Shinshindo Sanjo Kawaramachi",
+            "why": "Easy bakery set",
+            "price": 1100
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Karasuma",
+          "minutes": 20
+        },
+        {
+          "type": "transport",
+          "time": "09:15",
+          "mode": "train",
+          "from": {
+            "name": "Kyoto Station",
+            "town": "Kyoto"
+          },
+          "to": {
+            "name": "Kintetsu-Nara Station",
+            "town": "Nara"
+          },
+          "minutes": 45,
+          "price": 760,
+          "note": "Kintetsu express; leave bags in station lockers",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "10:30",
+          "name": "Todai-ji",
+          "town": "Nara",
+          "kind": "sight",
+          "why": "A giant bronze Buddha, with bowing deer outside.",
+          "minutes": 75,
+          "price": 800
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Nara",
+          "pick": {
+            "name": "Mizutani Chaya",
+            "why": "Udon in a thatched teahouse",
+            "price": 1200
+          },
+          "second": {
+            "name": "Shizuka",
+            "why": "Kamameshi cooked to order",
+            "price": 1800
+          }
+        },
+        {
+          "type": "stop",
+          "time": "13:15",
+          "name": "Kasuga Taisha",
+          "town": "Nara",
+          "kind": "sight",
+          "why": "Lantern-lined forest approach to a vermilion shrine.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 30
+        },
+        {
+          "type": "transport",
+          "time": "15:30",
+          "mode": "train",
+          "from": {
+            "name": "Kintetsu-Nara Station",
+            "town": "Nara"
+          },
+          "to": {
+            "name": "Osaka-Namba Station",
+            "town": "Osaka"
+          },
+          "minutes": 40,
+          "price": 680,
+          "note": "Direct Kintetsu rapid express",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "16:30",
+          "lead": "Check in at",
+          "name": "Hotel The Flag Shinsaibashi",
+          "town": "Osaka",
+          "kind": "stay",
+          "why": "Comfortable, central and an easy walk to dinner.",
+          "minutes": 60
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Osaka",
+          "pick": {
+            "name": "Ajinoya Honten",
+            "why": "Juicy Osaka okonomiyaki",
+            "price": 1800
+          },
+          "second": {
+            "name": "Kushikatsu Daruma Dotonbori",
+            "why": "Fried skewers; no double dipping",
+            "price": 2500
+          }
+        },
+        {
+          "type": "stop",
+          "time": "19:45",
+          "name": "Hozenji Yokocho",
+          "town": "Osaka",
+          "kind": "sight",
+          "why": "Lantern-lit stone alley and a moss-covered statue.",
+          "minutes": 30,
+          "price": 0
+        }
+      ]
+    },
+    {
+      "day": 8,
+      "date": "2027-04-09",
+      "title": "Osaka eats and old streets",
+      "sleepIn": "Osaka",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Osaka",
+          "pick": {
+            "name": "Marufuku Coffee Sennichimae Honten",
+            "why": "Strong coffee and hotcakes",
+            "price": 1200
+          },
+          "second": {
+            "name": "Komeda's Coffee Namba",
+            "why": "Simple toast set",
+            "price": 700
+          }
+        },
+        {
+          "type": "stop",
+          "time": "09:45",
+          "name": "Kuromon Ichiba Market",
+          "town": "Osaka",
+          "kind": "activity",
+          "why": "Snack on seafood and fruit; check prices before ordering.",
+          "minutes": 60
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "meal",
+          "time": "11:30",
+          "meal": "lunch",
+          "town": "Osaka",
+          "pick": {
+            "name": "Hokkyokusei Shinsaibashi Honten",
+            "why": "Omurice in a tatami house",
+            "price": 1400
+          },
+          "second": {
+            "name": "Imai Honten",
+            "why": "Delicate dashi udon",
+            "price": 1800
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Nagahori Tsurumi-ryokuchi",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "13:00",
+          "name": "Osaka Castle",
+          "town": "Osaka",
+          "kind": "sight",
+          "why": "Blossom-filled moats and city views from the keep.",
+          "minutes": 105,
+          "price": 1200
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Tanimachi",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "15:30",
+          "name": "Osaka Museum of Housing and Living",
+          "town": "Osaka",
+          "kind": "sight",
+          "why": "Walk through a life-size Edo-period Osaka street.",
+          "minutes": 90,
+          "price": 600
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Osaka",
+          "pick": {
+            "name": "Harukoma Sushi",
+            "why": "Big, good-value cuts; expect a queue",
+            "price": 2500
+          },
+          "second": {
+            "name": "Okonomiyaki Chigusa",
+            "why": "Homely griddle spot in Tenma",
+            "price": 1500
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Sakaisuji",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "20:00",
+          "name": "Ura Namba",
+          "town": "Osaka",
+          "kind": "nightlife",
+          "why": "Standing bars where office workers end the week.",
+          "minutes": 100,
+          "price": 3000
+        }
+      ]
+    },
+    {
+      "day": 9,
+      "date": "2027-04-10",
+      "title": "Last bites and flight home",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:00",
+          "meal": "breakfast",
+          "town": "Osaka",
+          "pick": {
+            "name": "Marufuku Coffee Sennichimae Honten",
+            "why": "One more coffee and toast",
+            "price": 1000
+          },
+          "second": {
+            "name": "Komeda's Coffee Namba",
+            "why": "Cheaper morning set",
+            "price": 700
+          }
+        },
+        {
+          "type": "stop",
+          "time": "09:00",
+          "name": "Namba Yasaka Shrine",
+          "town": "Osaka",
+          "kind": "sight",
+          "why": "A giant lion-head stage, quick and close to Namba.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "10:00",
+          "name": "Sennichimae Doguyasuji",
+          "town": "Osaka",
+          "kind": "activity",
+          "why": "Kitchenware street for knives, chopsticks and takoyaki pans.",
+          "minutes": 40
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 10
+        },
+        {
+          "type": "transport",
+          "time": "11:00",
+          "mode": "train",
+          "from": {
+            "name": "Nankai Namba Station",
+            "town": "Osaka"
+          },
+          "to": {
+            "name": "Kansai Airport Station",
+            "town": "Izumisano"
+          },
+          "minutes": 45,
+          "price": 1500,
+          "note": "Nankai Rapi:t limited express; collect bags first",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Izumisano",
+          "pick": {
+            "name": "551 Horai",
+            "why": "Osaka pork buns",
+            "price": 900
+          },
+          "second": {
+            "name": "Botejyu",
+            "why": "Farewell okonomiyaki",
+            "price": 1800
+          }
+        },
+        {
+          "type": "stop",
+          "time": "15:00",
+          "lead": "Depart from",
+          "name": "Kansai International Airport",
+          "town": "Izumisano",
+          "kind": "hub",
+          "why": "Be checked in by 13:00."
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "Check your real flight times and airports; Narita or Itami would change the first or last transfers.",
+    "Early April blossom crowds fill beds and tables, so book stays, the Shinkansen and dinners early.",
+    "Never tip, carry some cash for small bars, and keep your voice low on trains.",
+    "April is often rainy: pack layers and an umbrella, and swap park time for a department-store food hall."
+  ]
+}

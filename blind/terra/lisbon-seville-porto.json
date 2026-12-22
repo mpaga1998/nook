@@ -1,0 +1,986 @@
+{
+  "version": 1,
+  "title": "Lisbon to Porto via the Algarve and Seville",
+  "summary": "Ten days of viewpoints, beaches and inexpensive local food, with two nights each in Lagos and Seville. The long bus day to Porto keeps the route affordable but leaves less time for sightseeing.",
+  "currency": "EUR",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-05-03",
+      "title": "Easy arrival in Lisbon",
+      "sleepIn": "Lisbon",
+      "items": [
+        {
+          "type": "stop",
+          "time": "10:00",
+          "lead": "Arrive at",
+          "name": "Humberto Delgado Airport",
+          "town": "Lisbon",
+          "kind": "hub",
+          "why": "Start with a simple metro ride into the city.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Vermelha and Azul",
+          "minutes": 35
+        },
+        {
+          "type": "stop",
+          "time": "11:45",
+          "lead": "Leave your bag at",
+          "name": "Your hostel",
+          "town": "Lisbon",
+          "kind": "rest",
+          "why": "Settle near Avenida da Liberdade and travel light.",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "12:30",
+          "meal": "lunch",
+          "town": "Lisbon",
+          "pick": {
+            "name": "O Abuaneiro",
+            "why": "Portuguese cooking; look for the lunch special.",
+            "pinId": "fc66fc0a-009b-4f12-8e2d-8923658db525"
+          },
+          "second": {
+            "name": "Simpli Coffee Avenida",
+            "why": "Sandwiches and coffee."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Miradouro de São Pedro de Alcântara",
+          "town": "Lisbon",
+          "kind": "sight",
+          "why": "A garden terrace with a wide view over the old city.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "15:00",
+          "name": "Café A Brasileira",
+          "town": "Lisbon",
+          "kind": "activity",
+          "why": "Pause for a bica at the counter, Lisbon-style.",
+          "minutes": 30,
+          "pinId": "84e361cd-d45c-4e47-bd7a-91055cf6540c"
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Lisbon",
+          "pick": {
+            "name": "Sancho",
+            "why": "A relaxed Portuguese dinner."
+          },
+          "second": {
+            "name": "Tabik Restaurant",
+            "why": "A more polished meal near Avenida."
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-05-04",
+      "title": "Alfama views and market food",
+      "sleepIn": "Lisbon",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Lisbon",
+          "pick": {
+            "name": "Simpli Coffee Avenida",
+            "why": "Coffee and a pastry."
+          },
+          "second": {
+            "name": "Fábrica Coffee Roasters",
+            "why": "Specialty coffee and a light breakfast."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 30
+        },
+        {
+          "type": "stop",
+          "time": "09:45",
+          "name": "Miradouro de Santa Luzia",
+          "town": "Lisbon",
+          "kind": "sight",
+          "why": "Tiled terraces look across Alfama's rooftops to the Tagus.",
+          "minutes": 45,
+          "price": 0,
+          "dontMiss": true,
+          "pinId": "dc46bef8-536e-467e-b108-b4e32c78e9fd"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "10:45",
+          "name": "Feira da Ladra",
+          "town": "Lisbon",
+          "kind": "activity",
+          "why": "Browse Lisbon's Tuesday flea market among locals and collectors.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 35
+        },
+        {
+          "type": "stop",
+          "time": "12:45",
+          "name": "Time Out Market",
+          "town": "Lisbon",
+          "kind": "activity",
+          "why": "Compare food stalls; a snack keeps the market visit affordable.",
+          "minutes": 60,
+          "pinId": "7ec8f77f-186a-43b8-a1aa-ff331d0408f5"
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Jardim da Estrela",
+          "town": "Lisbon",
+          "kind": "rest",
+          "why": "Take a shady break in a leafy neighborhood garden.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "19:00",
+          "meal": "dinner",
+          "town": "Lisbon",
+          "pick": {
+            "name": "Leitaria Baiana",
+            "why": "Casual Portuguese food."
+          },
+          "second": {
+            "name": "Osteria Piazza Sicilia",
+            "why": "Sicilian dishes near Avenida."
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-05-05",
+      "title": "Bus south to Lagos",
+      "sleepIn": "Lagos",
+      "items": [
+        {
+          "type": "stop",
+          "time": "06:15",
+          "lead": "Arrive at",
+          "name": "Lisbon Sete Rios",
+          "town": "Lisbon",
+          "kind": "hub",
+          "why": "Allow time to find the bus bay before departure.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "07:15",
+          "mode": "bus",
+          "from": {
+            "name": "Lisbon Sete Rios (Terminal)",
+            "town": "Lisbon"
+          },
+          "to": {
+            "name": "Lagos",
+            "town": "Lagos"
+          },
+          "minutes": 230,
+          "note": "FlixBus 1112; book ahead and bring breakfast.",
+          "timing": "checked",
+          "line": "FlixBus 1112",
+          "checkedOn": "2026-12-22"
+        },
+        {
+          "type": "stop",
+          "time": "11:30",
+          "lead": "Leave your bag at",
+          "name": "Your hostel",
+          "town": "Lagos",
+          "kind": "rest",
+          "why": "Choose a central hostel within walking distance of the bus station.",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "12:15",
+          "meal": "lunch",
+          "town": "Lagos",
+          "pick": {
+            "name": "Atasca-te",
+            "why": "Portuguese plates in the old town."
+          },
+          "second": {
+            "name": "Potato'S",
+            "why": "Casual potato-based meals."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Praia da Batata",
+          "town": "Lagos",
+          "kind": "activity",
+          "why": "A town beach for an easy first swim or sandy rest.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "16:00",
+          "name": "Forte da Ponta da Bandeira",
+          "town": "Lagos",
+          "kind": "sight",
+          "why": "See the small waterfront fort from outside.",
+          "minutes": 25,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "19:00",
+          "meal": "dinner",
+          "town": "Lagos",
+          "pick": {
+            "name": "Cervejaria Ferradura",
+            "why": "Try a simple seafood dish."
+          },
+          "second": {
+            "name": "Travia",
+            "why": "Casual central dinner."
+          }
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2027-05-06",
+      "title": "Clifftops and coves",
+      "sleepIn": "Lagos",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Lagos",
+          "pick": {
+            "name": "Black and White Coffee Shop",
+            "why": "Coffee and breakfast in the old town."
+          },
+          "second": {
+            "name": "Cafe Orange",
+            "why": "A relaxed café breakfast."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 40
+        },
+        {
+          "type": "stop",
+          "time": "10:00",
+          "name": "Ponta da Piedade",
+          "town": "Lagos",
+          "kind": "activity",
+          "why": "Walk the cliff paths above sea stacks and sheltered coves.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "12:00",
+          "name": "Praia do Camilo",
+          "town": "Lagos",
+          "kind": "activity",
+          "why": "Descend the wooden stairs to a small cove.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "14:15",
+          "meal": "lunch",
+          "town": "Lagos",
+          "pick": {
+            "name": "Apronta-te",
+            "why": "Casual lunch back in town."
+          },
+          "second": {
+            "name": "Vagabundo Do Mar",
+            "why": "Seafood-focused alternative."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "16:00",
+          "name": "Mercado Municipal de Lagos",
+          "town": "Lagos",
+          "kind": "activity",
+          "why": "See the market building and waterfront; stalls may be closing.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "19:00",
+          "meal": "dinner",
+          "town": "Lagos",
+          "pick": {
+            "name": "Little Break In Life",
+            "why": "A relaxed old-town meal."
+          },
+          "second": {
+            "name": "Easybar",
+            "why": "Casual food and drinks."
+          }
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "date": "2027-05-07",
+      "title": "Lagos morning, Seville evening",
+      "sleepIn": "Seville",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Lagos",
+          "pick": {
+            "name": "Black and White Coffee Shop",
+            "why": "Coffee before a slow morning."
+          },
+          "second": {
+            "name": "London Tiger Coffee",
+            "why": "Coffee and a light bite."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "09:45",
+          "name": "Meia Praia",
+          "town": "Lagos",
+          "kind": "activity",
+          "why": "A long sandy beach for a final Algarve walk.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Lagos",
+          "pick": {
+            "name": "Potato'S",
+            "why": "A filling, casual lunch."
+          },
+          "second": {
+            "name": "Atasca-te",
+            "why": "Portuguese plates."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "13:00",
+          "name": "Jardim da Constituição",
+          "town": "Lagos",
+          "kind": "rest",
+          "why": "Rest by the waterfront before collecting your bag.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "14:25",
+          "lead": "Arrive at",
+          "name": "Lagos",
+          "town": "Lagos",
+          "kind": "hub",
+          "why": "Be at the bus stop at least 30 minutes early.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "15:05",
+          "mode": "bus",
+          "from": {
+            "name": "Lagos",
+            "town": "Lagos"
+          },
+          "to": {
+            "name": "Seville (Bus Station Plaza de Armas)",
+            "town": "Seville"
+          },
+          "minutes": 260,
+          "note": "FlixBus 1794; arrival is 20:25 Spanish time.",
+          "timing": "checked",
+          "line": "FlixBus 1794",
+          "checkedOn": "2026-12-22",
+          "clockChange": 60
+        },
+        {
+          "type": "stop",
+          "time": "21:00",
+          "lead": "Check in at",
+          "name": "Your hostel",
+          "town": "Seville",
+          "kind": "rest",
+          "why": "Choose a central hostel for an easy evening arrival.",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "21:45",
+          "meal": "dinner",
+          "town": "Seville",
+          "pick": {
+            "name": "Patio San Eloy",
+            "why": "Share a few tapas, Seville-style."
+          },
+          "second": {
+            "name": "EL LIBRERO TAPAS DEL SALVADOR",
+            "why": "Tapas near the center."
+          }
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "date": "2027-05-08",
+      "title": "Seville's river and tapas",
+      "sleepIn": "Seville",
+      "items": [
+        {
+          "type": "meal",
+          "time": "09:00",
+          "meal": "breakfast",
+          "town": "Seville",
+          "pick": {
+            "name": "Kukuchurro Plaza del Salvador",
+            "why": "Churros and coffee."
+          },
+          "second": {
+            "name": "Bistrea Coffee",
+            "why": "Coffee and a light breakfast."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "stop",
+          "time": "10:15",
+          "name": "Parque de María Luisa",
+          "town": "Seville",
+          "kind": "activity",
+          "why": "Walk shaded paths through the city's spacious riverside park.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "11:45",
+          "name": "Plaza de España",
+          "town": "Seville",
+          "kind": "sight",
+          "why": "Explore the tiled alcoves and broad semicircular plaza.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "13:15",
+          "meal": "lunch",
+          "town": "Seville",
+          "pick": {
+            "name": "Paco-Pepe Bar",
+            "why": "Order a few tapas to share."
+          },
+          "second": {
+            "name": "Agustín & Company",
+            "why": "A more substantial central lunch."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "16:30",
+          "name": "Puente de Isabel II",
+          "town": "Seville",
+          "kind": "sight",
+          "why": "Cross the Guadalquivir for river views and a Triana stroll.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "meal",
+          "time": "20:30",
+          "meal": "dinner",
+          "town": "Seville",
+          "pick": {
+            "name": "Bar La Cazuela de Sara",
+            "why": "Tapas in the old center."
+          },
+          "second": {
+            "name": "Universal People Bar de Tapas",
+            "why": "Another central tapas stop."
+          }
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "date": "2027-05-09",
+      "title": "A long ride north",
+      "sleepIn": "Porto",
+      "items": [
+        {
+          "type": "stop",
+          "time": "07:10",
+          "lead": "Arrive at",
+          "name": "Seville Bus Station Plaza de Armas",
+          "town": "Seville",
+          "kind": "hub",
+          "why": "Bring breakfast and lunch for the long journey.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "07:50",
+          "mode": "bus",
+          "from": {
+            "name": "Seville (Bus Station Plaza de Armas)",
+            "town": "Seville"
+          },
+          "to": {
+            "name": "Lisbon (Airport)",
+            "town": "Lisbon"
+          },
+          "minutes": 455,
+          "note": "FlixBus 785; arrival is 14:05 Portuguese time.",
+          "timing": "checked",
+          "line": "FlixBus 785",
+          "checkedOn": "2026-12-22",
+          "clockChange": -60
+        },
+        {
+          "type": "transport",
+          "time": "15:00",
+          "mode": "bus",
+          "from": {
+            "name": "Lisbon (Oriente)",
+            "town": "Lisbon"
+          },
+          "to": {
+            "name": "Porto (TIC - Campanhã)",
+            "town": "Porto"
+          },
+          "minutes": 195,
+          "note": "FlixBus 1000; allow for delays on the connection.",
+          "timing": "checked",
+          "line": "FlixBus 1000",
+          "checkedOn": "2026-12-22"
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Campanhã to Trindade",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "19:00",
+          "lead": "Check in at",
+          "name": "Your hostel",
+          "town": "Porto",
+          "kind": "rest",
+          "why": "Stay near Trindade or Aliados for easy metro connections.",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "20:00",
+          "meal": "dinner",
+          "town": "Porto",
+          "pick": {
+            "name": "Francesinhas Al Forno da Baixa",
+            "why": "Try Porto's hearty francesinha."
+          },
+          "second": {
+            "name": "tascö",
+            "why": "Portuguese sharing plates."
+          }
+        }
+      ]
+    },
+    {
+      "day": 8,
+      "date": "2027-05-10",
+      "title": "Porto's river and gardens",
+      "sleepIn": "Porto",
+      "items": [
+        {
+          "type": "meal",
+          "time": "09:00",
+          "meal": "breakfast",
+          "town": "Porto",
+          "pick": {
+            "name": "Confeitaria Sical",
+            "why": "Coffee and a pastry."
+          },
+          "second": {
+            "name": "C'alma Coffee Room",
+            "why": "Specialty coffee and a light bite."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "10:00",
+          "name": "Jardins do Palácio de Cristal",
+          "town": "Porto",
+          "kind": "activity",
+          "why": "Garden paths open onto views of the Douro.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 25
+        },
+        {
+          "type": "meal",
+          "time": "12:15",
+          "meal": "lunch",
+          "town": "Porto",
+          "pick": {
+            "name": "Badio restaurant",
+            "why": "A central Portuguese lunch."
+          },
+          "second": {
+            "name": "Café Guarany",
+            "why": "A grand café setting."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Cais da Ribeira",
+          "town": "Porto",
+          "kind": "activity",
+          "why": "Follow the riverfront beneath Porto's steep old streets.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "15:15",
+          "name": "Ponte Luís I",
+          "town": "Porto",
+          "kind": "sight",
+          "why": "Walk the upper deck for broad river and rooftop views.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "meal",
+          "time": "19:30",
+          "meal": "dinner",
+          "town": "Porto",
+          "pick": {
+            "name": "tascö",
+            "why": "Share Portuguese petiscos."
+          },
+          "second": {
+            "name": "Holy Moly",
+            "why": "Casual burgers near Aliados."
+          }
+        }
+      ]
+    },
+    {
+      "day": 9,
+      "date": "2027-05-11",
+      "title": "Market morning and Atlantic air",
+      "sleepIn": "Porto",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Porto",
+          "pick": {
+            "name": "Confeitaria Sical",
+            "why": "A quick coffee and pastry."
+          },
+          "second": {
+            "name": "Eatery 119",
+            "why": "A more leisurely breakfast."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "09:30",
+          "name": "Mercado do Bolhão",
+          "town": "Porto",
+          "kind": "activity",
+          "why": "Browse produce, fish and local pantry staples at the market.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "line": "500",
+          "minutes": 35
+        },
+        {
+          "type": "stop",
+          "time": "11:45",
+          "name": "Praia dos Ingleses",
+          "town": "Porto",
+          "kind": "activity",
+          "why": "Walk the Atlantic shore at Foz; the water stays cool.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "line": "500",
+          "minutes": 35
+        },
+        {
+          "type": "meal",
+          "time": "14:15",
+          "meal": "lunch",
+          "town": "Porto",
+          "pick": {
+            "name": "Holy Moly",
+            "why": "An easy burger near Aliados."
+          },
+          "second": {
+            "name": "Café Guarany",
+            "why": "A sit-down café lunch."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "16:00",
+          "name": "Miradouro da Vitória",
+          "town": "Porto",
+          "kind": "sight",
+          "why": "Look over the old town and Douro rooftops.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "19:30",
+          "meal": "dinner",
+          "town": "Porto",
+          "pick": {
+            "name": "Badio restaurant",
+            "why": "A relaxed final Portuguese dinner."
+          },
+          "second": {
+            "name": "Café Guarany",
+            "why": "Dinner in a historic café."
+          }
+        }
+      ]
+    },
+    {
+      "day": 10,
+      "date": "2027-05-12",
+      "title": "A final Porto morning",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:00",
+          "meal": "breakfast",
+          "town": "Porto",
+          "pick": {
+            "name": "Aliados Café",
+            "why": "Coffee and a simple breakfast."
+          },
+          "second": {
+            "name": "Cathedrali Coffee Shop",
+            "why": "Coffee and pastries near Aliados."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "09:00",
+          "name": "Avenida dos Aliados",
+          "town": "Porto",
+          "kind": "sight",
+          "why": "Walk the avenue beneath its grand stone façades.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 10
+        },
+        {
+          "type": "stop",
+          "time": "09:45",
+          "name": "Estação de São Bento",
+          "town": "Porto",
+          "kind": "sight",
+          "why": "See the station hall's blue-and-white tile panels.",
+          "minutes": 25,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "10:30",
+          "name": "Your hostel",
+          "town": "Porto",
+          "kind": "rest",
+          "why": "Collect your bag before heading to the airport.",
+          "minutes": 20,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "transport",
+          "time": "11:15",
+          "mode": "train",
+          "from": {
+            "name": "Trindade",
+            "town": "Porto"
+          },
+          "to": {
+            "name": "Aeroporto",
+            "town": "Maia"
+          },
+          "minutes": 35,
+          "note": "Metro line E; check the departure and allow time for tickets.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "lead": "Depart from",
+          "name": "Francisco Sá Carneiro Airport",
+          "town": "Maia",
+          "kind": "hub",
+          "why": "14:00 is a placeholder; confirm your flight's departure time.",
+          "price": 0
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "Arrival and departure hours were not supplied: the first and last days use provisional times; adjust once flights are confirmed.",
+    "Book buses early and check schedules; Spain is one hour ahead of Portugal, and the Seville–Porto connection is tight.",
+    "Pack light layers and a rain jacket; swap a wet beach morning for Mercado do Bolhão or a café.",
+    "Order coffee at the counter and look for lunch specials; tap water is safe, tipping is optional, and Portugal uses type C/F plugs."
+  ]
+}

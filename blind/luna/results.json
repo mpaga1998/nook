@@ -1,0 +1,562 @@
+[
+  {
+    "id": "berlin-krakow",
+    "seconds": 15.108,
+    "days": 6,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 4 08:50 train IC 59 Galicja Berlin Hauptbahnhof (Berlin) to Kraków Główny (Kraków), 427 min"
+    ],
+    "issues": [],
+    "venues": 32,
+    "unconfirmed": [
+      "Coffeebar c.t. (Berlin)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "lisbon-seville-porto",
+    "seconds": 20.979,
+    "days": 10,
+    "retriedDays": [
+      7
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 2 16:45 train  Algés Station (Oeiras) to Cais do Sodré Station (Lisbon), 15 min",
+      "checked day 4 09:15 bus FlixBus 1012 Lisbon (Oriente) (Lisbon) to Lagos (Lagos), 230 min",
+      "checked day 7 07:45 bus FlixBus 1043 Lagos (Lagos) to Faro (Airport) (Faro), 135 min",
+      "checked day 7 11:00 bus FlixBus 785 Faro (Airport) (Faro) to Seville (Bus Station Plaza de Armas) (Seville), 205 min",
+      "checked day 9 07:50 bus FlixBus 785 Seville (Bus Station Plaza de Armas) (Seville) to Lisbon (Airport) (Lisbon), 455 min",
+      "checked day 9 15:00 bus FlixBus 1000 Lisbon (Oriente) (Lisbon) to Porto (TIC - Campanhã) (Porto), 195 min"
+    ],
+    "issues": [],
+    "venues": 71,
+    "unconfirmed": [
+      "O Abuaneiro (Lisbon)",
+      "Cathedrali Coffee Shop (Porto)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "milan-como-bergamo",
+    "seconds": 9.789,
+    "days": 4,
+    "retriedDays": [
+      1
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 2 08:15 train  Milano Centrale (Milan) to Como San Giovanni (Como), 40 min",
+      "estimated day 2 15:30 train  Como San Giovanni (Como) to Milano Centrale (Milan), 40 min",
+      "estimated day 3 08:00 train  Milano Centrale (Milan) to Bergamo railway station (Bergamo), 50 min",
+      "estimated day 3 15:30 train  Bergamo railway station (Bergamo) to Milano Centrale (Milan), 50 min"
+    ],
+    "issues": [],
+    "venues": 26,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  },
+  {
+    "id": "split-islands-dubrovnik",
+    "seconds": 14.273,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 3 08:45 ferry  Split Ferry Port (Split) to Hvar Town Ferry Port (Hvar), 65 min",
+      "estimated day 5 08:45 ferry  Hvar Town Ferry Port (Hvar) to Korčula Ferry Port (Korčula), 130 min",
+      "estimated day 6 08:45 ferry  Korčula Ferry Port (Korčula) to Dubrovnik Ferry Port (Dubrovnik), 150 min"
+    ],
+    "issues": [
+      {
+        "kind": "wrong time",
+        "day": 5,
+        "what": "says 130 min for Hvar to Korcula; it takes 60–110",
+        "line": "Ferry from Hvar Town Ferry Port to Korčula Ferry Port, 2 h 10 min, ~€30, estimated time — Direct sailings vary by date; verify and book ahead"
+      }
+    ],
+    "venues": 46,
+    "unconfirmed": [
+      "Coffee Bar St. Riva (Split)",
+      "Caffe bar and fast food Anna (Hvar)",
+      "Konoba Tramonto (Korčula)",
+      "Your hostel (Dubrovnik)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "hanoi-hoian-saigon",
+    "seconds": 23.105,
+    "days": 9,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [],
+    "issues": [],
+    "venues": 49,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  },
+  {
+    "id": "sofia-weekend",
+    "seconds": 10.566,
+    "days": 4,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 3 07:00 bus  Sofia (Sofia) to Rila Monastery (Rila Monastery), 180 min",
+      "estimated day 3 14:00 bus  Rila Monastery (Rila Monastery) to Sofia (Sofia), 180 min"
+    ],
+    "issues": [],
+    "venues": 19,
+    "unconfirmed": [
+      "Hesburger Sofia Center Alabin (Sofia)",
+      "Rila Monastery Bakery (Rila Monastery)",
+      "Rila Monastery Restaurant (Rila Monastery)",
+      "Grab Go Pizza Station Vitosha (Sofia)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "rome-florence-venice",
+    "seconds": 17.779,
+    "days": 8,
+    "retriedDays": [
+      4,
+      6
+    ],
+    "failedDays": [],
+    "left": [
+      "day 6: lunch at 10:15 is at the wrong time of day: move it, or leave it out"
+    ],
+    "unreal": [],
+    "rides": [
+      "estimated day 4 11:20 train  Roma Termini (Rome) to Firenze Santa Maria Novella (Florence), 96 min",
+      "checked day 6 12:15 bus FlixBus 466 Florence (Villa Costanza) (Florence) to Venice (Tronchetto) (Venice), 220 min"
+    ],
+    "issues": [],
+    "venues": 59,
+    "unconfirmed": [
+      "Sandwich place (Rome)",
+      "ZI ROSETTA - RISTORANTE & OSTERIA ROMANA (Rome)",
+      "Bar Caffe Mingo (Florence)",
+      "곱창버거 (Florence)",
+      "Antico Calice VE (Venice)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "paris-amsterdam",
+    "seconds": 13.589,
+    "days": 6,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 4 09:24 train Eurostar 9321 Paris-Nord (Paris) to Amsterdam Centraal (Amsterdam), 206 min"
+    ],
+    "issues": [
+      {
+        "kind": "repeated sight",
+        "day": 6,
+        "what": "Amsterdam Centraal again, already on day 4",
+        "line": "Amsterdam Centraal — Start close to your departure point and keep bags handy. (15 min, free)"
+      }
+    ],
+    "venues": 38,
+    "unconfirmed": [
+      "Jardin des Tuileries (Paris)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "vienna-bratislava-budapest",
+    "seconds": 19.952,
+    "days": 7,
+    "retriedDays": [
+      7
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 3 11:40 bus FlixBus 885 Vienna Erdberg (Busterminal VIB) (Vienna) to Bratislava (bus station Mlynské Nivy) (Bratislava), 70 min",
+      "checked day 5 14:15 bus FlixBus N3273 Bratislava (bus station Mlynské Nivy) (Bratislava) to Budapest Népliget bus station (Budapest), 151 min"
+    ],
+    "issues": [],
+    "venues": 50,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  },
+  {
+    "id": "belgrade-novi-sad-sarajevo",
+    "seconds": 15.722,
+    "days": 7,
+    "retriedDays": [
+      5,
+      6
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 5 08:00 bus FlixBus 1910a Belgrade bus station (Belgrade) to Novi Sad MAS (Novi Sad), 75 min",
+      "estimated day 6 09:00 bus  Novi Sad MAS (Novi Sad) to Sarajevo East Bus Station (Sarajevo), 360 min"
+    ],
+    "issues": [],
+    "venues": 41,
+    "unconfirmed": [
+      "cafe ЖОРЖ (Belgrade)",
+      "Generalštab (bombed army HQ) (Belgrade)",
+      "Pivnica Gusan (Novi Sad)",
+      "Gastro Pub Vucko (Sarajevo)",
+      "Your hostel (Sarajevo)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "helsinki-tallinn",
+    "seconds": 13.591,
+    "days": 5,
+    "retriedDays": [
+      2,
+      4
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 09:45 train  Helsinki Airport (Vantaa) to Helsinki Central Station (Helsinki), 30 min",
+      "checked day 4 14:55 bus FlixBus N1205 Helsinki, Bus Station (Kamppi) (Helsinki) to Tallinn Harbour (Tallinn), 215 min"
+    ],
+    "issues": [],
+    "venues": 32,
+    "unconfirmed": [
+      "Suomenlinna Ferry Terminal (Helsinki)",
+      "Helsinki, Bus Station (Kamppi) (Helsinki)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "madrid-granada-barcelona",
+    "seconds": 16.654,
+    "days": 8,
+    "retriedDays": [
+      4
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 4 13:35 train AVE 02136 Madrid-Puerta de Atocha-Almudena Grandes (Madrid) to Granada (Granada), 194 min",
+      "estimated day 6 07:35 train  Granada (Granada) to Barcelona-Sants (Barcelona), 409 min"
+    ],
+    "issues": [],
+    "venues": 59,
+    "unconfirmed": [
+      "El Ñaño Balmes (Barcelona)",
+      "Baden Baden (Barcelona)",
+      "Cervecería Ogham (Barcelona)",
+      "Cafeteria Florida (Barcelona)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "athens-naxos-santorini",
+    "seconds": 32.267,
+    "days": 8,
+    "retriedDays": [
+      4,
+      8
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 3 08:00 ferry  Piraeus Port (Piraeus) to Naxos Port (Naxos), 300 min",
+      "estimated day 6 08:30 ferry  Naxos Port (Naxos) to Athinios Port (Santorini), 120 min",
+      "estimated day 8 10:00 bus  Fira Bus Station (Fira) to Santorini Airport (Santorini), 20 min"
+    ],
+    "issues": [
+      {
+        "kind": "impossible day",
+        "day": 5,
+        "what": "in Halki without a journey from Naxos",
+        "line": "Halki — Walk the old village lanes and see Naxos’s inland side (1 h 30 min, free)"
+      }
+    ],
+    "venues": 52,
+    "unconfirmed": [
+      "Temple of Demeter (Sangri)",
+      "Akrotiri Archaeological Site (Akrotiri)"
+    ],
+    "unplacedTowns": [
+      "Sangri"
+    ]
+  },
+  {
+    "id": "istanbul-goreme",
+    "seconds": 23.266,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 5 13:30 bus  Nevşehir Kapadokya Airport (Nevşehir) to Göreme Bus Station (Göreme), 45 min",
+      "estimated day 7 04:15 bus  Göreme Bus Station (Göreme) to Nevşehir Kapadokya Airport (Nevşehir), 45 min"
+    ],
+    "issues": [
+      {
+        "kind": "wrong time",
+        "day": 2,
+        "what": "Grand Bazaar is closed on 2027-05-02",
+        "line": "Grand Bazaar — Wander the historic covered lanes; Sunday opening can vary, so verify first. (1 h 15 min, free)"
+      }
+    ],
+    "venues": 44,
+    "unconfirmed": [
+      "Süleymaniye Mosque (Istanbul)",
+      "Göreme Fatih Unlu Mamulleri (Göreme)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "tokyo-kyoto-osaka",
+    "seconds": 35.801,
+    "days": 9,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 4 09:00 train  Tokyo Station (Tokyo) to Kyoto Station (Kyoto), 135 min",
+      "estimated day 7 12:30 train  Kyoto Station (Kyoto) to Osaka Station (Osaka), 30 min"
+    ],
+    "issues": [],
+    "venues": 80,
+    "unconfirmed": [
+      "Hotel Gracery Tamachi (Tokyo)",
+      "Torikizoku Tamachi (Tokyo)",
+      "Matsuya Tamachi (Tokyo)",
+      "Onigiri Asakusa Yadoroku (Tokyo)",
+      "Komeda's Coffee Asakusa (Tokyo)",
+      "Sometaro (Tokyo)",
+      "Kappabashi Kitchen Town (Tokyo)",
+      "Yoshinoya Asakusa (Tokyo)",
+      "Tsukiji Sushiko Honten (Tokyo)",
+      "Tsukiji Itadori Uogashi Senryo (Tokyo)",
+      "Roppongi Hills Club (Tokyo)",
+      "AFURI Roppongi Hills (Tokyo)",
+      "Uobei Shibuya Dogenzaka (Tokyo)",
+      "Tsubame Grill Atre Shinagawa (Tokyo)",
+      "Doutor Coffee Shop Shinagawa (Tokyo)",
+      "Matsuba Soba Kyoto Station (Kyoto)",
+      "Ramen Koji Kyoto Station (Kyoto)",
+      "Katsukura Kyoto Porta (Kyoto)",
+      "Gyoza no Ohsho Kyoto Station Hachijo-guchi (Kyoto)",
+      "Inoda Coffee Honten (Kyoto)",
+      "Smart Coffee (Kyoto)",
+      "Okutan Kiyomizu (Kyoto)",
+      "Kushikatsu Daruma Kyoto Kiyamachi (Kyoto)",
+      "Gyoza ChaoChao Sanjo Kiyamachi (Kyoto)",
+      "Musashi Sushi Sanjo Honten (Kyoto)",
+      "Tully's Coffee Kyoto Station Hachijo-guchi (Kyoto)",
+      "Vie de France Kyoto Station (Kyoto)",
+      "Vermillion - espresso bar & info. (Kyoto)",
+      "Nezameya (Kyoto)",
+      "Fushimi Sake District (Kyoto)",
+      "Men-ya Inoichi Hanare (Kyoto)",
+      "Omen Ginkaku-ji (Kyoto)",
+      "Walden Woods Kyoto (Kyoto)",
+      "Komeda's Coffee Kyoto Hachijo-guchi (Kyoto)",
+      "Omen Nishiki (Kyoto)",
+      "Nishiki Warai (Kyoto)",
+      "Takoyaki Wanaka Sennichimae (Osaka)",
+      "Brooklyn Roasting Company Namba (Osaka)",
+      "Doutor Coffee Shop Namba (Osaka)",
+      "Ajinoya Honten (Osaka)",
+      "Endo Sushi Kyobashi (Osaka)",
+      "Yakitori Ichimatsu (Osaka)",
+      "Hanamaruken Namba Hozenji (Osaka)",
+      "LeBRESSO Grand Front Osaka (Osaka)",
+      "Doutor Coffee Shop Osaka Station (Osaka)",
+      "Kansai International Airport Station (Osaka)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "bangkok-chiang-mai",
+    "seconds": 28.09,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [],
+    "issues": [],
+    "venues": 44,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  },
+  {
+    "id": "nairobi-mombasa",
+    "seconds": 27.842,
+    "days": 7,
+    "retriedDays": [
+      4,
+      5
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 3 09:30 train  Nairobi Terminus (Nairobi) to Mombasa Terminus (Mombasa), 270 min"
+    ],
+    "issues": [
+      {
+        "kind": "wrong time",
+        "day": 3,
+        "what": "no direct train at 09:30; they leave at 08:00, 15:00, 22:00",
+        "line": "Train from Nairobi Terminus to Mombasa Terminus, 4 h 30 min, estimated time — Book the SGR ahead; bring snacks and water."
+      },
+      {
+        "kind": "repeated sight",
+        "day": 6,
+        "what": "Bamburi Beach again, already on day 5",
+        "line": "Bamburi Beach — A quieter stretch for a swim or an unhurried walk. (2 h 30 min, free)"
+      }
+    ],
+    "venues": 30,
+    "unconfirmed": [
+      "Mama Oliech Restaurant (Nairobi)",
+      "Your hostel (Nairobi)",
+      "Thorn Tree Café (Nairobi)",
+      "Java House Kenyatta Avenue (Nairobi)",
+      "City Market (Nairobi)",
+      "K'Osewe Ranalo Foods (Nairobi)",
+      "Mombasa Terminus food kiosks (Mombasa)",
+      "Mombasa Terminus food court (Mombasa)",
+      "Your hostel (Mombasa)",
+      "Barka Restaurant (Mombasa)",
+      "Java House Nyali (Mombasa)",
+      "Fort Jesus (Mombasa)",
+      "Mombasa Old Town (Mombasa)",
+      "Yul's Restaurant (Mombasa)",
+      "Bamburi Beach (Mombasa)",
+      "Pilipili Restaurant (Mombasa)",
+      "Mtwapa Creek (Mtwapa)",
+      "Tamarind Mombasa (Mombasa)",
+      "Mombasa Dishes (Mombasa)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "marrakech-fes",
+    "seconds": 17.301,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 5 08:30 train  Marrakech Railway Station (Marrakech) to Fes Railway Station (Fes), 390 min"
+    ],
+    "issues": [],
+    "venues": 38,
+    "unconfirmed": [
+      "Marrakech Menara Airport (Marrakech)",
+      "Mechoui Alley (Marrakech)",
+      "Chez Lamine Hadj Mustapha (Marrakech)",
+      "Pâtisserie Amandine (Marrakech)",
+      "Café des Épices (Marrakech)",
+      "Chez Brahim (Marrakech)",
+      "Café Kif Kif (Marrakech)",
+      "Mellah (Marrakech)",
+      "Atay Cafe (Marrakech)",
+      "Snack Toubkal (Marrakech)",
+      "Jardin Majorelle (Marrakech)",
+      "Al Fassia Guéliz (Marrakech)",
+      "Bacha Coffee (Marrakech)",
+      "Maison de la Photographie de Marrakech (Marrakech)",
+      "Café Clock Marrakech (Marrakech)",
+      "Naranj (Marrakech)",
+      "Marrakech Railway Station (Marrakech)",
+      "Cafe Restaurant La Noria (Fes)",
+      "Cinema Café (Fes)",
+      "Café Clock Fes (Fes)",
+      "Made in M (Fes)",
+      "Restaurant Boujloud (Fes)",
+      "Nejjarine Museum of Wooden Arts & Crafts (Fes)",
+      "The Ruined Garden (Fes)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "mexico-city-oaxaca-puerto",
+    "seconds": 22.349,
+    "days": 9,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 4 08:30 bus  Terminal de Autobuses de Pasajeros de Oriente (Mexico City) to Terminal ADO Oaxaca (Oaxaca), 420 min",
+      "estimated day 7 08:30 bus  Terminal ADO Oaxaca (Oaxaca) to Terminal de Autobuses Puerto Escondido (Puerto Escondido), 240 min"
+    ],
+    "issues": [
+      {
+        "kind": "repeated sight",
+        "day": 9,
+        "what": "Playa Principal again, already on day 7",
+        "line": "Playa Principal — An easy final shoreline walk close to town (45 min, free)"
+      }
+    ],
+    "venues": 61,
+    "unconfirmed": [
+      "Hostal de la Noria (Oaxaca)",
+      "Tower Bridge Hostel (Puerto Escondido)",
+      "Smoked fish moncada (Puerto Escondido)",
+      "Antojitos Coty. (Puerto Escondido)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "lima-cusco-machu-picchu",
+    "seconds": 26.685,
+    "days": 8,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 5 07:00 train  Ollantaytambo station (Ollantaytambo) to Machu Picchu station (Aguas Calientes), 105 min",
+      "estimated day 5 14:00 train  Machu Picchu station (Aguas Calientes) to Ollantaytambo station (Ollantaytambo), 105 min"
+    ],
+    "issues": [
+      {
+        "kind": "repeated sight",
+        "day": 8,
+        "what": "Plaza de Armas del Cusco again, already on day 3",
+        "line": "Plaza de Armas del Cusco — Enjoy a final slow circuit through the historic center (45 min, free)"
+      }
+    ],
+    "venues": 40,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  }
+]

@@ -1,0 +1,461 @@
+{
+  "version": 1,
+  "title": "Milan, Lake Como and Bergamo",
+  "summary": "A calm base in Milan with day trips to Lake Como and Bergamo Alta for food, gardens and lake views. April 25 is Liberation Day, so museums may run holiday hours.",
+  "currency": "EUR",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-04-23",
+      "title": "Arrive in Milan",
+      "sleepIn": "Milan",
+      "items": [
+        {
+          "type": "stop",
+          "time": "16:00",
+          "lead": "Arrive at",
+          "name": "Milan Malpensa Airport",
+          "town": "Ferno",
+          "kind": "hub",
+          "why": "Main airport northwest of Milan with trains into the city.",
+          "minutes": 20,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "16:30",
+          "mode": "train",
+          "from": {
+            "name": "Malpensa Aeroporto Terminal 1 Station",
+            "town": "Ferno"
+          },
+          "to": {
+            "name": "Milano Centrale Station",
+            "town": "Milan"
+          },
+          "minutes": 55,
+          "price": 13,
+          "note": "Malpensa Express direct, buy in Trenitalia app",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "M2",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "18:00",
+          "lead": "Check in at",
+          "name": "Ostello Bello Milano Centrale",
+          "town": "Milan",
+          "kind": "stay",
+          "why": "Friendly hostel near the station, easy first night base.",
+          "minutes": 30,
+          "price": 35
+        },
+        {
+          "type": "stop",
+          "time": "18:45",
+          "name": "Galleria Vittorio Emanuele II",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "Glass-roofed 19th-century arcade between Duomo and La Scala.",
+          "minutes": 40,
+          "price": 0,
+          "dontMiss": true
+        },
+        {
+          "type": "meal",
+          "time": "19:45",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Luini",
+            "why": "Fried panzerotti, locals queue early evening",
+            "price": 6,
+            "pinId": "2b5eecc1-60a7-47c5-bff8-704677117cfb"
+          },
+          "second": {
+            "name": "Ristorante Pizzeria Dogana",
+            "why": "Pizza and Milanese classics near Duomo",
+            "price": 18
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-04-24",
+      "title": "Lake Como and Bellagio",
+      "sleepIn": "Milan",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:00",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Pasticceria Cova",
+            "why": "Classic pastry counter for morning cornetto",
+            "price": 7,
+            "pinId": "47407b33-e5f3-4e06-8573-6ac60aef311d"
+          },
+          "second": {
+            "name": "Gran Caffe Visconteo",
+            "why": "Espresso and pastries near Duomo",
+            "price": 5
+          }
+        },
+        {
+          "type": "transport",
+          "time": "09:00",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale Station",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Como San Giovanni Station",
+            "town": "Como"
+          },
+          "minutes": 40,
+          "price": 7,
+          "note": "Regionale or RE train, validate before boarding",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "10:00",
+          "name": "Villa Olmo",
+          "town": "Como",
+          "kind": "sight",
+          "why": "Lakeside neoclassical villa with gardens from Como town.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "11:00",
+          "mode": "ferry",
+          "from": {
+            "name": "Como Pier",
+            "town": "Como"
+          },
+          "to": {
+            "name": "Bellagio Pier",
+            "town": "Bellagio"
+          },
+          "minutes": 75,
+          "price": 15,
+          "note": "Ferry north up the lake, check return times",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "12:30",
+          "meal": "lunch",
+          "town": "Bellagio",
+          "pick": {
+            "name": "Trattoria San Giacomo",
+            "why": "Pasta and lake fish in old Bellagio lanes",
+            "price": 22
+          },
+          "second": {
+            "name": "Ristorante Bilacus",
+            "why": "Terrace lunch above the point",
+            "price": 25
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Villa Melzi d'Eril",
+          "town": "Bellagio",
+          "kind": "sight",
+          "why": "Botanical gardens and villa walking paths by the water.",
+          "minutes": 90,
+          "price": 9
+        },
+        {
+          "type": "transport",
+          "time": "16:00",
+          "mode": "ferry",
+          "from": {
+            "name": "Bellagio Pier",
+            "town": "Bellagio"
+          },
+          "to": {
+            "name": "Como Pier",
+            "town": "Como"
+          },
+          "minutes": 75,
+          "price": 15,
+          "note": "Direct ferry back to Como",
+          "timing": "estimated"
+        },
+        {
+          "type": "transport",
+          "time": "17:45",
+          "mode": "train",
+          "from": {
+            "name": "Como San Giovanni Station",
+            "town": "Como"
+          },
+          "to": {
+            "name": "Milano Centrale Station",
+            "town": "Milan"
+          },
+          "minutes": 40,
+          "price": 7,
+          "note": "Return to Milan for evening aperitivo",
+          "timing": "estimated"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-04-25",
+      "title": "Bergamo Alta and Milan food",
+      "sleepIn": "Milan",
+      "warning": "April 25, Liberation Day holiday: many museums have holiday hours and trains can be busy.",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Pasticceria Cova",
+            "why": "Pastry and coffee before the train",
+            "price": 7,
+            "pinId": "47407b33-e5f3-4e06-8573-6ac60aef311d"
+          },
+          "second": {
+            "name": "12oz Coffee Joint",
+            "why": "Quick espresso near Duomo",
+            "price": 4
+          }
+        },
+        {
+          "type": "transport",
+          "time": "09:30",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale Station",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Bergamo Station",
+            "town": "Bergamo"
+          },
+          "minutes": 50,
+          "price": 6,
+          "note": "Regionale trains hourly, buy regional ticket",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "bus",
+          "line": "1A",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "11:00",
+          "lead": "Ride up on",
+          "name": "Funicolare di Bergamo Alta",
+          "town": "Bergamo",
+          "kind": "activity",
+          "why": "Short funicular from lower town to the medieval upper city.",
+          "minutes": 20,
+          "price": 3
+        },
+        {
+          "type": "stop",
+          "time": "11:30",
+          "name": "Piazza Vecchia",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "Heart of Alta with palazzo facades and lively cafes.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "12:30",
+          "meal": "lunch",
+          "town": "Bergamo",
+          "pick": {
+            "name": "Osteria da Marisa",
+            "why": "Casoncelli and polenta in upper town",
+            "price": 18
+          },
+          "second": {
+            "name": "Ristorante Colonna",
+            "why": "Simple Bergamo classics near Piazza Vecchia",
+            "price": 20
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Accademia Carrara",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "Strong Renaissance collection in lower town galleries.",
+          "minutes": 75,
+          "price": 10
+        },
+        {
+          "type": "transport",
+          "time": "16:00",
+          "mode": "train",
+          "from": {
+            "name": "Bergamo Station",
+            "town": "Bergamo"
+          },
+          "to": {
+            "name": "Milano Centrale Station",
+            "town": "Milan"
+          },
+          "minutes": 50,
+          "price": 6,
+          "note": "Return to Milan, corso Como for evening",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "19:00",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Pizzeria Spontini",
+            "why": "Thick Milanese pizza al trancio, budget favourite",
+            "price": 8,
+            "pinId": "9aaa7e15-be6c-4b80-8e1e-eb31ed7a6a08"
+          },
+          "second": {
+            "name": "Inno",
+            "why": "Modern dishes near Duomo",
+            "price": 20
+          }
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2027-04-26",
+      "title": "Parco Sempione and depart",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Matilde Bakery",
+            "why": "Fresh brioches and coffee near Duomo",
+            "price": 6
+          },
+          "second": {
+            "name": "Duomo Cafe",
+            "why": "Terrace coffee facing the cathedral",
+            "price": 5
+          }
+        },
+        {
+          "type": "stop",
+          "time": "10:00",
+          "name": "Castello Sforzesco",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "Sforza castle courtyards and the Michelangelo Pieta Rondanini.",
+          "minutes": 75,
+          "price": 5
+        },
+        {
+          "type": "stop",
+          "time": "11:30",
+          "name": "Parco Sempione",
+          "town": "Milan",
+          "kind": "rest",
+          "why": "Castle park for a slow walk on the Triennale side.",
+          "minutes": 60,
+          "price": 0,
+          "pinId": "b066a890-2684-488a-ae01-c451dd3bb92b"
+        },
+        {
+          "type": "stop",
+          "time": "12:45",
+          "lead": "Climb",
+          "name": "Torre Branca",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "1930s tower lift with wide views over park and Duomo.",
+          "minutes": 30,
+          "price": 7,
+          "pinId": "bbc9498d-6b05-47fd-9a0a-ada1f514ac33"
+        },
+        {
+          "type": "meal",
+          "time": "13:30",
+          "meal": "lunch",
+          "town": "Milan",
+          "pick": {
+            "name": "Cascina Nascosta",
+            "why": "Farmhouse restaurant on farmland inside the park",
+            "price": 20,
+            "pinId": "3e3989bc-39e6-42f8-826a-a3c1015dde16"
+          },
+          "second": {
+            "name": "Granaio Via Torino",
+            "why": "Hearty bowls and sandwiches on Via Torino",
+            "price": 12
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "tram",
+          "line": "1",
+          "minutes": 20
+        },
+        {
+          "type": "transport",
+          "time": "16:05",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale Station",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Malpensa Aeroporto Terminal 1 Station",
+            "town": "Ferno"
+          },
+          "minutes": 55,
+          "price": 13,
+          "note": "Malpensa Express, allow 2 hours before flight",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "19:00",
+          "lead": "Depart from",
+          "name": "Milan Malpensa Airport",
+          "town": "Ferno",
+          "kind": "hub",
+          "why": "Departures from Terminal 1 for evening flights.",
+          "minutes": 30,
+          "price": 0
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "Tap water is safe in Milan, Como and Bergamo; refill at public fountains.",
+    "Buy Trenitalia regional tickets in the app and validate or check in before boarding.",
+    "On April 25 expect holiday crowds in Bergamo Alta; go up the funicular early or walk the old walls.",
+    "Ferries on Lake Como are weather dependent; if cancelled, take the bus from Como to Bellagio via Menaggio."
+  ]
+}

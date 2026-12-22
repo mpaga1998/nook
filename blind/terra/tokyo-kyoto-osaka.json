@@ -1,0 +1,692 @@
+{
+  "version": 1,
+  "title": "Tokyo to Osaka: Food and Culture",
+  "summary": "Nine balanced days follow neighborhood food and cultural spots from Tokyo through Kyoto to Osaka. Airport and exact flight times weren't supplied, so the first and last days use provisional Haneda and Kansai airport timings.",
+  "currency": "JPY",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-04-02",
+      "title": "An easy Tokyo arrival",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "stop",
+          "time": "15:00",
+          "lead": "Arrive at",
+          "name": "Haneda Airport Terminal 3",
+          "town": "Tokyo",
+          "kind": "hub",
+          "why": "Allow time for immigration and an IC card.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "16:45",
+          "mode": "train",
+          "from": {
+            "name": "Haneda Airport Terminal 3 Station",
+            "town": "Tokyo"
+          },
+          "to": {
+            "name": "Hamamatsucho Station",
+            "town": "Tokyo"
+          },
+          "minutes": 15,
+          "note": "Tokyo Monorail; timings assume a mid-afternoon Haneda arrival.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "17:15",
+          "lead": "Check in at",
+          "name": "Hotel Villa Fontaine Grand Tokyo-Hamamatsucho",
+          "town": "Tokyo",
+          "kind": "stay",
+          "why": "A practical base near the monorail and JR trains.",
+          "minutes": 45
+        },
+        {
+          "type": "meal",
+          "time": "18:15",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Mihosai",
+            "why": "Hiroshima-style okonomiyaki and a relaxed counter."
+          },
+          "second": {
+            "name": "Matsuya Hamamatsucho",
+            "why": "A quick, inexpensive beef bowl."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "19:30",
+          "name": "Kyu-Shiba-rikyu Gardens",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "View the historic garden's walls on an easy evening walk.",
+          "minutes": 20,
+          "price": 0
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-04-03",
+      "title": "Yanaka lanes and old Tokyo",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "meal",
+          "time": "08:30",
+          "meal": "breakfast",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Kayaba Coffee",
+            "why": "Egg sandwiches in a restored old coffeehouse."
+          },
+          "second": {
+            "name": "Doutor Coffee Shop Nippori Ekimae",
+            "why": "Coffee and a budget-friendly morning set."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "09:30",
+          "name": "Yanaka Cemetery",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Quiet lanes and old trees reveal a gentler side of Tokyo.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "10:30",
+          "name": "Asakura Museum of Sculpture",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Sculpture fills a remarkable former studio and Japanese home.",
+          "minutes": 75,
+          "dontMiss": true
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Hantei Nezu",
+            "why": "Kushiage lunch in a handsome wooden building."
+          },
+          "second": {
+            "name": "Nezu Kamachiku",
+            "why": "Udon in a converted storehouse."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Nezu Shrine",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Walk beneath vermilion gates and explore the shrine grounds.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Isegen",
+            "why": "Traditional monkfish hot pot; a splurge."
+          },
+          "second": {
+            "name": "Kanda Matsuya",
+            "why": "Classic soba in a historic dining room."
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-04-04",
+      "title": "Sumo town and riverside food",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "stop",
+          "time": "09:30",
+          "name": "Kiyosumi Gardens",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Pond paths and stepping stones make a peaceful morning.",
+          "minutes": 75
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "11:00",
+          "name": "Fukagawa Edo Museum",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "A reconstructed Edo-period neighborhood brings everyday history to life.",
+          "minutes": 75
+        },
+        {
+          "type": "meal",
+          "time": "12:30",
+          "meal": "lunch",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Fukagawa Kamasho",
+            "why": "Try local clam-and-rice fukagawa-meshi."
+          },
+          "second": {
+            "name": "Fukagawa-juku",
+            "why": "Another take on the neighborhood's clam specialty."
+          }
+        },
+        {
+          "type": "hop",
+          "mode": "metro",
+          "line": "Oedo",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "14:30",
+          "name": "The Sumida Hokusai Museum",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Explore the artist's work in the neighborhood where he lived.",
+          "minutes": 90
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Chanko Tomoegata",
+            "why": "Share a sumo-style hot pot."
+          },
+          "second": {
+            "name": "Popeye",
+            "why": "Casual pub food and Japanese craft beer."
+          }
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2027-04-05",
+      "title": "West Tokyo at a slower pace",
+      "sleepIn": "Tokyo",
+      "items": [
+        {
+          "type": "stop",
+          "time": "09:30",
+          "name": "Meiji Jingu",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "A wooded approach leads to a working Shinto shrine.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 20
+        },
+        {
+          "type": "stop",
+          "time": "11:05",
+          "name": "Yoyogi Park",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "Take a relaxed walk through the broad lawns and trees.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "12:15",
+          "meal": "lunch",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Harajuku Gyozaro",
+            "why": "Pan-fried or boiled gyoza."
+          },
+          "second": {
+            "name": "Maisen Aoyama",
+            "why": "Tender tonkatsu in a former bathhouse."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Ota Memorial Museum of Art",
+          "town": "Tokyo",
+          "kind": "sight",
+          "why": "See rotating exhibitions of Japanese woodblock prints.",
+          "minutes": 75
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Tokyo",
+          "pick": {
+            "name": "Uoshin Nogizaka",
+            "why": "Sashimi and seasonal izakaya dishes."
+          },
+          "second": {
+            "name": "Ichiran Shibuya",
+            "why": "A quick bowl of tonkotsu ramen."
+          }
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "date": "2027-04-06",
+      "title": "Shinkansen to Kyoto",
+      "sleepIn": "Kyoto",
+      "items": [
+        {
+          "type": "stop",
+          "time": "08:45",
+          "name": "Tokyo Station",
+          "town": "Tokyo",
+          "kind": "hub",
+          "why": "Pick up an ekiben and find your platform without rushing.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "09:45",
+          "mode": "train",
+          "from": {
+            "name": "Tokyo Station",
+            "town": "Tokyo"
+          },
+          "to": {
+            "name": "Kyoto Station",
+            "town": "Kyoto"
+          },
+          "minutes": 140,
+          "note": "Shinkansen; confirm the timetable and reserve a seat.",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "12:30",
+          "meal": "lunch",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Katsukura Kyoto Station Building",
+            "why": "Tonkatsu with shredded cabbage."
+          },
+          "second": {
+            "name": "Honke Daiichi Asahi",
+            "why": "Kyoto-style ramen near the station."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "lead": "Check in at",
+          "name": "Hotel Granvia Kyoto",
+          "town": "Kyoto",
+          "kind": "stay",
+          "why": "Leave bags at the station before exploring.",
+          "minutes": 30
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "14:45",
+          "name": "Higashi Honganji",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Vast wooden halls offer a calm introduction to Kyoto's temple culture.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "18:00",
+          "meal": "dinner",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Tajimaya Kyoto Yodobashi",
+            "why": "Casual shabu-shabu near the station."
+          },
+          "second": {
+            "name": "Gyoza no Ohsho Kyoto Ekimae",
+            "why": "Gyoza and inexpensive stir-fries."
+          }
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "date": "2027-04-07",
+      "title": "Eastern Kyoto on foot",
+      "sleepIn": "Kyoto",
+      "items": [
+        {
+          "type": "stop",
+          "time": "09:00",
+          "name": "Ginkakuji",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Moss, sand gardens and hillside views reward an early visit.",
+          "minutes": 90
+        },
+        {
+          "type": "stop",
+          "time": "10:45",
+          "name": "Philosopher's Path",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Follow the canal south through a residential temple district.",
+          "minutes": 60,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "12:15",
+          "meal": "lunch",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Omen Ginkakuji",
+            "why": "Udon with vegetables and sesame."
+          },
+          "second": {
+            "name": "Hinode Udon",
+            "why": "Curry udon in a neighborhood shop."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Nanzenji",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Explore temple grounds and the brick aqueduct.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Gion Tanto",
+            "why": "Kyoto-style okonomiyaki from the griddle."
+          },
+          "second": {
+            "name": "Izuju",
+            "why": "Kyoto-style pressed sushi near Yasaka Shrine."
+          }
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "date": "2027-04-08",
+      "title": "Kyoto kitchens and craft",
+      "sleepIn": "Kyoto",
+      "items": [
+        {
+          "type": "stop",
+          "time": "09:30",
+          "name": "Nishiki Market",
+          "town": "Kyoto",
+          "kind": "activity",
+          "why": "Browse pickles, tea and Kyoto pantry staples.",
+          "minutes": 75,
+          "price": 0
+        },
+        {
+          "type": "stop",
+          "time": "11:00",
+          "name": "Kyoto International Manga Museum",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "Browse manga shelves in a converted elementary school.",
+          "minutes": 90
+        },
+        {
+          "type": "meal",
+          "time": "12:45",
+          "meal": "lunch",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Mishima-tei Honten",
+            "why": "Sukiyaki lunch; a splurge."
+          },
+          "second": {
+            "name": "Ootoya Kyoto Sanjo Kamogawa",
+            "why": "Affordable Japanese set meals."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:30",
+          "name": "Kyoto Museum of Traditional Crafts",
+          "town": "Kyoto",
+          "kind": "sight",
+          "why": "See textiles, ceramics and other Kyoto crafts together.",
+          "minutes": 75
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Kyoto",
+          "pick": {
+            "name": "Kushikura Honten",
+            "why": "Yakitori in a traditional townhouse."
+          },
+          "second": {
+            "name": "Chao Chao Sanjo Kiyamachi",
+            "why": "Crisp gyoza and a casual counter."
+          }
+        }
+      ]
+    },
+    {
+      "day": 8,
+      "date": "2027-04-09",
+      "title": "Osaka's everyday flavors",
+      "sleepIn": "Osaka",
+      "items": [
+        {
+          "type": "stop",
+          "time": "09:00",
+          "name": "Kyoto Station",
+          "town": "Kyoto",
+          "kind": "hub",
+          "why": "Leave time to find the JR platform.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "09:45",
+          "mode": "train",
+          "from": {
+            "name": "Kyoto Station",
+            "town": "Kyoto"
+          },
+          "to": {
+            "name": "Osaka Station",
+            "town": "Osaka"
+          },
+          "minutes": 30,
+          "note": "JR Special Rapid; check departure times.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "10:45",
+          "lead": "Check in at",
+          "name": "Hotel Monterey Grasmere Osaka",
+          "town": "Osaka",
+          "kind": "stay",
+          "why": "Leave bags near Namba's airport rail connections.",
+          "minutes": 30
+        },
+        {
+          "type": "meal",
+          "time": "12:00",
+          "meal": "lunch",
+          "town": "Osaka",
+          "pick": {
+            "name": "Mizuno",
+            "why": "Okonomiyaki cooked to order."
+          },
+          "second": {
+            "name": "Takoyaki Wanaka Sennichimae",
+            "why": "Takoyaki for a quick, cheaper lunch."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "14:00",
+          "name": "Kamigata Ukiyoe Museum",
+          "town": "Osaka",
+          "kind": "sight",
+          "why": "Small museum devoted to Osaka's kabuki actor prints.",
+          "minutes": 60
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Osaka",
+          "pick": {
+            "name": "Ajinoya Honten",
+            "why": "Osaka-style okonomiyaki in a lively room."
+          },
+          "second": {
+            "name": "Kushikatsu Daruma Dotonbori",
+            "why": "Casual skewers for a smaller bill."
+          }
+        }
+      ]
+    },
+    {
+      "day": 9,
+      "date": "2027-04-10",
+      "title": "Namba morning and departure",
+      "items": [
+        {
+          "type": "stop",
+          "time": "08:30",
+          "name": "Namba Yasaka Shrine",
+          "town": "Osaka",
+          "kind": "sight",
+          "why": "A giant lion-head stage stands in this neighborhood shrine.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "09:15",
+          "name": "Kuromon Ichiba Market",
+          "town": "Osaka",
+          "kind": "activity",
+          "why": "Browse seafood and produce stalls before the crowds build.",
+          "minutes": 45,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "10:15",
+          "meal": "breakfast",
+          "town": "Osaka",
+          "pick": {
+            "name": "Marufuku Coffee Sennichimae",
+            "why": "Coffee and a classic kissaten breakfast."
+          },
+          "second": {
+            "name": "McDonald's Nankai Namba Station",
+            "why": "A quick, inexpensive breakfast near the train."
+          }
+        },
+        {
+          "type": "stop",
+          "time": "11:15",
+          "name": "Nankai Namba Station",
+          "town": "Osaka",
+          "kind": "hub",
+          "why": "Collect bags and allow time to find the airport train.",
+          "minutes": 30,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "12:00",
+          "mode": "train",
+          "from": {
+            "name": "Nankai Namba Station",
+            "town": "Osaka"
+          },
+          "to": {
+            "name": "Kansai Airport Station",
+            "town": "Tajiri"
+          },
+          "minutes": 45,
+          "note": "Provisional timing for a 15:00 Kansai Airport flight.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "15:00",
+          "lead": "Depart from",
+          "name": "Kansai International Airport",
+          "town": "Tajiri",
+          "kind": "hub",
+          "why": "Airport and departure time are provisional.",
+          "minutes": 0,
+          "price": 0
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "Confirm both airports and flight times before booking; adjust the airport trains and first or last day accordingly.",
+    "April can be wet and cool: pack a light waterproof and layers. For rain, swap an outdoor walk for a nearby museum.",
+    "At markets, eat purchases beside the stall when permitted; don't tip, and carry a little cash.",
+    "Check current visa rules before travel. Compare individual train fares with the JR Pass; Nozomi requires an extra ticket with the pass."
+  ]
+}

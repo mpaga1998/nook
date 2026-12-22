@@ -1,0 +1,496 @@
+[
+  {
+    "id": "berlin-krakow",
+    "seconds": 27.879,
+    "days": 6,
+    "retriedDays": [
+      6
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 10:15 train  Flughafen BER Terminal 1-2 (Schönefeld) to Berlin Hauptbahnhof (Berlin), 35 min",
+      "checked day 5 08:50 train IC 59 Galicja Berlin Hauptbahnhof (Berlin) to Kraków Główny (Kraków), 427 min",
+      "estimated day 6 11:00 train  Kraków Główny (Kraków) to Kraków Lotnisko (Balice), 20 min"
+    ],
+    "issues": [],
+    "venues": 27,
+    "unconfirmed": [
+      "Bar Mleczny Centralny (Kraków)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "lisbon-seville-porto",
+    "seconds": 42.274,
+    "days": 10,
+    "retriedDays": [
+      10
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 3 07:15 bus FlixBus 1112 Lisbon Sete Rios (Terminal) (Lisbon) to Lagos (Lagos), 230 min",
+      "checked day 5 15:05 bus FlixBus 1794 Lagos (Lagos) to Seville (Bus Station Plaza de Armas) (Seville), 260 min",
+      "checked day 7 07:50 bus FlixBus 785 Seville (Bus Station Plaza de Armas) (Seville) to Lisbon (Airport) (Lisbon), 455 min",
+      "checked day 7 15:00 bus FlixBus 1000 Lisbon (Oriente) (Lisbon) to Porto (TIC - Campanhã) (Porto), 195 min",
+      "estimated day 10 11:15 train  Trindade (Porto) to Aeroporto (Maia), 35 min"
+    ],
+    "issues": [],
+    "venues": 70,
+    "unconfirmed": [
+      "O Abuaneiro (Lisbon)",
+      "Cathedrali Coffee Shop (Porto)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "milan-como-bergamo",
+    "seconds": 17.863,
+    "days": 4,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 16:00 train  Malpensa Aeroporto Terminal 1 (Ferno) to Milano Cadorna (Milan), 37 min",
+      "estimated day 2 09:00 train  Milano Cadorna (Milan) to Como Lago (Como), 60 min",
+      "estimated day 2 16:30 train  Como Lago (Como) to Milano Cadorna (Milan), 60 min",
+      "estimated day 4 18:00 train  Milano Cadorna (Milan) to Malpensa Aeroporto Terminal 1 (Ferno), 37 min"
+    ],
+    "issues": [],
+    "venues": 30,
+    "unconfirmed": [
+      "Museo Civico di Storia Naturale di Milano (Milan)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "split-islands-dubrovnik",
+    "seconds": 29.828,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 16:00 bus  Split Airport (Kaštel Štafilić) to Split Bus Station (Split), 35 min",
+      "estimated day 3 09:30 ferry  Port of Split (Split) to Port of Hvar (Hvar), 65 min",
+      "estimated day 5 09:30 ferry  Port of Hvar (Hvar) to Port of Korčula (Korčula), 75 min",
+      "estimated day 6 13:15 ferry  Port of Korčula (Korčula) to Port of Dubrovnik (Dubrovnik), 120 min",
+      "estimated day 7 06:45 bus  Dubrovnik Bus Station (Dubrovnik) to Dubrovnik Airport (Čilipi), 45 min"
+    ],
+    "issues": [],
+    "venues": 49,
+    "unconfirmed": [
+      "Caffe bar and fast food Anna (Hvar)",
+      "Konoba Tramonto (Korčula)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "hanoi-hoian-saigon",
+    "seconds": 34.442,
+    "days": 9,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [],
+    "issues": [],
+    "venues": 47,
+    "unconfirmed": [
+      "Tribee Kinh Hostel (Hoi An)",
+      "Old House of Tan Ky (Hoi An)",
+      "Bê Thui Cầu Mống Hồng Nga (Hoi An)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "sofia-weekend",
+    "seconds": 13.217,
+    "days": 4,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [],
+    "issues": [],
+    "venues": 16,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  },
+  {
+    "id": "rome-florence-venice",
+    "seconds": 31.238,
+    "days": 8,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 10:15 train  Fiumicino Aeroporto (Fiumicino) to Roma Termini (Rome), 32 min",
+      "checked day 4 18:10 train Nightjet Roma Tiburtina (Rome) to Firenze Campo di Marte (Florence), 216 min",
+      "checked day 7 11:15 bus FlixBus 537 Florence (Guidoni Tram T2) (Florence) to Venice (Tronchetto) (Venice), 255 min"
+    ],
+    "issues": [],
+    "venues": 50,
+    "unconfirmed": [
+      "ZI ROSETTA - RISTORANTE & OSTERIA ROMANA (Rome)",
+      "Bar Caffe Mingo (Florence)",
+      "Antico Calice VE (Venice)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "paris-amsterdam",
+    "seconds": 23.798,
+    "days": 6,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 10:30 train  Aéroport Charles de Gaulle 2 TGV (Tremblay-en-France) to Saint-Michel Notre-Dame (Paris), 45 min",
+      "checked day 4 10:55 train Eurostar 9329 Paris-Nord (Paris) to Amsterdam Centraal (Amsterdam), 205 min",
+      "estimated day 6 12:50 train  Amsterdam Centraal (Amsterdam) to Schiphol Airport (Haarlemmermeer), 20 min"
+    ],
+    "issues": [
+      {
+        "kind": "impossible day",
+        "day": 6,
+        "what": "ends in Haarlemmermeer, not Amsterdam",
+        "line": "Depart from Amsterdam Airport Schiphol — The provisional train arrival leaves more than two hours before this flight. (free)"
+      }
+    ],
+    "venues": 40,
+    "unconfirmed": [
+      "Schiphol Airport (Haarlemmermeer)",
+      "Amsterdam Airport Schiphol (Haarlemmermeer)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "vienna-bratislava-budapest",
+    "seconds": 26.626,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 10:15 train  Flughafen Wien (Schwechat) to Wien Mitte (Vienna), 25 min",
+      "checked day 3 13:10 bus FlixBus 901 Vienna Central Station (Vienna) to Bratislava centre (Most SNP) (Bratislava), 75 min",
+      "checked day 5 17:17 train IC 131 Batory Bratislava hlavná stanica (Bratislava) to Budapest-Nyugati (Budapest), 152 min"
+    ],
+    "issues": [],
+    "venues": 50,
+    "unconfirmed": [
+      "Deák Ferenc tér M (Budapest)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "belgrade-novi-sad-sarajevo",
+    "seconds": 24.692,
+    "days": 7,
+    "retriedDays": [
+      3
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 15:30 bus  Belgrade Nikola Tesla Airport (Surčin) to Zeleni Venac (Belgrade), 45 min",
+      "checked day 4 11:00 bus FlixBus N1912 Belgrade bus station (Belgrade) to Novi Sad MAS (Novi Sad), 90 min",
+      "estimated day 6 07:30 bus  Novi Sad MAS (Novi Sad) to Sarajevo Autobuska Stanica (Sarajevo), 480 min"
+    ],
+    "issues": [],
+    "venues": 43,
+    "unconfirmed": [
+      "Generalštab (bombed army HQ) (Belgrade)",
+      "Dunavski Park (Novi Sad)",
+      "Pivnica Gusan (Novi Sad)",
+      "Gastro Pub Vucko (Sarajevo)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "helsinki-tallinn",
+    "seconds": 18.553,
+    "days": 5,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 10:15 train  Helsinki Airport railway station (Vantaa) to Helsinki Central Railway Station (Helsinki), 30 min",
+      "checked day 4 14:55 bus FlixBus N1205 Helsinki, Bus Station (Kamppi) (Helsinki) to Tallinn Harbour (Tallinn), 215 min"
+    ],
+    "issues": [],
+    "venues": 32,
+    "unconfirmed": [
+      "Helsinki, Bus Station (Kamppi) (Helsinki)",
+      "Viru bus stop (Tallinn)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "madrid-granada-barcelona",
+    "seconds": 29.795,
+    "days": 8,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "checked day 3 13:35 train AVE 02136 Madrid-Puerta de Atocha-Almudena Grandes (Madrid) to Granada (Granada), 194 min",
+      "checked day 6 08:05 train AVE 03933 Granada (Granada) to Barcelona-Sants (Barcelona), 409 min",
+      "estimated day 8 11:30 bus  Plaça de Catalunya (Barcelona) to Barcelona-El Prat Airport (El Prat de Llobregat), 35 min"
+    ],
+    "issues": [],
+    "venues": 52,
+    "unconfirmed": [
+      "El Ñaño Balmes (Barcelona)",
+      "Baden Baden (Barcelona)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "athens-naxos-santorini",
+    "seconds": 36.939,
+    "days": 8,
+    "retriedDays": [
+      8
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 10:15 train  Athens International Airport railway station (Spata) to Syntagma metro station (Athens), 40 min",
+      "estimated day 3 07:00 train  Monastiraki metro station (Athens) to Piraeus metro station (Piraeus), 25 min",
+      "estimated day 3 08:00 ferry  Port of Piraeus (Piraeus) to Port of Naxos (Naxos), 330 min",
+      "estimated day 6 10:30 ferry  Port of Naxos (Naxos) to Athinios Port (Athinios), 120 min",
+      "estimated day 6 13:00 bus  Athinios Port (Athinios) to Fira Bus Station (Fira), 30 min",
+      "estimated day 8 11:30 bus  Fira Bus Station (Fira) to Santorini Airport (Santorini), 25 min"
+    ],
+    "issues": [],
+    "venues": 62,
+    "unconfirmed": [
+      "Athinios Port (Athinios)",
+      "Orthodox Metropolitan Cathedral (Fira)"
+    ],
+    "unplacedTowns": [
+      "Athinios"
+    ]
+  },
+  {
+    "id": "istanbul-goreme",
+    "seconds": 23.281,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 16:45 bus  Istanbul Airport (Arnavutköy) to Beyazıt Meydan (Istanbul), 100 min",
+      "estimated day 4 21:00 bus  Esenler Otogarı (Istanbul) to Göreme Otogarı (Göreme), 660 min"
+    ],
+    "issues": [],
+    "venues": 35,
+    "unconfirmed": [
+      "Süleymaniye Mosque (Istanbul)",
+      "Göreme Fatih Unlu Mamulleri (Göreme)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "tokyo-kyoto-osaka",
+    "seconds": 29.48,
+    "days": 9,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 5 09:45 train  Tokyo Station (Tokyo) to Kyoto Station (Kyoto), 140 min",
+      "estimated day 8 09:45 train  Kyoto Station (Kyoto) to Osaka Station (Osaka), 30 min",
+      "estimated day 9 12:00 train  Nankai Namba Station (Osaka) to Kansai Airport Station (Tajiri), 45 min"
+    ],
+    "issues": [],
+    "venues": 66,
+    "unconfirmed": [
+      "Mihosai (Tokyo)",
+      "Matsuya Hamamatsucho (Tokyo)",
+      "Kyu-Shiba-rikyu Gardens (Tokyo)",
+      "Kayaba Coffee (Tokyo)",
+      "Doutor Coffee Shop Nippori Ekimae (Tokyo)",
+      "Hantei Nezu (Tokyo)",
+      "Nezu Kamachiku (Tokyo)",
+      "Kiyosumi Gardens (Tokyo)",
+      "Fukagawa Kamasho (Tokyo)",
+      "Fukagawa-juku (Tokyo)",
+      "Chanko Tomoegata (Tokyo)",
+      "Harajuku Gyozaro (Tokyo)",
+      "Maisen Aoyama (Tokyo)",
+      "Uoshin Nogizaka (Tokyo)",
+      "Ichiran Shibuya (Tokyo)",
+      "Katsukura Kyoto Station Building (Kyoto)",
+      "Honke Daiichi Asahi (Kyoto)",
+      "Higashi Honganji (Kyoto)",
+      "Tajimaya Kyoto Yodobashi (Kyoto)",
+      "Gyoza no Ohsho Kyoto Ekimae (Kyoto)",
+      "Ginkakuji (Kyoto)",
+      "Omen Ginkakuji (Kyoto)",
+      "Hinode Udon (Kyoto)",
+      "Nanzenji (Kyoto)",
+      "Gion Tanto (Kyoto)",
+      "Izuju (Kyoto)",
+      "Mishima-tei Honten (Kyoto)",
+      "Ootoya Kyoto Sanjo Kamogawa (Kyoto)",
+      "Kyoto Museum of Traditional Crafts (Kyoto)",
+      "Kushikura Honten (Kyoto)",
+      "Chao Chao Sanjo Kiyamachi (Kyoto)",
+      "Takoyaki Wanaka Sennichimae (Osaka)",
+      "Kamigata Ukiyoe Museum (Osaka)",
+      "Ajinoya Honten (Osaka)",
+      "Kushikatsu Daruma Dotonbori (Osaka)",
+      "Marufuku Coffee Sennichimae (Osaka)",
+      "McDonald's Nankai Namba Station (Osaka)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "bangkok-chiang-mai",
+    "seconds": 29.088,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 11:00 train  Suvarnabhumi Airport Rail Link Station (Bang Phli) to Phaya Thai Station (Bangkok), 30 min",
+      "estimated day 4 18:40 train  Krung Thep Aphiwat Central Terminal (Bangkok) to Chiang Mai Railway Station (Chiang Mai), 790 min"
+    ],
+    "issues": [],
+    "venues": 38,
+    "unconfirmed": [],
+    "unplacedTowns": []
+  },
+  {
+    "id": "nairobi-mombasa",
+    "seconds": 25.065,
+    "days": 7,
+    "retriedDays": [
+      5
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 4 08:00 train  Nairobi Terminus (Nairobi) to Mombasa Terminus (Mombasa), 330 min"
+    ],
+    "issues": [],
+    "venues": 28,
+    "unconfirmed": [
+      "Ambassadeur (Nairobi)",
+      "Thorn Tree Café (Nairobi)",
+      "Kilimanjaro Jamia (Nairobi)",
+      "City Market (Nairobi)",
+      "Mama Ngina Waterfront (Mombasa)",
+      "Tarboush Restaurant (Mombasa)",
+      "Jahazi Coffee House (Mombasa)",
+      "New Chetna Restaurant (Mombasa)",
+      "Café Mocha (Mombasa)",
+      "Old Town (Mombasa)",
+      "Mubin's Cafe (Mombasa)",
+      "Shehnai Restaurant (Mombasa)",
+      "Cafesserie Mombasa (Mombasa)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "marrakech-fes",
+    "seconds": 27.397,
+    "days": 7,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 4 08:30 train  Marrakech Railway Station (Marrakech) to Fès Railway Station (Fes), 420 min"
+    ],
+    "issues": [],
+    "venues": 30,
+    "unconfirmed": [
+      "Marrakech Menara Airport (Marrakech)",
+      "Chez Lamine Hadj Mustapha (Marrakech)",
+      "Café Restaurant Toubkal (Marrakech)",
+      "Café des Épices (Marrakech)",
+      "Chez Brahim (Marrakech)",
+      "Ensemble Artisanal (Marrakech)",
+      "Henna Café (Marrakech)",
+      "La Cantine des Gazelles (Marrakech)",
+      "Restaurant Almasraf (Marrakech)",
+      "Café de France (Marrakech)",
+      "Marrakech Railway Station (Marrakech)",
+      "Chez Rachid (Fes)",
+      "Café Clock (Fes)",
+      "Talaa Kebira (Fes)",
+      "Restaurant Sekaya (Fes)",
+      "Nejjarine Museum of Wooden Arts and Crafts (Fes)",
+      "Restaurant Dar Hatim (Fes)",
+      "Jardin Jnan Sbil (Fes)",
+      "Art Naji (Fes)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "mexico-city-oaxaca-puerto",
+    "seconds": 35.306,
+    "days": 9,
+    "retriedDays": [
+      9
+    ],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 4 09:00 bus  Terminal de Autobuses de Pasajeros de Oriente (Mexico City) to Terminal ADO Oaxaca (Oaxaca), 420 min",
+      "estimated day 7 09:00 bus  Terminal ADO Oaxaca (Oaxaca) to Terminal ADO Puerto Escondido (Puerto Escondido), 240 min"
+    ],
+    "issues": [],
+    "venues": 50,
+    "unconfirmed": [
+      "Antojitos Coty. (Puerto Escondido)"
+    ],
+    "unplacedTowns": []
+  },
+  {
+    "id": "lima-cusco-machu-picchu",
+    "seconds": 29.752,
+    "days": 8,
+    "retriedDays": [],
+    "failedDays": [],
+    "left": [],
+    "unreal": [],
+    "rides": [
+      "estimated day 1 16:30 bus  Jorge Chávez International Airport (Callao) to Parque Kennedy (Lima), 90 min",
+      "estimated day 4 07:00 bus  Parque Kennedy (Lima) to Jorge Chávez International Airport (Callao), 90 min",
+      "estimated day 6 04:00 bus  Estación Wanchaq (Cusco) to Estación Ollantaytambo (Ollantaytambo), 120 min",
+      "estimated day 6 06:30 train  Estación Ollantaytambo (Ollantaytambo) to Estación Machu Picchu (Aguas Calientes), 110 min",
+      "estimated day 6 08:45 bus  Consettur Bus Station (Aguas Calientes) to Machu Picchu (Machu Picchu), 30 min",
+      "estimated day 6 12:30 bus  Machu Picchu (Machu Picchu) to Consettur Bus Station (Aguas Calientes), 30 min",
+      "estimated day 6 14:30 train  Estación Machu Picchu (Aguas Calientes) to Estación Ollantaytambo (Ollantaytambo), 110 min",
+      "estimated day 6 16:45 bus  Estación Ollantaytambo (Ollantaytambo) to Estación Wanchaq (Cusco), 120 min"
+    ],
+    "issues": [],
+    "venues": 42,
+    "unconfirmed": [
+      "Plaza Regocijo (Cusco)"
+    ],
+    "unplacedTowns": []
+  }
+]

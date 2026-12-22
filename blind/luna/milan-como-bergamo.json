@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "title": "Milan, Como and Bergamo",
+  "summary": "A relaxed Milan base with full-day trips to Lake Como and Bergamo, balanced with neighborhood food and green space. April 25 is Liberation Day, so expect holiday hours and reserve any essential transport or meals ahead.",
+  "currency": "EUR",
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-04-23",
+      "title": "Easy Milan arrival",
+      "sleepIn": "Milan",
+      "items": [
+        {
+          "type": "stop",
+          "time": "14:00",
+          "lead": "Arrive at",
+          "name": "Milano Centrale",
+          "town": "Milan",
+          "kind": "hub",
+          "why": "Your arrival point; check live platform and local transit updates.",
+          "minutes": 20,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "14:20",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Duomo",
+            "town": "Milan"
+          },
+          "minutes": 15,
+          "price": 2.2,
+          "note": "Metro M3; allow time for station access.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "15:00",
+          "lead": "Check in at",
+          "name": "Your hostel",
+          "town": "Milan",
+          "kind": "rest",
+          "why": "Drop your bags and take a breather after the journey.",
+          "minutes": 60
+        },
+        {
+          "type": "stop",
+          "time": "17:00",
+          "name": "Parco Sempione",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "A leafy walk beneath the castle walls to reset after travelling.",
+          "minutes": 75,
+          "price": 0,
+          "dontMiss": true,
+          "pinId": "b066a890-2684-488a-ae01-c451dd3bb92b"
+        },
+        {
+          "type": "meal",
+          "time": "19:00",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Cascina Nascosta",
+            "why": "Seasonal food in a relaxed park setting",
+            "price": 25,
+            "pinId": "3e3989bc-39e6-42f8-826a-a3c1015dde16"
+          },
+          "second": {
+            "name": "Ristorante Pizzeria Dogana",
+            "why": "Casual pizza and Italian classics",
+            "price": 20
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-04-24",
+      "title": "Lake Como by train",
+      "sleepIn": "Milan",
+      "items": [
+        {
+          "type": "meal",
+          "time": "07:30",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Pasticceria Cova",
+            "why": "Coffee and a polished pastry start",
+            "price": 10,
+            "pinId": "47407b33-e5f3-4e06-8573-6ac60aef311d"
+          },
+          "second": {
+            "name": "Gran Caffe Visconteo",
+            "why": "Quick espresso and breakfast pastry",
+            "price": 7
+          }
+        },
+        {
+          "type": "transport",
+          "time": "08:15",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Como San Giovanni",
+            "town": "Como"
+          },
+          "minutes": 40,
+          "price": 6,
+          "note": "Regional train; check the return timetable.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "09:15",
+          "name": "Como waterfront",
+          "town": "Como",
+          "kind": "sight",
+          "why": "Stroll the lake edge and old town before the day-trippers thicken.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "11:45",
+          "meal": "lunch",
+          "town": "Como",
+          "pick": {
+            "name": "Pizzeria Spontini",
+            "why": "A filling slice before the lakeside afternoon",
+            "price": 10,
+            "pinId": "9aaa7e15-be6c-4b80-8e1e-eb31ed7a6a08"
+          },
+          "second": {
+            "name": "Como market",
+            "why": "Browse local produce and pick up a picnic",
+            "price": 15
+          }
+        },
+        {
+          "type": "stop",
+          "time": "13:00",
+          "name": "Funicolare Como-Brunate",
+          "town": "Como",
+          "kind": "activity",
+          "why": "Ride uphill for a broad lake view and a quieter walk above town.",
+          "minutes": 120,
+          "price": 7
+        },
+        {
+          "type": "transport",
+          "time": "15:30",
+          "mode": "train",
+          "from": {
+            "name": "Como San Giovanni",
+            "town": "Como"
+          },
+          "to": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "minutes": 40,
+          "price": 6,
+          "note": "Return on a regional train; verify service times.",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Via Paolo Sarpi",
+            "why": "Explore Chinatown for an informal, varied dinner",
+            "price": 20,
+            "pinId": "dd304372-0e6e-4b69-b3ee-c7b909d75e0a"
+          },
+          "second": {
+            "name": "Granaio Via Torino",
+            "why": "Easygoing Italian plates near the center",
+            "price": 25
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2027-04-25",
+      "title": "Bergamo’s upper town",
+      "sleepIn": "Milan",
+      "warning": "Liberation Day; public holiday. Some shops and venues may close or run reduced hours, and trains can be busy.",
+      "items": [
+        {
+          "type": "transport",
+          "time": "08:00",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Bergamo railway station",
+            "town": "Bergamo"
+          },
+          "minutes": 50,
+          "price": 6,
+          "note": "Regional train; buy ahead if you want a specific departure.",
+          "timing": "estimated"
+        },
+        {
+          "type": "hop",
+          "mode": "walk",
+          "minutes": 15
+        },
+        {
+          "type": "stop",
+          "time": "09:15",
+          "name": "Città Alta",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "Wander the hilltop lanes and squares before the holiday crowds build.",
+          "minutes": 120,
+          "price": 0
+        },
+        {
+          "type": "meal",
+          "time": "11:45",
+          "meal": "lunch",
+          "town": "Bergamo",
+          "pick": {
+            "name": "La Marianna",
+            "why": "Try stracciatella gelato where the flavor was created",
+            "price": 15
+          },
+          "second": {
+            "name": "Trattoria Parietti",
+            "why": "Traditional Bergamasque cooking in a homely room",
+            "price": 25
+          }
+        },
+        {
+          "type": "stop",
+          "time": "13:15",
+          "name": "Mura Veneziane di Bergamo",
+          "town": "Bergamo",
+          "kind": "sight",
+          "why": "Walk the green ramparts for open views over the plain and foothills.",
+          "minutes": 90,
+          "price": 0
+        },
+        {
+          "type": "transport",
+          "time": "15:30",
+          "mode": "train",
+          "from": {
+            "name": "Bergamo railway station",
+            "town": "Bergamo"
+          },
+          "to": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "minutes": 50,
+          "price": 6,
+          "note": "Check the holiday return schedule.",
+          "timing": "estimated"
+        },
+        {
+          "type": "meal",
+          "time": "18:30",
+          "meal": "dinner",
+          "town": "Milan",
+          "pick": {
+            "name": "Inno",
+            "why": "A convenient central meal after the day trip",
+            "price": 25
+          },
+          "second": {
+            "name": "Bar Mercurio",
+            "why": "Casual plates and drinks near the center",
+            "price": 20
+          }
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2027-04-26",
+      "title": "Milan gardens and departure",
+      "items": [
+        {
+          "type": "stop",
+          "time": "09:00",
+          "name": "Giardini Indro Montanelli",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "Quiet paths and mature trees make a gentle final morning outdoors.",
+          "minutes": 75,
+          "price": 0,
+          "pinId": "84d91142-bfea-4586-bfcd-1590745d29f8"
+        },
+        {
+          "type": "meal",
+          "time": "10:30",
+          "meal": "breakfast",
+          "town": "Milan",
+          "pick": {
+            "name": "Pasticceria Cova",
+            "why": "A relaxed coffee and pastry before the last stroll",
+            "price": 10,
+            "pinId": "47407b33-e5f3-4e06-8573-6ac60aef311d"
+          },
+          "second": {
+            "name": "12oz Coffee Joint",
+            "why": "Quick coffee and a simple breakfast",
+            "price": 8
+          }
+        },
+        {
+          "type": "stop",
+          "time": "11:30",
+          "name": "Biblioteca degli Alberi",
+          "town": "Milan",
+          "kind": "sight",
+          "why": "A contemporary garden with open lawns and paths among the towers.",
+          "minutes": 75,
+          "price": 0,
+          "pinId": "4be45900-381d-44d3-992e-c2b375b60028"
+        },
+        {
+          "type": "meal",
+          "time": "13:00",
+          "meal": "lunch",
+          "town": "Milan",
+          "pick": {
+            "name": "Cascina Nascosta",
+            "why": "Seasonal lunch in a green, low-key setting",
+            "price": 25,
+            "pinId": "3e3989bc-39e6-42f8-826a-a3c1015dde16"
+          },
+          "second": {
+            "name": "Metrochef",
+            "why": "Straightforward lunch close to the Duomo",
+            "price": 20
+          }
+        },
+        {
+          "type": "transport",
+          "time": "15:05",
+          "mode": "train",
+          "from": {
+            "name": "Milano Centrale",
+            "town": "Milan"
+          },
+          "to": {
+            "name": "Milano Malpensa Airport",
+            "town": "Milan"
+          },
+          "minutes": 55,
+          "price": 13,
+          "note": "Malpensa Express; for Linate, use the metro instead.",
+          "timing": "estimated"
+        },
+        {
+          "type": "stop",
+          "time": "18:00",
+          "lead": "Depart from",
+          "name": "Milano Malpensa Airport",
+          "town": "Milan",
+          "kind": "hub",
+          "why": "Allow at least two hours before your night flight.",
+          "price": 0
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "April can bring showers despite mild afternoons; pack a light waterproof layer and something warm for evenings.",
+    "Lake Como and Bergamo are separate full-day trips; check regional train times, and expect holiday changes on April 25.",
+    "In Italy, round up or leave €1–2 per person for good table service; coperto may be added separately.",
+    "Tap water is safe; refill at public nasoni fountains. Check your plug type and roaming or eSIM before travel."
+  ]
+}
