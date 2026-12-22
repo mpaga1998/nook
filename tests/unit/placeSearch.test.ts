@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api/lib/log.js', () => ({ logger: { warn: vi.fn(), info: vi.fn() } }));
 
-import { nameMatch, pickBestMatch, searchPlace, type SearchFeature } from '../../api/lib/placeSearch.js';
+import { MapboxTokenError, nameMatch, pickBestMatch, searchPlace, type SearchFeature } from '../../api/lib/placeSearch.js';
 
 const MILAN = { lat: 45.464, lng: 9.19 };
 
@@ -72,9 +72,15 @@ describe('searchPlace', () => {
     expect(url.searchParams.get('proximity')).toBe('9.19,45.464');
   });
 
-  it('returns null without a token, on a refusal and on a network error', async () => {
+  it('throws when the token is missing or refused, so it is not mistaken for "no places"', async () => {
     vi.stubEnv('MAPBOX_TOKEN', '');
-    expect(await searchPlace('Bar Basso')).toBeNull();
+    await expect(searchPlace('Bar Basso')).rejects.toThrow(MapboxTokenError);
+    vi.stubEnv('MAPBOX_TOKEN', 'tok');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
+    await expect(searchPlace('Bar Basso')).rejects.toThrow(/URL restrictions/);
+  });
+
+  it('returns null when Mapbox is busy or unreachable', async () => {
     vi.stubEnv('MAPBOX_TOKEN', 'tok');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429 }));
     expect(await searchPlace('Bar Basso')).toBeNull();

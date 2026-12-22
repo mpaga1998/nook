@@ -7,7 +7,9 @@
  * download, no cookie-based auth.
  *
  * Platform support:
- *   TikTok   — public oEmbed endpoint, no auth required
+ *   TikTok   — public oEmbed endpoint, but since October 2026 it no longer sends
+ *              the caption. We don't scrape the video page (B0.1), so people are
+ *              asked for a screenshot unless a caption does come back
  *   Pinterest — public oEmbed endpoint, no auth required
  *   Instagram — graceful error: Meta locked oEmbed behind Business-Manager
  *               approval in 2020; document the gap, don't silently fail
@@ -30,7 +32,7 @@ export interface SocialMetadata {
   sourceUrl: string;
 }
 
-/** Platform is reachable but requires credentials we don't have (Instagram). */
+/** Platform is reachable but requires credentials we don't have (Instagram), or no longer shares captions (TikTok). */
 export class PlatformUnavailableError extends Error {
   constructor(public readonly platform: SocialPlatform, reason: string) {
     super(reason);
@@ -42,7 +44,7 @@ export class PlatformUnavailableError extends Error {
 export class UnsupportedPlatformError extends Error {
   constructor(host: string) {
     super(
-      `"${host}" isn't a supported link. Paste a TikTok or Pinterest link, or use a screenshot.`
+      `"${host}" isn't a supported link. Paste a Pinterest link, or use a screenshot.`
     );
     this.name = 'UnsupportedPlatformError';
   }
@@ -95,9 +97,18 @@ async function fetchTikTok(url: string): Promise<SocialMetadata> {
     thumbnail_url?: string;
   };
 
+  const caption = data.title?.trim();
+  if (!caption) {
+    throw new PlatformUnavailableError(
+      'tiktok',
+      'TikTok no longer lets apps read a video\'s caption from its link. ' +
+        'Take a screenshot that shows the place names and use "Screenshot" instead.',
+    );
+  }
+
   return {
     platform: 'tiktok',
-    caption: data.title?.trim() ?? '',
+    caption,
     author: data.author_name,
     thumbnailUrl: data.thumbnail_url,
     sourceUrl: url,
@@ -106,7 +117,8 @@ async function fetchTikTok(url: string): Promise<SocialMetadata> {
 
 async function fetchPinterest(url: string): Promise<SocialMetadata> {
   // Pinterest's public oEmbed resolves short pin.it redirects automatically.
-  const endpoint = `https://www.pinterest.com/oembed/?url=${encodeURIComponent(url)}`;
+  // "/oembed/" without ".json" now answers with a web page.
+  const endpoint = `https://www.pinterest.com/oembed.json?url=${encodeURIComponent(url)}`;
   const res = await fetchWithTimeout(endpoint, {
     headers: { Accept: 'application/json' },
   });

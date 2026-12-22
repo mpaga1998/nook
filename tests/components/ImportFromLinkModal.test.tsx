@@ -43,7 +43,7 @@ function renderModal(withShare = true, initialRequest: string | null = null) {
 }
 
 async function submitUrl() {
-  await userEvent.type(screen.getByPlaceholderText('https://www.tiktok.com/...'), URL_IN);
+  await userEvent.type(screen.getByPlaceholderText('https://www.pinterest.com/pin/...'), URL_IN);
   await userEvent.click(screen.getByRole('button', { name: /Find places/ }));
 }
 
@@ -58,7 +58,7 @@ describe('ImportFromLinkModal', () => {
     renderModal();
     const find = screen.getByRole('button', { name: /Find places/ });
     expect(find).toBeDisabled();
-    await userEvent.type(screen.getByPlaceholderText('https://www.tiktok.com/...'), '   ');
+    await userEvent.type(screen.getByPlaceholderText('https://www.pinterest.com/pin/...'), '   ');
     expect(find).toBeDisabled();
   });
 
@@ -119,10 +119,10 @@ describe('ImportFromLinkModal', () => {
     });
     renderModal();
     await submitUrl();
-    expect(await screen.findByText('Platform not available')).toBeInTheDocument();
+    expect(await screen.findByText('Use a screenshot for this one')).toBeInTheDocument();
     expect(screen.getByText('Instagram needs a login.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try another link' }));
-    expect(screen.getByPlaceholderText('https://www.tiktok.com/...')).toHaveValue('');
+    expect(screen.getByPlaceholderText('https://www.pinterest.com/pin/...')).toHaveValue('');
   });
 
   it('closes on Escape and on the close button', async () => {

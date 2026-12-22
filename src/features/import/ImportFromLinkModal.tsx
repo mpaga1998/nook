@@ -283,7 +283,7 @@ export function ImportFromLinkModal({
               {/* Platform support pills */}
               <div className="flex gap-2 flex-wrap">
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                  <Check size={12} weight="bold" className="inline align-[-1px] mr-1" aria-hidden="true" />TikTok
+                  <Check size={12} weight="bold" className="inline align-[-1px] mr-1" aria-hidden="true" />TikTok (screenshot)
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
                   <Check size={12} weight="bold" className="inline align-[-1px] mr-1" aria-hidden="true" />Pinterest
@@ -303,7 +303,7 @@ export function ImportFromLinkModal({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') { e.stopPropagation(); void handleExtract(); }
                   }}
-                  placeholder="https://www.tiktok.com/..."
+                  placeholder="https://www.pinterest.com/pin/..."
                   autoFocus
                   className="flex-1 px-3 py-2.5 rounded-xl border border-black/[0.18] text-sm text-sand-900 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 min-h-[44px]"
                 />
@@ -323,7 +323,7 @@ export function ImportFromLinkModal({
                 className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-black/[0.25] bg-sand-50 text-sand-800 text-sm font-semibold cursor-pointer min-h-[44px] hover:bg-sand-100"
               >
                 <Camera size={18} aria-hidden="true" /> Screenshot
-                <span className="font-normal text-sand-600">for Instagram posts, Stories and Reels</span>
+                <span className="font-normal text-sand-600">for TikTok and Instagram</span>
               </button>
 
               <p className="text-xs text-sand-600 m-0">
@@ -488,7 +488,7 @@ export function ImportFromLinkModal({
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <WarningCircle size={40} className="text-peach-700" aria-hidden="true" />
               <p className="text-sm font-semibold text-sand-800 m-0">
-                {state.platformUnavailable ? 'Platform not available' : 'Something went wrong'}
+                {state.platformUnavailable ? 'Use a screenshot for this one' : 'Something went wrong'}
               </p>
               <p className="text-xs text-sand-500 m-0 max-w-[320px] leading-relaxed">
                 {state.message}

@@ -14,7 +14,7 @@ const STEPS: Step[] = [
   {
     icon: <Star size={20} aria-hidden="true" />,
     title: "Save what you like",
-    body: "Star pins to keep them on My Map, or paste a TikTok or Pinterest link to pull the place in.",
+    body: "Star pins to keep them on My Map, or import a screenshot of a TikTok or Instagram post to pull the place in.",
     cta: "Next",
   },
   {
