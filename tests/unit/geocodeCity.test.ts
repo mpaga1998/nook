@@ -35,8 +35,8 @@ describe('geocodeCity', () => {
     vi.stubGlobal('fetch', fetchMock);
     expect(await geocodeCity('Atlanta, Georgia')).toEqual({ lat: 33.75, lng: -84.39 });
     expect(sent(fetchMock, 0).searchParams.get('country')).toBe('ge');
-    // With country in the list, Mapbox answers with the country Georgia.
-    expect(sent(fetchMock, 0).searchParams.get('types')?.split(',')).not.toContain('country');
+    // With country in the list, Mapbox answers with the middle of Georgia, or of Morocco for "Aït Benhaddou, Morocco".
+    for (const call of [0, 1]) expect(sent(fetchMock, call).searchParams.get('types')?.split(',')).not.toContain('country');
     expect(sent(fetchMock, 1).searchParams.has('country')).toBe(false);
   });
 

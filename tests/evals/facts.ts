@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { distanceKm, nameMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch.js';
 import type { GenerationResult } from '../../api/lib/openai.js';
 import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays } from '../../api/lib/tripChecks.js';
+import { placeChecker } from '../../api/lib/placeCheck.js';
 import { townFinder } from '../../api/lib/tripTowns.js';
 import { readPlan, type TripPlan } from '../../api/lib/tripPlan.js';
 import { tripDays } from '../../api/lib/itineraryBudget.js';
@@ -164,7 +165,7 @@ async function lookUp(input: TripInput, markdown: string): Promise<Lookups> {
 }
 
 /** What the planner's own checks say about the finished trip: what is left after the repairs. */
-async function ownChecks(input: TripInput, plan: TripPlan): Promise<string[]> {
+async function ownChecks(input: TripInput, plan: TripPlan): Promise<{ left: string[]; unreal: string[] }> {
   const known = new Map<string, LatLng>();
   for (const place of [input.arrival.location, ...(input.stops ?? []), input.departure.location]) {
     const at = await geocodeCity(place);
@@ -172,20 +173,26 @@ async function ownChecks(input: TripInput, plan: TripPlan): Promise<string[]> {
   }
   const findTowns = townFinder(input, known);
   let state = startState(townOf(input.arrival.location));
+  const checkPlaces = placeChecker(input);
   const left: string[] = [];
+  const unreal: string[] = [];
   for (const day of plan.days) {
     if (day.items.length === 0) { left.push(`day ${day.day}: empty`); state = { ...state, here: undefined, freeAt: 0 }; continue; }
-    const { problems, after } = checkOrder(trimStays(day.day === plan.days.length ? leaveInTime(day, input) : day), state, input, await findTowns(townsIn(day)), { lastDay: plan.days.length });
+    const at = await findTowns(townsIn(day));
+    unreal.push(...(await checkPlaces(day, at)).problems.map((p) => `day ${day.day}: ${p.fix}`));
+    const { problems, after } = checkOrder(trimStays(day.day === plan.days.length ? leaveInTime(day, input) : day), state, input, at, { lastDay: plan.days.length });
     left.push(...problems.filter(isSerious).map((p) => `day ${day.day}: ${p.fix}`));
     state = after;
   }
-  return [...left, ...missedStops(input, state, await findTowns([])).map((s) => `never goes to ${s}`)];
+  return { left: [...left, ...missedStops(input, state, await findTowns([])).map((s) => `never goes to ${s}`)], unreal };
 }
 
 interface Result {
   id: string;
   /** From ownChecks(). */
   left: string[];
+  /** Places in a launch city that neither source knows. */
+  unreal: string[];
   seconds: number;
   error?: string;
   issues: Issue[];
@@ -220,13 +227,13 @@ async function run(id: string, input: TripInput, file: string, saved?: string): 
   }
   const seconds = (Date.now() - start) / 1000;
   if (!saved) writeFileSync(join(out, `${file}.md`), markdown);
-  if (error) return { id: file, seconds, error, left: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
+  if (error) return { id: file, seconds, error, left: [], unreal: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
 
   const lookups = await lookUp(input, markdown);
   const venues = venuesOf(markdown);
   return {
     id: file, seconds, ...form,
-    left: trip ? await ownChecks(input, trip) : [],
+    ...(trip ? await ownChecks(input, trip) : { left: [], unreal: [] }),
     issues: checkFacts(input, markdown, lookups),
     venues: venues.length,
     unconfirmed: venues.filter((v) => lookups.venues.get(venueKey(v)) === 'unknown').map((v) => `${v.name} (${v.city})`),
@@ -261,6 +268,7 @@ const sum = (f: (r: Result) => number) => planned.reduce((n, r) => n + f(r), 0);
 for (const r of planned) {
   console.log(`\n${r.id}: ${mistakes(r).length} mistakes`);
   for (const i of r.issues) console.log(`  day ${i.day} [${i.kind}] ${i.what}\n      > ${i.line.slice(0, 170)}`);
+  for (const u of r.unreal) console.log(`  place not found: ${u}`);
   for (const l of r.left) console.log(`  own check: ${l}`);
   if (r.unplacedTowns.length > 0) console.log(`  towns not found: ${r.unplacedTowns.join(', ')}`);
 }
@@ -272,6 +280,7 @@ for (const kind of MISTAKES) {
   console.log(`  ${kind}: ${sum((r) => r.issues.filter((i) => i.kind === kind).length)} in ${planned.filter((r) => r.issues.some((i) => i.kind === kind)).length} trips`);
 }
 console.log(`Trips the planner's own checks pass: ${planned.filter((r) => r.left.length === 0).length} of ${results.length}, ${sum((r) => r.left.length)} problems left`);
+console.log(`Launch city places that can't be found: ${sum((r) => r.unreal.length)} in ${planned.filter((r) => r.unreal.length > 0).length} trips`);
 console.log(`Repeated sights (not counted): ${sum((r) => r.issues.length - mistakes(r).length)}`);
 console.log(`Venues Mapbox couldn't confirm (not counted): ${sum((r) => r.unconfirmed.length)} of ${sum((r) => r.venues)}`);
 if (!saved) {

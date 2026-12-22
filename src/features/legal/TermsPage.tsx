@@ -85,6 +85,15 @@ export function TermsPage({ onBack }: TermsPageProps) {
         </p>
         {/* TODO: review governing law if/when the entity is incorporated in a different jurisdiction */}
 
+        <h2 className="text-lg font-semibold mt-8 mb-3">9. Data Sources</h2>
+        <p className="mb-4 leading-relaxed">
+          To check places in trips, nook uses open data from the{' '}
+          <a href="https://overturemaps.org" target="_blank" rel="noopener noreferrer" className="underline">Overture Maps Foundation</a>,
+          which includes data from Meta, Microsoft, AllThePlaces and Foursquare (Copyright 2024
+          Foursquare Labs, Inc. All rights reserved.). See the{' '}
+          <a href="https://docs.overturemaps.org/attribution" target="_blank" rel="noopener noreferrer" className="underline">sources and their licences</a>.
+        </p>
+
         <hr className="my-8 border-sand-200" />
         <p className="text-sm text-sand-500">
           Questions about these Terms? Contact us through the app.

@@ -20,8 +20,8 @@ interface Found extends LatLng {
 }
 
 async function lookUp(city: string, token: string, country?: string, near?: LatLng): Promise<Found[]> {
-  // Asked for "Atlanta, Georgia" inside Georgia, Mapbox answers with the country itself.
-  const types = country && city.includes(',') ? TYPES : `${TYPES},country`;
+  // Asked for a town it doesn't know ("Aït Benhaddou, Morocco"), Mapbox answers with the country itself.
+  const types = city.includes(',') ? TYPES : `${TYPES},country`;
   const params = new URLSearchParams({
     access_token: token,
     limit: near ? '10' : '1',
@@ -54,8 +54,8 @@ export async function geocodeCity(city: string): Promise<LatLng | null> {
   const token = process.env.MAPBOX_TOKEN;
   if (!token || !city.trim()) return null;
 
-  // "city2:" because entries under older keys were looked up without the country.
-  const cacheKey = `city2:${city}`;
+  // "city3:" because older entries can be the middle of the country instead of the town.
+  const cacheKey = `city3:${city}`;
   const cached = await getCachedGeocode(cacheKey);
   if (cached) return townCentre(cached);
 

@@ -40,7 +40,7 @@ function words(name: string): string[] {
 }
 
 /** The words that tell this place apart, or all of them when every word is generic ("Café de la Playa"). */
-function keyWords(name: string): string[] {
+export function keyWords(name: string): string[] {
   const all = words(name);
   const distinct = all.filter((w) => !GENERIC.has(w));
   return distinct.length > 0 ? distinct : all;

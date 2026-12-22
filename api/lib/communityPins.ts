@@ -21,8 +21,11 @@ import { logger } from './log.js';
 /** ~0.135 degrees ≈ 15 km at mid-latitudes. */
 const BBOX_DEGREES = 0.135;
 
-/** Max total pins to pass to the prompt across all locations. */
-const MAX_TOTAL_PINS = 12;
+/** Most pins to pass to the prompt across all locations: places to eat, which every trip needs, and the rest. */
+const MAX_FOOD_PINS = 12;
+const MAX_OTHER_PINS = 12;
+const FOOD = ['food', 'cafe'];
+const OTHER = ['sight', 'nightlife', 'shop', 'beach', 'nature', 'viewpoint', 'stay', 'other'];
 
 /** Map from user interest strings to pin category values. */
 const INTEREST_TO_CATEGORY: Record<string, string[]> = {
@@ -82,13 +85,13 @@ function resolveCategories(interests?: string[]): string[] | undefined {
  */
 async function queryPinsNear(
   point: LatLng,
-  categories: string[] | undefined,
+  categories: string[],
   limit: number
 ): Promise<CommunityPin[]> {
   try {
     const supabase = initSupabase();
 
-    let query = supabase
+    const { data, error } = await supabase
       .from('pins')
       .select('id, title, category, lat, lng, bookmark_count, profiles!created_by(username, role, hostel_name)')
       .eq('is_hidden', false)
@@ -97,13 +100,8 @@ async function queryPinsNear(
       .gte('lng', point.lng - BBOX_DEGREES)
       .lte('lng', point.lng + BBOX_DEGREES)
       .order('bookmark_count', { ascending: false })
+      .in('category', categories)
       .limit(limit);
-
-    if (categories?.length) {
-      query = query.in('category', categories);
-    }
-
-    const { data, error } = await query;
     if (error) {
       logger.warn({ err: error.message }, 'communityPins: Supabase query error');
       return [];
@@ -152,26 +150,27 @@ export async function fetchCommunityPins(
 ): Promise<CommunityPinsContext> {
   if (!geocodedLocations.size) return { pins: [] };
 
-  const categories = resolveCategories(interests);
-
-  // Divide the budget evenly across locations (at least 1 per location)
-  const perLocation = Math.max(1, Math.floor(MAX_TOTAL_PINS / geocodedLocations.size));
+  const wanted = resolveCategories(interests);
+  const other = OTHER.filter((c) => !wanted || wanted.includes(c));
+  const kinds = [
+    { categories: FOOD, max: MAX_FOOD_PINS },
+    ...(other.length > 0 ? [{ categories: other, max: MAX_OTHER_PINS }] : []),
+  ];
 
   const allPins: CommunityPin[] = [];
   const seen = new Set<string>(); // deduplicate by lowercase name
 
-  for (const [locationLabel, coords] of geocodedLocations) {
-    const pins = await queryPinsNear(coords, categories, perLocation + 2); // +2 for dedup headroom
-    const cityName = locationLabel.split(',')[0].trim();
-
-    for (const pin of pins) {
+  for (const { categories, max } of kinds) {
+    // Divide the budget evenly across locations (at least 1 per location)
+    const perLocation = Math.max(1, Math.floor(max / geocodedLocations.size));
+    const found = await Promise.all([...geocodedLocations].map(async ([label, coords]) =>
+      (await queryPinsNear(coords, categories, perLocation)).map((pin) => ({ ...pin, location: label.split(',')[0].trim() }))));
+    for (const pin of found.flat().slice(0, max)) {
       const key = pin.name.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      allPins.push({ ...pin, location: cityName });
-      if (allPins.length >= MAX_TOTAL_PINS) break;
+      allPins.push(pin);
     }
-    if (allPins.length >= MAX_TOTAL_PINS) break;
   }
 
   return { pins: allPins };
@@ -186,6 +185,7 @@ export function renderCommunityPinsContext(ctx: CommunityPinsContext): string {
 
   const lines: string[] = [
     '**💎 nook community picks — weave 1–2 per day; preserve the exact names:**',
+    'For lunch, dinner and coffee, choose a food or cafe pick from here before any other place, when one is near the day\'s route.',
   ];
 
   for (const pin of ctx.pins) {

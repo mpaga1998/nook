@@ -21,6 +21,7 @@ import { createDayStream } from './dayStream.js';
 import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
 import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
+import { placeChecker } from './placeCheck.js';
 import { townFinder } from './tripTowns.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
@@ -164,6 +165,7 @@ export async function generateItinerary(
   const failedDays: number[] = [];
   const unsolved: GenerationResult['unsolved'] = [];
   const findTowns = townFinder(input, options.placesContext?.geocodedCoords);
+  const checkPlaces = placeChecker(input, { pins: options.communityPinsContext, places: options.placesContext });
   let state = only === undefined || only === 1
     ? startState(townOf(input.arrival.location), options.regenerateDay?.otherPlaces)
     : startState(options.regenerateDay?.startsIn, options.regenerateDay?.otherPlaces);
@@ -205,7 +207,9 @@ export async function generateItinerary(
     if ('problems' in checked) return { problems: checked.problems.map((fix) => ({ fix })) };
     const trimmed = trimStays(day === total ? leaveInTime(checked.day, input) : checked.day);
     const at = await findTowns(townsIn(trimmed));
-    return { day: trimmed, ...checkOrder(trimmed, state, input, at, { lastDay: total, endsIn: options.regenerateDay?.endsIn }) };
+    const real = await checkPlaces(trimmed, at);
+    const order = checkOrder(real.day, state, input, at, { lastDay: total, endsIn: options.regenerateDay?.endsIn });
+    return { day: real.day, after: order.after, problems: [...order.problems, ...real.problems] };
   };
 
   /** Settle day `next`: ask again while something is wrong with it, and keep the best version. */

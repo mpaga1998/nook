@@ -3,7 +3,8 @@
   "installCommand": "npm ci",
   "functions": {
     "api/itinerary.ts": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "data/open-places/*.gz"
     },
     "api/itinerary/save.ts": {
       "maxDuration": 30

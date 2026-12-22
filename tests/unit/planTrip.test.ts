@@ -151,6 +151,19 @@ describe('generateItinerary', () => {
     expect(r.plan.days[2].items[0]).toMatchObject({ pick: { pinId: undefined }, second: { pinId: 'pin-1' } });
   });
 
+  it('asks again for a place in a launch city that does not exist', async () => {
+    vi.stubEnv('MAPBOX_TOKEN', 'token');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"features":[]}')));
+    replies(trip(day(1, stop('Zyxwv Palace')), day(2, stop('Torre de Belém')), day(3, stop('Museu do Fado'))), JSON.stringify({ days: [day(1, stop('Castelo de São Jorge'))] }));
+    const r = await generateItinerary(INPUT, { placesContext: { byLocation: [], geocodedCoords: new Map([['Lisbon, Portugal', { lat: 38.72, lng: -9.14 }]]) } });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    expect(r.retriedDays).toEqual([1]);
+    expect(streamCompletion.mock.calls[1][0][1].content).toContain('"Zyxwv Palace" can\'t be found in Lisbon');
+    expect(r.markdown).toContain('Castelo de São Jorge');
+    expect(r.unsolved).toEqual([]);
+  });
+
   it('rewrites a single day as its own section', async () => {
     replies(JSON.stringify({ days: [day(2, stop('New place'))] }));
     const r = await generateItinerary(INPUT, { regenerateDay: { day: 2, current: '## Day 2\n- old', otherPlaces: ['Place 1'] } });
