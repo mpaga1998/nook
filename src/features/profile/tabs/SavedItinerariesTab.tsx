@@ -10,6 +10,8 @@ import { useNavigate } from 'react-router';
 import { tripPath } from '../../../lib/navigation';
 import { dropOffline, keepOffline, listOfflineTrips } from '../../itinerary/offlineTrips';
 import { supabase } from '../../../lib/supabaseClient';
+import { readPlan } from '../../../../api/lib/tripPlan';
+import { TripPlanView } from '../../itinerary/TripPlanView';
 
 /** start_date/end_date are nullable in the schema. */
 function formatDay(iso: string | null): string {
@@ -146,6 +148,7 @@ export function SavedItinerariesTab() {
   }
 
   if (selectedItinerary) {
+    const selectedPlan = readPlan(selectedItinerary.trip_plan);
     return (
       <div className="flex-1 overflow-auto p-4 flex flex-col">
         <button
@@ -182,7 +185,7 @@ export function SavedItinerariesTab() {
         </div>
 
         <div className="text-sm leading-relaxed text-ink font-['Segoe_UI',system-ui,sans-serif] pb-5 flex-1">
-          {renderSavedItineraryMarkdown(selectedItinerary.markdown_content)}
+          {selectedPlan ? <TripPlanView plan={selectedPlan} /> : renderSavedItineraryMarkdown(selectedItinerary.markdown_content)}
         </div>
 
         {err && <div className="mt-2 text-[crimson] text-[13px]">{err}</div>}

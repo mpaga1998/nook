@@ -66,9 +66,9 @@ export function useItineraryDraft(): ItineraryDraft {
         if (event.type === 'start') {
           const { title, summary, currency } = event;
           setPlan({ version: 1, title, summary, currency, days: [], tips: [] });
+          setStep('streaming');
         } else if (event.type === 'day' && soFar) {
           setPlan({ ...soFar, days: [...soFar.days, event.day] });
-          setStep('streaming');
         } else if (event.type === 'tips' && soFar) {
           setPlan({ ...soFar, tips: event.tips });
         }

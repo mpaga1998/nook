@@ -13,6 +13,8 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { stubSupabase, stubPlaceLookups } from './stub';
+import { planMarkdown } from '../../api/lib/tripPlanText';
+import { PLAN, PIN_ID } from './tripPlan';
 import AxeBuilder from '@axe-core/playwright';
 
 async function expectNoSeriousViolations(page: Page, name: string) {
@@ -220,4 +222,37 @@ test('axe: trip plan and map', async ({ page }) => {
   await page.getByRole('region', { name: 'Places' }).waitFor();
   await page.getByRole('button', { name: /Fábrica/ }).click();
   await expectNoSeriousViolations(page, 'trip map');
+});
+
+test('axe: trip as cards', async ({ page }) => {
+  const id = '00000000-0000-4000-8000-0000000000bc';
+  await stubSupabase(page, true, {
+    itineraries: [{
+      id, user_id: '00000000-0000-4000-8000-000000000001', title: 'Berlin to Kraków', trip_plan: PLAN, markdown_content: planMarkdown(PLAN),
+      arrival_location: 'Berlin', departure_location: 'Kraków', start_date: '2027-04-16', end_date: '2027-04-18',
+    }],
+    pins: [{ id: PIN_ID, lat: 52.502, lng: 13.431 }],
+  });
+  await stubPlaceLookups(page);
+  await page.goto(`/trip/${id}`);
+  await expect(page.getByRole('heading', { name: 'Arrival and Kreuzberg' })).toBeVisible();
+  await expectNoSeriousViolations(page, 'day 1');
+
+  await page.getByRole('button', { name: 'Day 2' }).click();
+  await expect(page.getByText('Berlin Hauptbahnhof to Kraków Główny')).toBeVisible();
+  await expect(page.getByText('Markthalle Neun')).toHaveCount(0);
+  await expectNoSeriousViolations(page, 'travel day');
+
+  // The map opens on the same day, and brings the plan along when it changes.
+  await page.getByRole('tab', { name: /Map/ }).click();
+  const places = page.getByRole('region', { name: 'Places' });
+  await expect(places.getByRole('button', { name: /Berlin Wall Memorial/ })).toBeVisible();
+  await expect(places.getByRole('button', { name: /SO36/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Day 1' }).click();
+  await page.getByRole('tab', { name: /Plan/ }).click();
+  await expect(page.getByRole('heading', { name: 'Arrival and Kreuzberg' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tips' }).click();
+  await expect(page.getByText("Don't miss Berlin Wall Memorial")).toBeVisible();
+  await expectNoSeriousViolations(page, 'tips');
 });

@@ -2,10 +2,9 @@ import { useId, useState } from 'react';
 import { ArrowsClockwise, MapPin, Star } from "@phosphor-icons/react";
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { toast } from 'sonner';
-import { openVenueInMapsSync, geocodeVenue } from '../../lib/venueGeocoding';
-import { addSavedPlace } from '../savedPlaces/savedPlacesApi';
+import { openVenueInMapsSync } from '../../lib/venueGeocoding';
 import { splitItinerary } from './itinerarySections';
+import { useAddToMyMap } from './useAddToMyMap';
 
 export interface ItineraryPreviewProps {
   markdown: string;
@@ -34,42 +33,7 @@ export function ItineraryPreview({
   // Sections the traveler opened, by index. Day 1 starts open; while the
   // text is streaming every section shows so progress is visible.
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
-  // C3.5: tracks per-venue "added to My Map" state so the ⭐ button can flip
-  // to a checkmark and repeat clicks on the same venue are a no-op. Keyed by
-  // "venueName|city" since that's the unique identity a mapbox: link carries.
-  const [addedVenues, setAddedVenues] = useState<Set<string>>(new Set());
-  const [busyVenues, setBusyVenues] = useState<Set<string>>(new Set());
-
-  const handleAddToMyMap = async (venueName: string, city: string) => {
-    const key = `${venueName}|${city}`;
-    if (addedVenues.has(key) || busyVenues.has(key)) return;
-    setBusyVenues((prev) => new Set(prev).add(key));
-    try {
-      const geo = await geocodeVenue(venueName, city);
-      if (!geo) {
-        toast.error(`Couldn't locate "${venueName}" on the map.`);
-        return;
-      }
-      await addSavedPlace({
-        title: venueName,
-        lat: geo.lat,
-        lng: geo.lng,
-        city: city || undefined,
-        source: 'itinerary',
-      });
-      setAddedVenues((prev) => new Set(prev).add(key));
-      toast.success(`${venueName} saved to My Map!`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save place.';
-      toast.error(message);
-    } finally {
-      setBusyVenues((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-    }
-  };
+  const { stateOf, add } = useAddToMyMap();
 
   const components: Components = {
         h1: ({ node: _n, ...props }) => (
@@ -123,9 +87,9 @@ export function ItineraryPreview({
             const city = match ? match[2] : '';
             const encodedQuery = encodeURIComponent(city ? `${decodedVenue} ${city}` : decodedVenue);
             const fallbackUrl = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
-            const key = `${decodedVenue}|${city}`;
-            const added = addedVenues.has(key);
-            const busy = busyVenues.has(key);
+            const place = { name: decodedVenue, town: city };
+            const added = stateOf(place) === 'saved';
+            const busy = stateOf(place) === 'saving';
             return (
               <span className="inline-flex items-center gap-1">
                 <a
@@ -146,7 +110,7 @@ export function ItineraryPreview({
                   type="button"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleAddToMyMap(decodedVenue, city);
+                    add(place);
                   }}
                   disabled={busy || added}
                   title={added ? 'Saved to My Map' : 'Add to My Map'}

@@ -1,6 +1,6 @@
 /**
  * Split planner markdown into its `##` sections so the preview can show each
- * day as a collapsible block and swap a single regenerated day back in.
+ * day as a collapsible block.
  *
  * The prompt asks for: a `#` title and a short summary (the intro), one
  * `## Day N — …` section per day, then `## Smart tips`.
@@ -53,38 +53,10 @@ function sectionMarkdown(s: ItinerarySection): string {
   return `## ${s.heading}\n\n${s.body}`.trimEnd();
 }
 
-export function joinItinerary({ intro, sections }: SplitItinerary): string {
-  return [intro, ...sections.map(sectionMarkdown)].filter(Boolean).join('\n\n') + '\n';
-}
-
 /** The `## Day N` section as markdown, header included, or null. */
 export function daySection(markdown: string, day: number): string | null {
   const s = splitItinerary(markdown).sections.find((x) => x.day === day);
   return s ? sectionMarkdown(s) : null;
-}
-
-/**
- * Keep only the `## Day N` section from a model reply. Anything before the
- * header (a stray preamble) or after the next `##` (a stray Smart tips) is
- * dropped. While the reply is still streaming and has no header yet, returns
- * an empty string.
- */
-export function cleanDayReply(reply: string, day: number): string {
-  const { sections } = splitItinerary(reply);
-  const s = sections.find((x) => x.day === day) ?? sections.find((x) => x.day !== null);
-  if (!s) return '';
-  return sectionMarkdown({ ...s, day });
-}
-
-/** Swap the `## Day N` section for `replacement` (a full section with header). */
-export function replaceDay(markdown: string, day: number, replacement: string): string {
-  const split = splitItinerary(markdown);
-  const idx = split.sections.findIndex((x) => x.day === day);
-  if (idx === -1 || !replacement.trim()) return markdown;
-  const next = splitItinerary(replacement).sections[0];
-  if (!next) return markdown;
-  split.sections[idx] = { ...next, day };
-  return joinItinerary(split);
 }
 
 /** Display names of every venue link (`[Name](mapbox:…)`), optionally skipping one day. */
