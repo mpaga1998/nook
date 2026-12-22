@@ -32,3 +32,4 @@ dist-ssr
 /playwright-report/
 /playwright/.cache/
 /blob-report/
+eval-facts/
