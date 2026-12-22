@@ -6,13 +6,10 @@
  * Mapbox allows only temporary use of these results, so don't store them.
  */
 
-import { pickBestMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch';
+import { pickBestMatch, pickInTown, type LatLng, type SearchFeature } from '../../api/lib/placeMatch';
 import { townCentre } from '../../api/lib/townCentres';
 
 const RETRY_MS = 1100;
-/** The planner names the town a place is in. Further out it is a namesake: better no pin than a wrong one. */
-const IN_TOWN_KM = 20;
-const AIRPORT_KM = 60;
 
 /** What places are called where they are, by country code. */
 const LANGUAGES: Record<string, string> = {
@@ -100,15 +97,15 @@ export async function findVenue(venue: string, near?: Town): Promise<LatLng | un
     if (language) params.set('language', language);
     return getFeatures<SearchFeature>(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`);
   };
-  const maxKm = /\bairport\b/i.test(q) ? AIRPORT_KM : IN_TOWN_KM;
   const features = await search();
-  const best = pickBestMatch(q, features, near, maxKm);
+  if (!near) return pickBestMatch(q, features) ?? undefined;
+  const best = pickInTown(q, features, near);
   // Mapbox puts "Castello Sforzesco" first but calls it "Sforza Castle", and a
   // namesake would win. Its local name settles it.
   const [lng, lat] = features[0]?.geometry?.coordinates ?? [];
-  const local = LANGUAGES[near?.country ?? ''];
+  const local = LANGUAGES[near.country ?? ''];
   if (!local || features.length === 0 || (best && best.lat === lat && best.lng === lng)) return best ?? undefined;
-  return pickBestMatch(q, [...features, ...(await search(local))], near, maxKm) ?? undefined;
+  return pickInTown(q, [...(await search(local)), ...features], near) ?? undefined;
 }
 
 /** Look up the city, then the venue near it. Undefined when either can't be found. */
