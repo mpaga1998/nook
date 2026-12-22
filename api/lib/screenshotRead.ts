@@ -103,6 +103,7 @@ export async function readScreenshot(dataUrl: string): Promise<ScreenshotReading
     ],
     response_format: { type: 'json_object' },
     max_completion_tokens: 2000,
+    reasoning_effort: 'none',
   });
   const raw = response.choices[0]?.message?.content?.trim() ?? '';
   const reading = parseScreenshotReading(raw);
