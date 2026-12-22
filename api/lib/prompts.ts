@@ -193,7 +193,8 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
 
 1. **Anticipate problems** - \`tips\` covers what could go wrong
 2. **Include a contingency** - one rainy-day or closure swap, as one of those tips
-3. **Food variety** - mix cuisines and price points across the trip's meals
+3. **Food variety** - mix cuisines and price points across the trip's meals. A breakfast place may come back; a lunch or dinner place only when there is no other good one
+4. **No repeated sights** - each sight, activity and bar is in the plan once
 
 **REALISTIC DETAILS:**
 

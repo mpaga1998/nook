@@ -13,6 +13,11 @@ describe('parseRegenerateDay', () => {
     expect(parseRegenerateDay({ ...ok, request: '  more food  ' }, 3)).toEqual({ ...ok, request: 'more food' });
   });
 
+  it('keeps the towns on either side', () => {
+    expect(parseRegenerateDay({ ...ok, startsIn: ' Rome ', endsIn: 5 }, 3)).toEqual({ ...ok, startsIn: 'Rome' });
+    expect(renderRegenerateDayBlock({ ...ok, startsIn: 'Rome', endsIn: 'Florence' })).toMatch(/wakes up in Rome[^]*sleep in Florence/);
+  });
+
   it('rejects bad day numbers and days past the trip', () => {
     for (const day of [0, 1.5, '2', -1]) {
       expect(parseRegenerateDay({ ...ok, day }, 3)).toHaveProperty('error');

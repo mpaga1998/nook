@@ -15,7 +15,11 @@ const INPUT = {
 const stop = (name: string, more = {}) => ({
   type: 'stop', time: '10:00', lead: '', name, town: 'Lisbon', kind: 'sight', why: 'an amazing view', minutes: 60, price: 0, dontMiss: false, ...more,
 });
-const day = (n: number, ...items: object[]) => ({ day: n, title: `Theme ${n}`, sleepIn: 'Lisbon', warning: '', items: items.length > 0 ? items : [stop(`Place ${n}`)] });
+const leave = stop('Oriente', { time: '15:00', lead: 'Depart from', kind: 'hub' });
+/** Day 3 is the last one, so it ends at the station. */
+const day = (n: number, ...items: object[]) => ({
+  day: n, title: `Theme ${n}`, sleepIn: 'Lisbon', warning: '', items: [...(items.length > 0 ? items : [stop(`Place ${n}`)]), ...(n === 3 ? [leave] : [])],
+});
 const trip = (...days: object[]) => JSON.stringify({ title: 'Lisbon slowly', summary: 'Three days.', days, tips: ['a', 'b', '', 'c', 'd', 'e'] });
 
 /** Each reply answers one call, in small pieces. */
@@ -57,14 +61,14 @@ describe('generateItinerary', () => {
   });
 
   it.each([
-    ['is wrong again', () => replies(JSON.stringify({ days: [{}] }))],
-    ['fails', () => streamCompletion.mockImplementationOnce(() => { throw new Error('down'); })],
-  ])('keeps the other days when the second try %s', async (_, second) => {
+    ['is wrong again', () => replies(JSON.stringify({ days: [{}] }), JSON.stringify({ days: [{}] }))],
+    ['fails', () => { for (let i = 0; i < 2; i++) streamCompletion.mockImplementationOnce(() => { throw new Error('down'); }); }],
+  ])('keeps the other days when every try %s', async (_, second) => {
     replies(trip(day(1), day(2, { type: 'nonsense' }), day(3)));
     second();
     const r = await generateItinerary(INPUT);
     expect(r.failedDays).toEqual([2]);
-    expect(r.plan.days.map((d) => d.items.length)).toEqual([1, 0, 1]);
+    expect(r.plan.days.map((d) => d.items.length)).toEqual([1, 0, 2]);
     expect(daysIn(r.markdown)).toEqual([1, 2, 3, null]);
     expect(r.markdown).toContain('Tap "New plan for this day"');
   });
@@ -85,9 +89,52 @@ describe('generateItinerary', () => {
 
   it('stops asking when the whole trip is broken', async () => {
     const long = { ...INPUT, departure: { ...INPUT.departure, date: '2027-05-10' } };
-    replies(trip(...Array.from({ length: 10 }, (_, i) => day(i + 1, { type: 'nonsense' }))), '{}', '{}', '{}');
+    replies(trip(...Array.from({ length: 10 }, (_, i) => day(i + 1, { type: 'nonsense' }))), ...Array(6).fill('{}'));
     await expect(generateItinerary(long)).rejects.toThrow('could not write this trip');
-    expect(streamCompletion).toHaveBeenCalledTimes(4);
+    expect(streamCompletion).toHaveBeenCalledTimes(7);
+  });
+
+  it('sends an impossible day back with what is wrong, and keeps the better version', async () => {
+    const early = stop('Museum', { time: '13:00' });
+    const train = { type: 'transport', time: '09:00', mode: 'train', from: { name: 'Oriente', town: 'Lisbon' }, to: { name: 'Faro', town: 'Faro' }, minutes: 360, price: 20, note: '' };
+    const bad = day(2, train, early, { ...stop('Beach', { town: 'Faro' }), time: '16:00' });
+    replies(trip(day(1), { ...bad, sleepIn: 'Faro' }, day(3)), JSON.stringify({ days: [day(2)] }));
+    const r = await generateItinerary(INPUT);
+    const prompt = streamCompletion.mock.calls[1][0][1].content;
+    expect(prompt).toContain('Museum is at 13:00, but the train to Faro only arrives at 15:00');
+    expect(prompt).toContain('starts this day in Lisbon');
+    expect(prompt).toContain('They end it in Faro');
+    expect(prompt).toContain('"name":"Beach"');
+    expect(r.plan.days[1].items[0]).toMatchObject({ name: 'Place 2' });
+    expect(r).toMatchObject({ retriedDays: [2], unsolved: [] });
+  });
+
+  it('moves a late ride to the airport itself, without asking again', async () => {
+    const taxi = { type: 'transport', time: '14:00', mode: 'car', from: { name: 'Baixa', town: 'Lisbon' }, to: { name: 'Lisbon Airport', town: 'Lisbon' }, minutes: 30, price: 10, note: '' };
+    replies(trip(day(1), day(2), { ...day(3), items: [stop('Place 3'), taxi, { ...leave, name: 'Lisbon Airport' }] }));
+    const r = await generateItinerary(INPUT);
+    expect(streamCompletion).toHaveBeenCalledTimes(1);
+    expect(r.unsolved).toEqual([]);
+    const ride = r.plan.days[2].items.find((i) => i.type === 'transport');
+    expect(ride?.time).not.toBe('14:00');
+  });
+
+  it('tells the traveler what it could not fix', async () => {
+    const last = { ...day(3), items: [stop('Place 3'), { ...leave, name: 'Lisbon Airport' }] };
+    const again = JSON.stringify({ days: [last] });
+    replies(trip(day(1), day(2), last), again, again);
+    const r = await generateItinerary(INPUT);
+    expect(streamCompletion).toHaveBeenCalledTimes(3);
+    expect(r.plan.days[2].warning).toBe("This plan doesn't say how to get to Lisbon Airport. Aim to be there 2 hours before you leave.");
+    expect(r.unsolved).toHaveLength(1);
+    expect(r.failedDays).toEqual([]);
+  });
+
+  it('says which stop the plan left out', async () => {
+    replies(trip(day(1), day(2), day(3)));
+    const known = new Map([['Lisbon, Portugal', { lat: 38.72, lng: -9.14 }], ['Porto, Portugal', { lat: 41.15, lng: -8.61 }]]);
+    const r = await generateItinerary({ ...INPUT, stops: ['Porto, Portugal'] }, { placesContext: { byLocation: [], geocodedCoords: known } });
+    expect(r.plan.tips[0]).toBe('This plan leaves out Porto, which you asked for.');
   });
 
   it('says so when nothing came back', async () => {
@@ -97,7 +144,7 @@ describe('generateItinerary', () => {
 
   it("keeps one don't-miss, and links nook pins by their exact name", async () => {
     const pins = [{ id: 'pin-1', name: 'Tasca do Chico' }] as CommunityPin[];
-    const meal = { type: 'meal', time: '20:00', meal: 'dinner', town: 'Lisbon', pick: { name: 'Other', why: '', price: 9 }, second: { name: 'tasca do chico', why: '', price: 9 } };
+    const meal = { type: 'meal', time: '13:00', meal: 'lunch', town: 'Lisbon', pick: { name: 'Other', why: '', price: 9 }, second: { name: 'tasca do chico', why: '', price: 9 } };
     replies(trip(day(1, stop('A', { dontMiss: true }), stop('B', { dontMiss: true })), day(2, stop('C', { dontMiss: true })), day(3, meal)));
     const r = await generateItinerary(INPUT, { communityPinsContext: { pins } });
     expect(r.markdown.match(/Don't-miss/g)).toHaveLength(1);
@@ -112,8 +159,8 @@ describe('generateItinerary', () => {
     expect(daysIn(r.markdown)).toEqual([2]);
   });
 
-  it('fails a rewrite that is wrong twice, so the old day stays', async () => {
-    replies('{"days":[{}]}', '{"days":[{}]}');
+  it('fails a rewrite that is wrong every time, so the old day stays', async () => {
+    replies(...Array(3).fill('{"days":[{}]}'));
     await expect(generateItinerary(INPUT, { regenerateDay: { day: 2, current: 'x', otherPlaces: [] } })).rejects.toThrow('could not write a new day');
   });
 });

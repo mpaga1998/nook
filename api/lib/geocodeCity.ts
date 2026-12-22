@@ -14,28 +14,34 @@ export interface LatLng {
 
 const TYPES = 'place,locality,neighborhood,district,region';
 
-async function lookUp(city: string, token: string, country?: string): Promise<LatLng | null> {
+interface Found extends LatLng {
+  /** 1 when Mapbox matched every word. */
+  relevance: number;
+}
+
+async function lookUp(city: string, token: string, country?: string, near?: LatLng): Promise<Found[]> {
   // Asked for "Atlanta, Georgia" inside Georgia, Mapbox answers with the country itself.
   const types = country && city.includes(',') ? TYPES : `${TYPES},country`;
   const params = new URLSearchParams({
     access_token: token,
-    limit: '1',
+    limit: near ? '10' : '1',
     // Without autocomplete=false, "Porto" finds Portugal and "Roma" finds Romania.
     autocomplete: 'false',
     types,
   });
   if (country) params.set('country', country.toLowerCase());
+  if (near) params.set('proximity', `${near.lng},${near.lat}`);
   const res = await fetch(
     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(city)}.json?${params}`,
     { signal: AbortSignal.timeout(TIMEOUT_MS) },
   );
   if (!res.ok) {
     logger.warn({ status: res.status }, 'GEOCODE_CITY: Mapbox refused the request');
-    return null;
+    return [];
   }
-  const json = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] } }[] };
-  const coords = json.features?.[0]?.geometry?.coordinates;
-  return coords ? { lat: coords[1], lng: coords[0] } : null;
+  const json = (await res.json()) as { features?: { relevance?: number; geometry?: { coordinates?: [number, number] } }[] };
+  return (json.features ?? []).flatMap(({ relevance = 0, geometry }) =>
+    geometry?.coordinates ? [{ lat: geometry.coordinates[1], lng: geometry.coordinates[0], relevance }] : []);
 }
 
 /**
@@ -56,11 +62,29 @@ export async function geocodeCity(city: string): Promise<LatLng | null> {
   try {
     const country = inferCountry(city).iso2;
     // "Atlanta, Georgia" reads as the country Georgia, so search everywhere when nothing is found.
-    const point = (country && (await lookUp(city, token, country))) || (await lookUp(city, token));
+    const point = (country && (await lookUp(city, token, country))[0]) || (await lookUp(city, token))[0];
     // Fire-and-forget cache write.
     if (point) void setCachedGeocode(cacheKey, point.lat, point.lng);
-    return point && townCentre(point);
+    return point ? townCentre({ lat: point.lat, lng: point.lng }) : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Every town with exactly this name, best match first, preferring those near `near`.
+ * Mapbox also answers with lookalikes ("Lira" for "Fira"): those are left out.
+ */
+export async function townsNamed(city: string, near: LatLng): Promise<LatLng[]> {
+  const token = process.env.MAPBOX_TOKEN;
+  if (!token || !city.trim()) return [];
+  try {
+    const country = inferCountry(city).iso2;
+    const inCountry = country ? (await lookUp(city, token, country, near)).filter((p) => p.relevance === 1) : [];
+    // "Savannah, Georgia" reads as the country Georgia.
+    const found = inCountry.length > 0 ? inCountry : (await lookUp(city, token, undefined, near)).filter((p) => p.relevance === 1);
+    return found.map(({ lat, lng }) => townCentre({ lat, lng }));
+  } catch {
+    return [];
   }
 }

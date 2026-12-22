@@ -11,10 +11,13 @@
  * the shared town cache, exactly as a normal request does.
  */
 import 'dotenv/config';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { distanceKm, nameMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch.js';
 import type { GenerationResult } from '../../api/lib/openai.js';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays } from '../../api/lib/tripChecks.js';
+import { townFinder } from '../../api/lib/tripTowns.js';
+import { readPlan, type TripPlan } from '../../api/lib/tripPlan.js';
 import { tripDays } from '../../api/lib/itineraryBudget.js';
 import type { TripInput } from '../../api/lib/types.js';
 import { checkFacts, townName, venueKey, venuesOf, type Issue, type Lookups, type Venue, type VenueResult } from './factCheck.js';
@@ -86,8 +89,12 @@ async function search(venue: string, near: LatLng, tries = 3): Promise<SearchFea
   const params = new URLSearchParams({
     q: venue.slice(0, 200), access_token: process.env.MAPBOX_TOKEN!, limit: '10', proximity: `${near.lng},${near.lat}`,
   });
-  const res = await fetch(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`);
-  if (res.status === 429 && tries > 1) {
+  // A dropped connection must not lose a run that was paid for.
+  const res = await fetch(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`).catch((error) => {
+    if (tries > 1) return null;
+    throw error;
+  });
+  if (!res || (res.status === 429 && tries > 1)) {
     await new Promise((r) => setTimeout(r, 1100));
     return search(venue, near, tries - 1);
   }
@@ -156,8 +163,29 @@ async function lookUp(input: TripInput, markdown: string): Promise<Lookups> {
   };
 }
 
+/** What the planner's own checks say about the finished trip: what is left after the repairs. */
+async function ownChecks(input: TripInput, plan: TripPlan): Promise<string[]> {
+  const known = new Map<string, LatLng>();
+  for (const place of [input.arrival.location, ...(input.stops ?? []), input.departure.location]) {
+    const at = await geocodeCity(place);
+    if (at) known.set(place, at);
+  }
+  const findTowns = townFinder(input, known);
+  let state = startState(townOf(input.arrival.location));
+  const left: string[] = [];
+  for (const day of plan.days) {
+    if (day.items.length === 0) { left.push(`day ${day.day}: empty`); state = { ...state, here: undefined, freeAt: 0 }; continue; }
+    const { problems, after } = checkOrder(trimStays(day.day === plan.days.length ? leaveInTime(day, input) : day), state, input, await findTowns(townsIn(day)), { lastDay: plan.days.length });
+    left.push(...problems.filter(isSerious).map((p) => `day ${day.day}: ${p.fix}`));
+    state = after;
+  }
+  return [...left, ...missedStops(input, state, await findTowns([])).map((s) => `never goes to ${s}`)];
+}
+
 interface Result {
   id: string;
+  /** From ownChecks(). */
+  left: string[];
   seconds: number;
   error?: string;
   issues: Issue[];
@@ -174,13 +202,17 @@ async function run(id: string, input: TripInput, file: string, saved?: string): 
   const start = Date.now();
   let markdown = '';
   let error: string | undefined;
+  let trip: TripPlan | null = null;
   const form = { days: tripDays(input), retriedDays: [] as number[], failedDays: [] as number[] };
   try {
     if (saved) {
       markdown = readFileSync(join(saved, `${file}.md`), 'utf8');
+      const json = join(saved, `${file}.json`);
+      if (existsSync(json)) trip = readPlan(JSON.parse(readFileSync(json, 'utf8')));
     } else {
       const result = await plan(input);
       ({ markdown, retriedDays: form.retriedDays, failedDays: form.failedDays } = result);
+      trip = result.plan;
       writeFileSync(join(out, `${file}.json`), JSON.stringify(result.plan, null, 2));
     }
   } catch (e) {
@@ -188,12 +220,13 @@ async function run(id: string, input: TripInput, file: string, saved?: string): 
   }
   const seconds = (Date.now() - start) / 1000;
   if (!saved) writeFileSync(join(out, `${file}.md`), markdown);
-  if (error) return { id: file, seconds, error, issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
+  if (error) return { id: file, seconds, error, left: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
 
   const lookups = await lookUp(input, markdown);
   const venues = venuesOf(markdown);
   return {
     id: file, seconds, ...form,
+    left: trip ? await ownChecks(input, trip) : [],
     issues: checkFacts(input, markdown, lookups),
     venues: venues.length,
     unconfirmed: venues.filter((v) => lookups.venues.get(venueKey(v)) === 'unknown').map((v) => `${v.name} (${v.city})`),
@@ -228,6 +261,7 @@ const sum = (f: (r: Result) => number) => planned.reduce((n, r) => n + f(r), 0);
 for (const r of planned) {
   console.log(`\n${r.id}: ${mistakes(r).length} mistakes`);
   for (const i of r.issues) console.log(`  day ${i.day} [${i.kind}] ${i.what}\n      > ${i.line.slice(0, 170)}`);
+  for (const l of r.left) console.log(`  own check: ${l}`);
   if (r.unplacedTowns.length > 0) console.log(`  towns not found: ${r.unplacedTowns.join(', ')}`);
 }
 
@@ -237,12 +271,13 @@ console.log(`Trips without mistakes: ${planned.filter((r) => mistakes(r).length 
 for (const kind of MISTAKES) {
   console.log(`  ${kind}: ${sum((r) => r.issues.filter((i) => i.kind === kind).length)} in ${planned.filter((r) => r.issues.some((i) => i.kind === kind)).length} trips`);
 }
+console.log(`Trips the planner's own checks pass: ${planned.filter((r) => r.left.length === 0).length} of ${results.length}, ${sum((r) => r.left.length)} problems left`);
 console.log(`Repeated sights (not counted): ${sum((r) => r.issues.length - mistakes(r).length)}`);
 console.log(`Venues Mapbox couldn't confirm (not counted): ${sum((r) => r.unconfirmed.length)} of ${sum((r) => r.venues)}`);
 if (!saved) {
   console.log(`Failed to plan: ${results.length - planned.length}`);
   const [days, bad] = [sum((r) => r.days), sum((r) => r.failedDays.length)];
-  console.log(`Days that fit the form: ${days - bad} of ${days}, ${sum((r) => r.retriedDays.length)} asked for twice`);
+  console.log(`Days that fit the form: ${days - bad} of ${days}, ${sum((r) => r.retriedDays.length)} asked for again`);
   const times = planned.map((r) => r.seconds).sort((a, b) => a - b);
   console.log(`Seconds per trip: median ${times[Math.floor(times.length / 2)]?.toFixed(0)}, slowest ${times[times.length - 1]?.toFixed(0)}`);
   console.log(`Tokens: ${tokens.input} in, ${tokens.output} out`);

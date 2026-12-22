@@ -389,12 +389,3 @@ export const planEvents = (plan: TripPlan): TripEvent[] => [
   { type: 'tips', tips: plan.tips },
   { type: 'end' },
 ];
-
-/** Every named place of a day. */
-export function placesOf(day: TripDay): string[] {
-  return day.items.flatMap((i) => {
-    if (i.type === 'stop') return i.kind === 'rest' ? [] : [i.name];
-    if (i.type === 'meal') return [i.pick.name, ...(i.second ? [i.second.name] : [])];
-    return [];
-  });
-}

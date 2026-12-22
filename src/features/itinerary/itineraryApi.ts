@@ -28,6 +28,9 @@ export interface RegenerateDayBody {
   day: number;
   current: string;
   otherPlaces: string[];
+  /** Where the days around this one leave and expect the traveler. */
+  startsIn?: string;
+  endsIn?: string;
   request?: string;
 }
 

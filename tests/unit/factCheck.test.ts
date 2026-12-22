@@ -75,6 +75,13 @@ describe('checkFacts', () => {
     ))).toEqual(['1 impossible day: in Florence without a journey from Rome']);
   });
 
+  it('knows an airport can be outside its city', () => {
+    const near = new Map(towns).set('Machakos', { lat: -1.29, lng: 37.1 });
+    const at = (name: string) => checkFacts(input('Nairobi, Kenya', 'Nairobi, Kenya'), days([`**10:00** ${link(name, 'Machakos')}`]), { towns: near, venues: new Map() });
+    expect(at('Jomo Kenyatta Airport')).toEqual([]);
+    expect(at('Some Museum')).not.toEqual([]);
+  });
+
   it('lets a flight leave from the airport next door', () => {
     expect(found(input('Hoi An, Vietnam', 'Ho Chi Minh City, Vietnam'), days(
       [`**09:00** Breakfast: ${link('A', 'Hoi An')}`, '**11:30** Fly Da Nang → Saigon, about 1h 20m'],
