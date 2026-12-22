@@ -85,3 +85,19 @@ export async function stubSupabase(page: Page, signedIn: boolean, tables: Record
   await page.route('https://api.mapbox.com/**', (r) => r.abort());
   await page.route('https://events.mapbox.com/**', (r) => r.abort());
 }
+
+/** Mapbox finds every city and venue a trip names, all at one spot in Lisbon. */
+export async function stubPlaceLookups(page: Page): Promise<void> {
+  const point = [-9.14, 38.72];
+  await page.route('https://api.mapbox.com/geocoding/**', (r) =>
+    r.fulfill({ json: { features: [{ center: point, text: 'Lisbon' }] } }));
+  await page.route('https://api.mapbox.com/search/searchbox/**', (r) =>
+    r.fulfill({
+      json: {
+        features: [{
+          geometry: { coordinates: point },
+          properties: { name: new URL(r.request().url()).searchParams.get('q') },
+        }],
+      },
+    }));
+}

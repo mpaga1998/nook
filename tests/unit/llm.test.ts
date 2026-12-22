@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { openaiCreate, anthropicCreate, FakeAPIError } = vi.hoisted(() => {
+  class FakeAPIError extends Error {
+    status: number;
+    constructor(status: number) {
+      super(`status ${status}`);
+      this.status = status;
+    }
+  }
+  return { openaiCreate: vi.fn(), anthropicCreate: vi.fn(), FakeAPIError };
+});
+vi.mock('openai', () => ({
+  default: class {
+    static APIError = FakeAPIError;
+    chat = { completions: { create: openaiCreate } };
+  },
+}));
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class {
+    static APIError = class extends Error {};
+    messages = { create: anthropicCreate };
+  },
+}));
+vi.mock('../../api/lib/log.js', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+
+import { streamCompletion } from '../../api/lib/llm.js';
+import { anthropicModel, openaiModel } from '../../api/lib/models.js';
+
+async function* events(stopReason: string) {
+  yield { type: 'message_start', message: { usage: { input_tokens: 1 } } };
+  if (stopReason === 'end_turn') yield { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Day 1' } };
+  yield { type: 'message_delta', usage: { output_tokens: 1 }, delta: { stop_reason: stopReason } };
+}
+
+async function run(): Promise<string> {
+  let out = '';
+  for await (const chunk of streamCompletion([{ role: 'user', content: 'plan' }], { maxTokens: 7000, temperature: 0.7 })) out += chunk;
+  return out;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('LLM_PROVIDER', 'openai');
+  vi.stubEnv('LLM_FALLBACK_PROVIDER', 'anthropic');
+  vi.stubEnv('OPENAI_FALLBACK_MODEL', '');
+  vi.stubEnv('ANTHROPIC_MODEL', '');
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('model choice', () => {
+  it('ignores a configured model that is shut down, and keeps a working one', () => {
+    vi.stubEnv('OPENAI_FALLBACK_MODEL', 'gpt-4o-mini');
+    vi.stubEnv('ANTHROPIC_MODEL', 'claude-3-5-haiku-20241022');
+    expect(openaiModel()).toBe('gpt-5.4-mini');
+    expect(anthropicModel()).toBe('claude-haiku-5-5');
+    vi.stubEnv('ANTHROPIC_MODEL', 'claude-sonnet-5-6');
+    expect(anthropicModel()).toBe('claude-sonnet-5-6');
+  });
+});
+
+describe('streamCompletion backup', () => {
+  it.each([404, 429, 503])('uses the backup when the main provider answers %i', async (status) => {
+    openaiCreate.mockRejectedValue(new FakeAPIError(status));
+    anthropicCreate.mockResolvedValue(events('end_turn'));
+    expect(await run()).toBe('Day 1');
+    const request = anthropicCreate.mock.calls[0][0];
+    // Current Claude models answer 400 to a custom temperature.
+    expect(request).not.toHaveProperty('temperature');
+    expect(request.max_tokens).toBeGreaterThan(7000);
+  });
+
+  it('does not switch on a bad request', async () => {
+    openaiCreate.mockRejectedValue(new FakeAPIError(400));
+    await expect(run()).rejects.toThrow('status 400');
+    expect(anthropicCreate).not.toHaveBeenCalled();
+  });
+
+  it('reports a refusal instead of an empty trip', async () => {
+    openaiCreate.mockRejectedValue(new FakeAPIError(503));
+    anthropicCreate.mockResolvedValue(events('refusal'));
+    await expect(run()).rejects.toThrow('declined');
+  });
+});

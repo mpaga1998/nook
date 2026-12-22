@@ -14,6 +14,7 @@
 import 'dotenv/config';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openaiModel } from '../../api/lib/models.js';
 import type { TripInput } from '../../api/lib/types.js';
 
 export const BASELINE_TRIPS: Array<{ id: string; input: TripInput }> = [
@@ -123,7 +124,7 @@ async function main(): Promise<void> {
       error = e instanceof Error ? e.message : String(e);
     }
     const meta = {
-      id, input, model: process.env.OPENAI_FALLBACK_MODEL ?? '(default)', error,
+      id, input, model: openaiModel(), error,
       contextMs, firstTokenMs, totalMs: Date.now() - start,
       geocoded: Object.fromEntries(placesContext.geocodedCoords),
       places: placesContext.byLocation, pins: communityPinsContext.pins.map((p) => p.name),

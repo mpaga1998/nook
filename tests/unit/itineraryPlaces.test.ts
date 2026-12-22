@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceKm, parseTripPlaces, tripDays } from '../../src/features/itinerary/itineraryPlaces';
+import { parseTripPlaces, tripDays } from '../../src/features/itinerary/itineraryPlaces';
 import { safeNextPath } from '../../src/lib/guest';
 
 const md = `# 3 days in Lisbon
@@ -46,14 +46,6 @@ describe('parseTripPlaces', () => {
 
   it('returns nothing for text without venue links', () => {
     expect(parseTripPlaces('## Day 1\nJust walk around.')).toEqual([]);
-  });
-});
-
-describe('distanceKm', () => {
-  it('measures Lisbon to Sintra at about 25 km', () => {
-    const d = distanceKm({ lat: 38.7223, lng: -9.1393 }, { lat: 38.7876, lng: -9.3904 });
-    expect(d).toBeGreaterThan(20);
-    expect(d).toBeLessThan(30);
   });
 });
 

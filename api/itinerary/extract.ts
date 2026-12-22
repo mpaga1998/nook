@@ -6,32 +6,7 @@ import { applyCors } from '../lib/cors.js';
 import { enforceRateLimit, EXTRACT_RATE_LIMIT } from '../lib/rateLimit.js';
 import { initSupabase } from '../lib/supabaseServer.js';
 import { createLogger } from '../lib/log.js';
-
-const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
-const GEOCODE_TIMEOUT_MS = 3000;
-
-async function geocodeLocation(location: string): Promise<{ lat: number; lng: number } | null> {
-  if (!MAPBOX_TOKEN) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
-  try {
-    const url =
-      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(location)}.json` +
-      `?access_token=${MAPBOX_TOKEN}&limit=1&types=place,region,country`;
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      features?: { geometry?: { coordinates?: [number, number] } }[];
-    };
-    const coords = json.features?.[0]?.geometry?.coordinates;
-    if (!coords) return null;
-    return { lat: coords[1], lng: coords[0] };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+import { geocodeCity } from '../lib/geocodeCity.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   applyCors(req, res, { methods: 'GET,OPTIONS,POST' });
@@ -62,7 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     // Geocode the arrival location to get a proximity bias for Mapbox geocoding.
-    const coords = await geocodeLocation(arrivalLocation);
+    const coords = await geocodeCity(arrivalLocation);
     // Fall back to a central world bias when geocoding fails.
     const biasLat = coords?.lat ?? 20;
     const biasLng = coords?.lng ?? 0;

@@ -7,7 +7,7 @@
  * account and no real data.
  */
 import { test, expect } from '@playwright/test';
-import { stubSupabase } from './stub';
+import { stubSupabase, stubPlaceLookups } from './stub';
 
 /** Signed in, home is the map. */
 const home = (page: import('@playwright/test').Page) => page.getByText(/quiet here/);
@@ -101,11 +101,7 @@ test.describe('routing: signed in', () => {
           arrival_location: 'Lisbon', start_date: '2026-12-07', end_date: '2026-12-08',
         }),
       }));
-    await page.route('https://api.mapbox.com/geocoding/**', (r) =>
-      r.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ features: [{ center: [-9.14, 38.72], place_name: 'Lisbon', relevance: 1 }] }),
-      }));
+    await stubPlaceLookups(page);
     await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
     await expect(page.getByRole('heading', { name: 'Lisbon weekend' })).toBeVisible();
     // The plan opens first: day 1 unfolded, day 2 folded.

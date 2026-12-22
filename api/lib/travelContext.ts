@@ -31,7 +31,7 @@ const COUNTRY_META: Record<string, { currency: string; units: 'metric' | 'imperi
   PL: { currency: 'PLN', units: 'metric' },
   HU: { currency: 'HUF', units: 'metric' },
   RO: { currency: 'RON', units: 'metric' },
-  BG: { currency: 'BGN', units: 'metric' },
+  BG: { currency: 'EUR', units: 'metric' },
   CH: { currency: 'CHF', units: 'metric' },
   NO: { currency: 'NOK', units: 'metric' },
   SE: { currency: 'SEK', units: 'metric' },
@@ -151,7 +151,7 @@ export interface TravelContext {
 }
 
 /** Parse the country from a Mapbox-style "Locality, Region, Country" string. */
-function inferCountry(location: string): { iso2?: string; name?: string } {
+export function inferCountry(location: string): { iso2?: string; name?: string } {
   const parts = location
     .split(',')
     .map((p) => p.trim())
@@ -198,13 +198,13 @@ const TRANSPORT_HINTS: Record<string, Omit<TransportHint, 'bookingWarning' | 'se
     apps: ['Renfe', 'ALSA', 'Citymapper', 'Cabify'],
   },
   DE: {
-    intercity: 'Deutsche Bahn ICE/IC for intercity; DB Regional (RE/RB) covered by Deutschlandticket (€49/month). FlixBus for budget.',
+    intercity: 'Deutsche Bahn ICE/IC for intercity; DB Regional (RE/RB) covered by Deutschlandticket (€66.80/month from Jan 2027, a monthly subscription, so rarely worth it for a short stay). FlixBus for budget.',
     intracity: 'U-Bahn + S-Bahn + tram in all major cities. Deutschlandticket covers all local transit nationwide.',
     apps: ['DB Navigator', 'FlixBus', 'BVG Fahrinfo', 'Moovit'],
   },
   PT: {
-    intercity: 'CP trains for Lisbon–Porto (2h10); Rede Expressos buses for most destinations. Trains can be slow on regional lines.',
-    intracity: 'Metro in Lisbon (Viva Viagem card) and Porto (Andante card); trams (iconic but slow).',
+    intercity: 'CP trains for Lisbon–Porto (about 3h); Rede Expressos buses for most destinations. Trains can be slow on regional lines.',
+    intracity: 'Metro in Lisbon (navegante card) and Porto (Andante card); trams (iconic but slow).',
     apps: ['CP – Comboios de Portugal', 'Rede Expressos', 'Moovit'],
   },
   GB: {
@@ -213,9 +213,9 @@ const TRANSPORT_HINTS: Record<string, Omit<TransportHint, 'bookingWarning' | 'se
     apps: ['Trainline', 'National Rail', 'Citymapper', 'Uber'],
   },
   NL: {
-    intercity: 'NS intercity trains are fast and frequent. OV-chipkaart covers trains + buses + trams + metro.',
+    intercity: 'NS intercity trains are fast and frequent. Tap in and out with a contactless bank card or phone (OVpay) on trains, buses, trams and metro.',
     intracity: 'Bikes are fastest in most cities. GVB trams in Amsterdam; NS for intercity.',
-    apps: ['NS', '9292', 'OV-chipkaart'],
+    apps: ['NS', '9292'],
   },
   CH: {
     intercity: 'SBB trains are punctual and cover most of the country; Swiss Travel Pass gives unlimited access. Scenic routes (Glacier Express, Bernina) need reservations.',
@@ -264,7 +264,7 @@ const TRANSPORT_HINTS: Record<string, Omit<TransportHint, 'bookingWarning' | 'se
   // Americas
   US: {
     intercity: 'Domestic flights are cheapest for distances over 400 miles. Amtrak for Northeast Corridor (Boston–NYC–DC). Greyhound/FlixBus for budget. Car rental essential outside major cities.',
-    intracity: 'Uber/Lyft in all cities. NYC: subway (MetroCard). Chicago: L train (Ventra). LA/SF: BART + Muni + bus.',
+    intracity: 'Uber/Lyft in all cities. NYC: subway (tap a contactless card or phone, OMNY). Chicago: L train (Ventra). LA/SF: BART + Muni + bus.',
     apps: ['Uber', 'Lyft', 'Google Maps', 'Transit'],
   },
   CA: {
@@ -296,14 +296,14 @@ const TRANSPORT_HINTS: Record<string, Omit<TransportHint, 'bookingWarning' | 'se
   },
   CO: {
     intercity: 'Domestic flights cheap (Avianca, Latam, Wingo) for Bogotá–Medellín–Cartagena. Buses for shorter hops.',
-    intracity: 'Bogotá: TransMilenio BRT + Metro line 1 (2024). Medellín: Metro + Metrocable. Uber banned but working; use InDriver.',
+    intracity: 'Bogotá: TransMilenio BRT (metro line 1 is not open yet). Medellín: Metro + Metrocable. Uber banned but working; use InDriver.',
     apps: ['InDriver', 'Cabify', 'Moovit'],
   },
   // Asia
   JP: {
     intercity: 'Shinkansen (JR Pass for tourists covers most lines — buy before arriving). JR local trains and overnight buses for budget. IC Card (Suica or Pasmo) for everything in cities.',
     intracity: 'Tokyo: Metro + JR Yamanote line (IC card). Osaka: Midosuji line. Kyoto: buses + one subway line. IC card covers all.',
-    apps: ['Google Maps (works excellently)', 'Hyperdia', 'Japan Official Travel App'],
+    apps: ['Google Maps (works excellently)', 'Japan Official Travel App'],
     bookingWarning: 'Shinkansen seats sell out during Golden Week (late Apr–early May), Obon (mid-Aug), and New Year (Dec 28–Jan 4) — book 1 month ahead.',
   },
   CN: {
@@ -408,7 +408,7 @@ const TRANSPORT_HINTS: Record<string, Omit<TransportHint, 'bookingWarning' | 'se
     apps: ['Careem', 'Uber', 'RTA Dubai'],
   },
   SA: {
-    intercity: 'Saudia/flynas/flyadeal for domestic flights. Haramain high-speed train Riyadh–Mecca–Medina–Jeddah (fast and cheap).',
+    intercity: 'Saudia/flynas/flyadeal for domestic flights. Haramain high-speed train Mecca–Jeddah–Medina; it does not serve Riyadh.',
     intracity: 'Riyadh: Metro (6 lines, opened 2024). Careem + Uber + Jeeny across all cities.',
     apps: ['Careem', 'Uber', 'Jeeny'],
     bookingWarning: 'Hajj (10 days in the Islamic calendar) and Ramadan make Mecca and Medina extremely crowded; book accommodation and transport months ahead.',
@@ -435,7 +435,7 @@ const TRANSPORT_HINTS: Record<string, Omit<TransportHint, 'bookingWarning' | 'se
     apps: ['Uber', 'Careem', 'inDrive'],
   },
   ZA: {
-    intercity: 'Domestic flights (Kulula, FlySafair) essential for Joburg–Cape Town–Durban. Intercape buses for budget. Car rental critical outside cities.',
+    intercity: 'Domestic flights (FlySafair, Airlink) essential for Joburg–Cape Town–Durban. Intercape buses for budget. Car rental critical outside cities.',
     intracity: 'Cape Town: MyCiTi BRT bus + ride-hail. Joburg: Gautrain (airport + Sandton). Uber widely used.',
     apps: ['Uber', 'Bolt', 'inDriver'],
     seasonalWarning: 'Cape Town Garden Route and Drakensberg mountain roads can be affected by flooding Jun–Aug.',

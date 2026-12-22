@@ -11,10 +11,10 @@
  *                             auto-detected from which API key is present; "none" disables)
  *
  *   OPENAI_API_KEY          required when provider is openai
- *   OPENAI_FALLBACK_MODEL   model name for OpenAI (default: gpt-4o-mini)
+ *   OPENAI_FALLBACK_MODEL   model name for OpenAI (default: see models.ts)
  *
  *   ANTHROPIC_API_KEY       required when provider is anthropic
- *   ANTHROPIC_MODEL         model name for Anthropic (default: claude-3-5-haiku-20241022)
+ *   ANTHROPIC_MODEL         model name for Anthropic (default: see models.ts)
  *
  * Switching primary provider: set LLM_PROVIDER=anthropic in Vercel.
  * Disabling fallback:         set LLM_FALLBACK_PROVIDER=none.
@@ -26,6 +26,7 @@
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import { logger } from './log.js';
+import { anthropicModel, openaiModel } from './models.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -66,13 +67,16 @@ function resolveFallback(primary: Provider): Provider | null {
 // Error classification
 // ---------------------------------------------------------------------------
 
+/** Rate limited, or the model no longer exists (404): the other provider can still answer. */
+const SWITCH_ON = new Set([404, 429]);
+
 /** True for errors that are safe to retry on a different provider. */
 function isRetriable(err: unknown): boolean {
   if (err instanceof OpenAI.APIError) {
-    return err.status === 429 || err.status >= 500;
+    return SWITCH_ON.has(err.status ?? 0) || (err.status ?? 0) >= 500;
   }
   if (err instanceof Anthropic.APIError) {
-    return err.status === 429 || err.status >= 500;
+    return SWITCH_ON.has(err.status ?? 0) || (err.status ?? 0) >= 500;
   }
   if (err instanceof Error) {
     const msg = err.message.toLowerCase();
@@ -95,7 +99,7 @@ async function initiateOpenAI(
   options: StreamOptions,
 ): Promise<AsyncIterable<string>> {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  const model = process.env.OPENAI_FALLBACK_MODEL ?? 'gpt-4o-mini';
+  const model = openaiModel();
 
   logger.info({ provider: 'openai', model, maxTokens: options.maxTokens }, 'LLM: initiating stream');
 
@@ -145,11 +149,10 @@ async function initiateAnthropic(
   options: StreamOptions,
 ): Promise<AsyncIterable<string>> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const model = process.env.ANTHROPIC_MODEL ?? 'claude-3-5-haiku-20241022';
+  const model = anthropicModel();
 
-  // Clamp to haiku's output ceiling — callers may budget up to 16k for the
-  // OpenAI path, which this API would reject outright.
-  const maxTokens = Math.min(options.maxTokens, 8192);
+  // Thinking counts toward max_tokens, so leave room for it on top of the answer.
+  const maxTokens = options.maxTokens + 4000;
 
   logger.info({ provider: 'anthropic', model, maxTokens }, 'LLM: initiating stream');
 
@@ -163,7 +166,9 @@ async function initiateAnthropic(
     max_tokens: maxTokens,
     ...(systemContent && { system: systemContent }),
     messages: userMessages,
-    ...(options.temperature !== undefined && { temperature: options.temperature }),
+    // Current Claude models refuse a custom temperature. Low effort keeps the
+    // wait short: the traveler is watching the text arrive.
+    output_config: { effort: 'low' },
     stream: true,
   });
 
@@ -199,6 +204,7 @@ async function initiateAnthropic(
       },
       'LLM: usage',
     );
+    if (stopReason === 'refusal') throw new Error('The model declined this request');
   })();
 }
 

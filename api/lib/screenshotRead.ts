@@ -12,6 +12,7 @@
 
 import OpenAI from 'openai';
 import { logger } from './log.js';
+import { openaiModel } from './models.js';
 
 let client: OpenAI | null = null;
 function openai(): OpenAI {
@@ -87,7 +88,7 @@ export function parseScreenshotReading(raw: string): ScreenshotReading | null {
 /** Ask a vision model what the screenshot says. Throws on API failure or an unusable reply. */
 export async function readScreenshot(dataUrl: string): Promise<ScreenshotReading> {
   const model =
-    process.env.OPENAI_VISION_MODEL || process.env.OPENAI_FALLBACK_MODEL || 'gpt-5.4-mini';
+    process.env.OPENAI_VISION_MODEL || openaiModel();
   const response = await openai().chat.completions.create({
     model,
     messages: [

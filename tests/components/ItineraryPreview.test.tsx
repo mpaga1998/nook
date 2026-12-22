@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../src/features/savedPlaces/savedPlacesApi', () => ({ addSavedPlace: vi.fn() }));
-vi.mock('../../src/lib/venueGeocoding', () => ({ openVenueInMapsSync: vi.fn(), geocodeVenueDetailed: vi.fn() }));
+vi.mock('../../src/lib/venueGeocoding', () => ({ openVenueInMapsSync: vi.fn(), geocodeVenue: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ItineraryPreview } from '../../src/features/itinerary/ItineraryPreview';
