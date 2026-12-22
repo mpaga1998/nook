@@ -1,8 +1,8 @@
 /**
  * B1: Mapbox Places API integration for itinerary grounding.
  *
- * Before calling OpenAI, we fetch real nearby restaurants, cafés, and
- * attractions for each trip location via the Mapbox Geocoding + Search Box
+ * Before calling OpenAI, we fetch real nearby restaurants and
+ * cafés for each trip location via the Mapbox Geocoding + Search Box
  * APIs. These verified results are injected into the prompt so the model
  * cites real venues instead of hallucinating plausible-sounding ones.
  *
@@ -35,7 +35,6 @@ export interface LocationPlaces {
   location: string;
   restaurants: NearbyPlace[];
   cafes: NearbyPlace[];
-  attractions: NearbyPlace[];
 }
 
 export interface PlacesContext {
@@ -73,7 +72,6 @@ async function fetchNearbyCategory(
         properties?: {
           name?: string;
           poi_category?: string[];
-          poi_category_ids?: string[];
           full_address?: string;
           address?: string;
           place_formatted?: string;
@@ -82,7 +80,7 @@ async function fetchNearbyCategory(
     };
 
     return (data.features ?? [])
-      .filter((f) => f.properties?.name && !f.properties.poi_category_ids?.includes('tourist_information'))
+      .filter((f) => f.properties?.name)
       .map((f) => {
         const p = f.properties!;
         return {
@@ -114,12 +112,12 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
 
 /**
  * For each unique location in the trip (arrival, stops, departure), fetch
- * verified nearby restaurants, cafés, and attractions via Mapbox.
+ * verified nearby restaurants and cafés via Mapbox.
  *
  * Locations are de-duplicated so a trip that starts and ends in the same city
  * only fires one geocode + search round-trip.
  *
- * All requests for a single location's three categories run in parallel;
+ * All requests for a single location's two categories run in parallel;
  * all locations run in parallel too (usually 1–3 locations per trip).
  */
 export async function fetchPlacesContext(
@@ -152,13 +150,14 @@ export async function fetchPlacesContext(
 
       geocodedCoords.set(location, coords);
 
-      const [restaurants, cafes, attractions] = await Promise.all([
+      // No sights: Mapbox lists the ones nearest the centre, and with that list the
+      // model recommended kiosks and tour offices and skipped the famous places.
+      const [restaurants, cafes] = await Promise.all([
         fetchNearbyCategory('restaurant', coords.lat, coords.lng),
         fetchNearbyCategory('cafe', coords.lat, coords.lng),
-        fetchNearbyCategory('tourist_attraction', coords.lat, coords.lng),
       ]);
 
-      return { location, restaurants, cafes, attractions };
+      return { location, restaurants, cafes };
     })
   );
 
@@ -179,12 +178,11 @@ export function renderPlacesContext(ctx: PlacesContext): string {
 
   for (const loc of ctx.byLocation) {
     const cityName = loc.location.split(',')[0].trim();
-    const hasAny =
-      loc.restaurants.length || loc.cafes.length || loc.attractions.length;
+    const hasAny = loc.restaurants.length || loc.cafes.length;
     if (!hasAny) continue;
 
     const lines: string[] = [
-      `**📍 Verified nearby options for ${cityName}. Do not invent others:**`,
+      `**📍 Verified nearby options for ${cityName} — use these; do not invent others:**`,
     ];
 
     if (loc.restaurants.length) {
@@ -196,13 +194,6 @@ export function renderPlacesContext(ctx: PlacesContext): string {
     if (loc.cafes.length) {
       lines.push('- *Cafés:*');
       for (const p of loc.cafes) {
-        lines.push(`  - ${p.name}${p.address ? ` (${p.address})` : ''}`);
-      }
-    }
-    if (loc.attractions.length) {
-      // These are the ones nearest the centre, not the best known.
-      lines.push("- *Sights near the centre (a partial list: include the city's main sights too, and skip minor ones):*");
-      for (const p of loc.attractions) {
         lines.push(`  - ${p.name}${p.address ? ` (${p.address})` : ''}`);
       }
     }
