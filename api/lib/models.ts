@@ -30,3 +30,15 @@ function pick(envName: string, fallback: string): string {
 
 export const openaiModel = (): string => pick('OPENAI_FALLBACK_MODEL', DEFAULT_OPENAI);
 export const anthropicModel = (): string => pick('ANTHROPIC_MODEL', DEFAULT_ANTHROPIC);
+
+type Effort = 'none' | 'low' | 'medium' | 'high';
+
+/**
+ * How long OpenAI models think before answering. GPT-6 models default to
+ * "medium", which is slow, spends the token limit on thinking, and refuses a
+ * custom temperature. Set OPENAI_REASONING_EFFORT to override.
+ */
+export function openaiEffort(): Effort {
+  const wanted = process.env.OPENAI_REASONING_EFFORT?.trim();
+  return wanted === 'low' || wanted === 'medium' || wanted === 'high' ? wanted : 'none';
+}

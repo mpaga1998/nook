@@ -59,6 +59,20 @@ describe('model choice', () => {
   });
 });
 
+describe('OpenAI thinking', () => {
+  // GPT-6 models think by default, and then answer 400 to a custom temperature.
+  it.each([
+    ['', { reasoning_effort: 'none', temperature: 0.7, max_completion_tokens: 7000 }],
+    ['low', { reasoning_effort: 'low', max_completion_tokens: 15000 }],
+  ])('effort "%s" sends a request the model accepts', async (setting, wanted) => {
+    vi.stubEnv('OPENAI_REASONING_EFFORT', setting);
+    openaiCreate.mockResolvedValue((async function* () {})());
+    await run();
+    const { reasoning_effort, temperature, max_completion_tokens } = openaiCreate.mock.calls[0][0];
+    expect(JSON.parse(JSON.stringify({ reasoning_effort, temperature, max_completion_tokens }))).toEqual(wanted);
+  });
+});
+
 describe('streamCompletion backup', () => {
   it.each([404, 429, 503])('uses the backup when the main provider answers %i', async (status) => {
     openaiCreate.mockRejectedValue(new FakeAPIError(status));
