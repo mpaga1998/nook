@@ -3,7 +3,7 @@
  * and shared: one `## Day N` section per day, timed bullets, and
  * `[Name](mapbox:Name|Town)` links that the map and the save button read.
  */
-import type { HopMode, MealChoice, TransportMode, TripDay, TripItem } from './tripPlan.js';
+import type { HopMode, MealChoice, TransportMode, TripDay, TripItem, TripPlan } from './tripPlan.js';
 
 const SYMBOLS: Record<string, string> = { EUR: '€', GBP: '£', USD: '$', JPY: '¥', KRW: '₩' };
 
@@ -90,6 +90,7 @@ export function introMarkdown(title: string, summary: string, from: string, to: 
 const heading = (day: number, date: string, title?: string) => `## Day ${day} — ${formatDay(date)}${title ? ` · ${title}` : ''}`;
 
 export function dayMarkdown(day: TripDay, currency: string): string {
+  if (day.items.length === 0) return failedDayMarkdown(day.day, day.date);
   const cost = dayCost(day);
   const cells = [cost.food, cost.transport, cost.activities].map((n) => (n === 0 ? formatPrice(0, currency) : `~${formatPrice(n, currency)}`));
   return [
@@ -106,10 +107,20 @@ export function dayMarkdown(day: TripDay, currency: string): string {
 }
 
 /** Stands in for a day the planner couldn't get right, right above the button that writes it again. */
-export function failedDayMarkdown(day: number, date: string): string {
+function failedDayMarkdown(day: number, date: string): string {
   return `${heading(day, date)}\n\nThis day didn't come through. Tap "New plan for this day" to try again.\n`;
 }
 
 export function tipsMarkdown(tips: string[]): string {
   return `## Smart tips\n\n${tips.map((t) => `- ${t}`).join('\n')}\n`;
+}
+
+/** The whole trip, or as much of it as there is so far. */
+export function planMarkdown(plan: TripPlan): string {
+  if (plan.days.length === 0) return '';
+  return [
+    introMarkdown(plan.title, plan.summary, plan.days[0].date, plan.days[plan.days.length - 1].date),
+    ...plan.days.map((d) => dayMarkdown(d, plan.currency)),
+    ...(plan.tips.length > 0 ? [tipsMarkdown(plan.tips)] : []),
+  ].join('\n');
 }

@@ -1,6 +1,6 @@
 -- F27: itineraries, itinerary_places, itinerary_cache, saved_places.
 begin;
-select plan(14);
+select plan(17);
 
 select tests.create_user('alice') as alice \gset
 select tests.create_user('bob') as bob \gset
@@ -11,6 +11,11 @@ insert into public.itinerary_places (itinerary_id, day, name, type, lat, lng)
 values ('00000000-0000-4000-8000-0000000017a1', 1, 'Belém', 'sight', 38.69, -9.2);
 insert into public.itinerary_cache (trip_key, user_id, markdown) values ('k1', :'alice', '# cached');
 insert into public.saved_places (user_id, title, lat, lng, source) values (:'alice', 'Alice spot', 1, 1, 'manual');
+
+-- trip_plan: null for old trips, an object for new ones, never anything else.
+select lives_ok($$ update public.itineraries set trip_plan = '{"version": 1}' where title = 'Alice public' $$, 'a trip can hold its plan');
+select throws_ok($$ update public.itineraries set trip_plan = '[]' where title = 'Alice public' $$, '23514', null, 'a plan is an object');
+select throws_ok($$ update public.itineraries set trip_plan = jsonb_build_object('x', repeat('a', 200001)) where title = 'Alice public' $$, '23514', null, 'a plan has a size limit');
 
 -- Bob
 select tests.as_user(:'bob');

@@ -25,10 +25,3 @@ export interface ItineraryInput {
   notes?: string;
   tripType?: TripType;
 }
-
-export interface ItineraryResponse {
-  success: boolean;
-  itinerary: string;
-  error?: string;
-  message?: string;
-}

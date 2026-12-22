@@ -85,6 +85,7 @@ export interface TripDay {
   sleepIn?: string;
   /** A closure or holiday that touches this day. */
   warning?: string;
+  /** Empty when the planner couldn't get this day right. */
   items: TripItem[];
 }
 
@@ -216,13 +217,16 @@ function cleanTime(v: unknown): string | undefined {
 
 const oneOfThese = <T extends string>(v: unknown, values: T[]): T | undefined => values.find((x) => x === v);
 
-function cleanChoice(v: unknown): MealChoice | undefined {
+const PIN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const cleanPin = (v: Raw, saved: boolean) => (saved && typeof v.pinId === 'string' && PIN_ID.test(v.pinId) ? { pinId: v.pinId } : {});
+
+function cleanChoice(v: unknown, saved: boolean): MealChoice | undefined {
   if (!isObject(v)) return undefined;
   const name = cleanText(v.name, MAX_NAME);
-  return name ? { name, why: cleanText(v.why), price: cleanNumber(v.price) } : undefined;
+  return name ? { name, why: cleanText(v.why), price: cleanNumber(v.price), ...cleanPin(v, saved) } : undefined;
 }
 
-function checkItem(raw: unknown, index: number, problems: string[]): TripItem | undefined {
+function checkItem(raw: unknown, index: number, problems: string[], saved: boolean): TripItem | undefined {
   const first = index === 0;
   const bad = (what: string) => { problems.push(`item ${index + 1}: ${what}`); return undefined; };
   if (!isObject(raw)) return bad('is not an object');
@@ -247,17 +251,17 @@ function checkItem(raw: unknown, index: number, problems: string[]): TripItem | 
     if (!kind) return bad(`${name} needs a kind`);
     return {
       type: 'stop', time, lead: cleanText(raw.lead, 40) || undefined, name, town, kind, why: cleanText(raw.why),
-      minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price), dontMiss: raw.dontMiss === true || undefined,
+      minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price), dontMiss: raw.dontMiss === true || undefined, ...cleanPin(raw, saved),
     };
   }
   if (raw.type === 'meal') {
     const meal = oneOfThese(raw.meal, MEALS);
     const town = cleanText(raw.town, MAX_NAME);
-    const pick = cleanChoice(raw.pick);
+    const pick = cleanChoice(raw.pick, saved);
     if (!meal) return bad('needs to be breakfast, lunch or dinner');
     if (!town) return bad(`${meal} needs its town`);
     if (!pick) return bad(`${meal} needs a named place`);
-    return { type: 'meal', time, meal, town, pick, second: cleanChoice(raw.second) };
+    return { type: 'meal', time, meal, town, pick, second: cleanChoice(raw.second, saved) };
   }
   if (raw.type === 'transport') {
     const mode = oneOfThese(raw.mode, TRANSPORT_MODES);
@@ -299,13 +303,16 @@ function inTimeOrder(items: TripItem[]): TripItem[] {
   return [...groups.sort((a, b) => a.at - b.at).flatMap((g) => g.items), ...hops];
 }
 
-/** A clean day, or everything that is wrong with it. The date is ours, never the model's. */
-export function checkDay(raw: unknown, day: number, date: string): { day: TripDay } | { problems: string[] } {
+/**
+ * A clean day, or everything that is wrong with it. The date is ours, never the
+ * model's. `saved` keeps the links to nook pins, which the model can't make.
+ */
+export function checkDay(raw: unknown, day: number, date: string, saved = false): { day: TripDay } | { problems: string[] } {
   if (!isObject(raw)) return { problems: ['the day is missing'] };
   const problems: string[] = [];
   const list = Array.isArray(raw.items) ? raw.items.slice(0, MAX_ITEMS) : [];
   const items = list
-    .map((item, i) => checkItem(item, i, problems))
+    .map((item, i) => checkItem(item, i, problems, saved))
     .filter((i): i is TripItem => i !== undefined);
   if (!items.some((i) => i.type !== 'hop') && problems.length === 0) problems.push('the day has no stops');
   if (problems.length > 0) return { problems };
@@ -323,6 +330,65 @@ export function dateOfDay(arrival: string, day: number): string {
   date.setUTCDate(date.getUTCDate() + day - 1);
   return date.toISOString().slice(0, 10);
 }
+
+const MAX_DAYS = 90;
+
+/**
+ * A trip that was sent to us or read back from storage, cleaned, or null if it
+ * isn't one. People can write their own rows, so this runs on every read too.
+ */
+export function readPlan(raw: unknown): TripPlan | null {
+  if (!isObject(raw) || raw.version !== 1 || !Array.isArray(raw.days)) return null;
+  const currency = cleanText(raw.currency, 3);
+  const start = isObject(raw.days[0]) ? cleanText(raw.days[0].date, 10) : '';
+  if (!/^[A-Z]{3}$/.test(currency) || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(Date.parse(start))) return null;
+  if (raw.days.length > MAX_DAYS) return null;
+  const days: TripDay[] = [];
+  for (const [i, entry] of raw.days.entries()) {
+    const date = dateOfDay(start, i + 1);
+    if (!isObject(entry) || entry.day !== i + 1) return null;
+    if (Array.isArray(entry.items) && entry.items.length === 0) {
+      days.push(emptyDay(i + 1, date));
+      continue;
+    }
+    const checked = checkDay(entry, i + 1, date, true);
+    if ('problems' in checked) return null;
+    days.push(checked.day);
+  }
+  return {
+    version: 1, title: cleanText(raw.title, MAX_NAME), summary: cleanText(raw.summary, 400), currency, days,
+    tips: (Array.isArray(raw.tips) ? raw.tips : []).slice(0, 10).map((t) => cleanText(t)).filter(Boolean),
+  };
+}
+
+/** Holds the place of a day the planner couldn't get right. */
+export const emptyDay = (day: number, date: string): TripDay => ({ day, date, title: '', items: [] });
+
+/** The trip with one day swapped. The don't-miss moment stays where it was. */
+export function withDay(plan: TripPlan, day: TripDay): TripPlan {
+  const rest = plan.days.filter((d) => d.day !== day.day);
+  const taken = rest.some((d) => d.items.some((i) => i.type === 'stop' && i.dontMiss));
+  const swapped = taken ? { ...day, items: day.items.map((i) => (i.type === 'stop' ? { ...i, dontMiss: undefined } : i)) } : day;
+  return { ...plan, days: [...rest, swapped].sort((a, b) => a.day - b.day) };
+}
+
+/** What the planner sends the app, one JSON object per line. */
+export type TripEvent =
+  | { type: 'start'; title: string; summary: string; currency: string }
+  | { type: 'day'; day: TripDay }
+  | { type: 'tips'; tips: string[] }
+  | { type: 'end' }
+  | { type: 'error'; message: string };
+
+export const TRIP_EVENTS_TYPE = 'application/x-ndjson';
+
+/** A whole trip as the events that would have built it. */
+export const planEvents = (plan: TripPlan): TripEvent[] => [
+  { type: 'start', title: plan.title, summary: plan.summary, currency: plan.currency },
+  ...plan.days.map((day): TripEvent => ({ type: 'day', day })),
+  { type: 'tips', tips: plan.tips },
+  { type: 'end' },
+];
 
 /** Every named place of a day. */
 export function placesOf(day: TripDay): string[] {

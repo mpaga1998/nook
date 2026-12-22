@@ -5,6 +5,9 @@ import { validateBodySize } from '../lib/validateBodySize.js';
 import { captureApiError } from '../lib/sentryServer.js';
 import { applyCors } from '../lib/cors.js';
 import { createLogger } from '../lib/log.js';
+import type { Json } from '../../src/lib/database.types.js';
+import { readPlan } from '../lib/tripPlan.js';
+import { planMarkdown } from '../lib/tripPlanText.js';
 
 // Load environment variables
 
@@ -42,7 +45,8 @@ export default async function handler(
     // the only source of truth for ownership.
     const {
       title,
-      markdown,
+      markdown: sentMarkdown,
+      plan: sentPlan,
       arrivalLocation,
       departureLocation,
       startDate,
@@ -53,7 +57,17 @@ export default async function handler(
       tripType,
     } = req.body ?? {};
 
-    log.info({ userId: user.id, hasTitle: !!title, markdownLen: markdown?.length ?? 0, arrivalLocation, departureLocation, startDate, endDate }, 'SAVE: Received payload');
+    // With a structured trip, the text is ours: it can't say anything else.
+    // An app opened before trips had a structure sends only text.
+    const plan = sentPlan === undefined ? null : readPlan(sentPlan);
+    if (sentPlan !== undefined && !plan) {
+      log.error('SAVE: Validation failed — unreadable plan');
+      res.status(400).json({ success: false, error: 'This trip could not be read. Try planning it again.' });
+      return;
+    }
+    const markdown = plan ? planMarkdown(plan) : sentMarkdown;
+
+    log.info({ userId: user.id, hasTitle: !!title, hasPlan: !!plan, markdownLen: markdown?.length ?? 0, arrivalLocation, departureLocation, startDate, endDate }, 'SAVE: Received payload');
 
     // Validate required fields
     if (!title || !markdown) {
@@ -86,6 +100,7 @@ export default async function handler(
         user_id: user.id,
         title,
         markdown_content: markdown,
+        trip_plan: plan as unknown as Json,
         arrival_location: arrivalLocation,
         departure_location: departureLocation,
         start_date: startDate,

@@ -18,8 +18,8 @@ import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
 import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
-import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, placesOf, TRIP_SCHEMA, type MealChoice, type TripDay, type TripPlan } from './tripPlan.js';
-import { dayMarkdown, failedDayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
+import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, placesOf, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
+import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
 export interface GenerationResult {
@@ -94,6 +94,8 @@ export async function generateItinerary(
   options: {
     firstName?: string;
     onToken?: (delta: string) => void;
+    /** The same pieces as data. */
+    onEvent?: (event: TripEvent) => void;
     travelContext?: TravelContext;
     placesContext?: PlacesContext;
     communityPinsContext?: CommunityPinsContext;
@@ -152,7 +154,13 @@ export async function generateItinerary(
     if (only !== undefined || plan.title) return;
     plan.title = fixItineraryStyle(cleanText(head.title, 120)).text || input.arrival.location;
     plan.summary = fixItineraryStyle(cleanText(head.summary, 400)).text;
+    options.onEvent?.({ type: 'start', title: plan.title, summary: plan.summary, currency });
     emit(introMarkdown(plan.title, plan.summary, input.arrival.date, input.departure.date));
+  };
+  const add = (day: TripDay) => {
+    plan.days.push(day);
+    options.onEvent?.({ type: 'day', day });
+    emit(dayMarkdown(day, currency));
   };
   const keep = (checked: TripDay) => {
     const day = markPins(fixStyle(checked), options.communityPinsContext?.pins ?? []);
@@ -163,8 +171,7 @@ export async function generateItinerary(
       if (taken) delete i.dontMiss;
       taken = true;
     }
-    plan.days.push(day);
-    emit(dayMarkdown(day, currency));
+    add(day);
   };
 
   /** Settle day `next`: keep it if it is right, otherwise ask for it once more. */
@@ -193,7 +200,7 @@ export async function generateItinerary(
     } else {
       logger.error({ day, problems: result.problems }, 'OPENAI: Day still wrong');
       failedDays.push(day);
-      if (only === undefined) emit(failedDayMarkdown(day, date));
+      if (only === undefined) add(emptyDay(day, date));
     }
   };
 
@@ -216,7 +223,7 @@ export async function generateItinerary(
     if (plan.days.length === 0 && failedDays.length === 0) throw new Error('No content received from LLM');
     // Cut off, or fewer days than asked for.
     while (next <= end) await settle(undefined);
-    if (plan.days.length === 0) {
+    if (plan.days.every((d) => d.items.length === 0)) {
       throw new Error(only === undefined ? 'The planner could not write this trip. Try again.' : 'The planner could not write a new day. Try again.');
     }
 
@@ -226,6 +233,7 @@ export async function generateItinerary(
         .map((t) => fixItineraryStyle(cleanText(t)).text)
         .filter(Boolean)
         .slice(0, MAX_TIPS);
+      options.onEvent?.({ type: 'tips', tips: plan.tips });
       if (plan.tips.length > 0) emit(tipsMarkdown(plan.tips));
     }
 
