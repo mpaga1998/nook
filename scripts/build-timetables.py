@@ -5,16 +5,21 @@ Turns open GTFS timetables into small files the planner can read
   python scripts/build-timetables.py [source ...]      # all of them by default
   python scripts/build-timetables.py --cache <folder>  # keep the downloads
 
-Only the standard library is needed. Run it once a month: timetables are
+Only the standard library is needed, and on Windows `pip install tzdata`. Run it once a month: timetables are
 published a few months ahead. Licences: data/timetables/NOTICE.md.
 
 A trip is kept as the weekdays it usually runs on in the coming eight weeks, so
 the times are those of a typical week, not of one date.
+
+GTFS gives the times of a whole trip on the clock of its company, whatever the
+zone of the stop, and FlixBus gives them in UTC. So each stop comes with the
+minutes to add for its local time.
 """
 import argparse
 import collections
 import csv
 import datetime
+import functools
 import gzip
 import io
 import json
@@ -24,6 +29,7 @@ import shutil
 import tempfile
 import urllib.request
 import zipfile
+import zoneinfo
 
 SOURCES = {
     'germany': 'https://download.gtfs.de/germany/fv_free/latest.zip',
@@ -37,6 +43,8 @@ SOURCES = {
     'blablacar': 'https://www.data.gouv.fr/api/1/datasets/r/fd54f81f-4389-4e73-be75-491133d011c3',
 }
 WEEKS = 8
+# For a company that gives its times in UTC, which would move with summer time.
+BASE_ZONE = 'Europe/Berlin'
 # Shorter rides are local transport.
 MIN_KM = 30
 
@@ -61,6 +69,19 @@ def km(a, b):
 def minutes(text):
     h, m = text.strip().split(':')[:2]
     return int(h) * 60 + int(m)
+
+
+@functools.lru_cache(maxsize=None)
+def offset(zone, date):
+    """Minutes ahead of UTC at noon."""
+    noon = datetime.datetime(date.year, date.month, date.day, 12, tzinfo=zoneinfo.ZoneInfo(zone))
+    return int(noon.utcoffset().total_seconds() // 60)
+
+
+def ahead(zone, base, today):
+    """Minutes that one zone is ahead of another, or None when that changes during the year."""
+    all_year = {offset(zone, d) - offset(base, d) for d in (datetime.date(today.year, m, 15) for m in range(1, 13))}
+    return all_year.pop() if len(all_year) == 1 else None
 
 
 def rows(archive, name):
@@ -113,6 +134,10 @@ def bits(dates, full):
 def convert(archive, today):
     runs = run_dates(archive, today)
     agencies = {r.get('agency_id', ''): r['agency_name'] for r in rows(archive, 'agency.txt')}
+    zones = {r.get('agency_id', ''): r['agency_timezone'] for r in rows(archive, 'agency.txt')}
+    # GTFS wants the same zone for every company in a file.
+    (zone,) = set(zones.values())
+    base = BASE_ZONE if zone in ('UTC', 'Etc/UTC') else zone
     routes = {}
     for r in rows(archive, 'routes.txt'):
         m = mode(r['route_type'])
@@ -125,18 +150,23 @@ def convert(archive, today):
             trips[r['trip_id']] = (r['route_id'], r['service_id'], r.get('trip_short_name') or '')
     stops = {}
     parents = {}
+    local = {}
     for r in rows(archive, 'stops.txt'):
         if r.get('stop_lat') and r.get('stop_lon'):
             stops[r['stop_id']] = (r['stop_name'], float(r['stop_lat']), float(r['stop_lon']))
         if r.get('parent_station'):
             parents[r['stop_id']] = r['parent_station']
+        if r.get('stop_timezone'):
+            local[r['stop_id']] = r['stop_timezone']
+            local.setdefault(r.get('parent_station') or r['stop_id'], r['stop_timezone'])
+    shifts = {z: ahead(z, base, today) for z in {base, *local.values()}}
     calls = collections.defaultdict(list)
     for r in rows(archive, 'stop_times.txt'):
         if r['trip_id'] not in trips or not (r.get('departure_time') or r.get('arrival_time')):
             continue
         arrives, leaves = r.get('arrival_time') or r['departure_time'], r.get('departure_time') or r['arrival_time']
         stop = parents.get(r['stop_id'], r['stop_id'])
-        if stop in stops:
+        if stop in stops and shifts[local.get(stop, base)] is not None:
             # Where nobody can get on (1) or off (2).
             closed = (1 if r.get('pickup_type') == '1' else 0) + (2 if r.get('drop_off_type') == '1' else 0)
             calls[r['trip_id']].append((int(r['stop_sequence']), stop, minutes(arrives), minutes(leaves), closed))
@@ -154,7 +184,8 @@ def convert(archive, today):
         name = ' '.join(dict.fromkeys(p for p in (line, number) if p)) if m == 'train' else line
         start = at[0][3]
         path = tuple((c[1], c[2] - start, c[3] - start, c[4]) for c in at)
-        dates[(m, name, agency, at[0][1], at[-1][1], start)][path] |= runs[service]
+        for d in runs[service]:
+            dates[(m, name, agency, at[0][1], at[-1][1], start + offset(base, d) - offset(zone, d))][path].add(d)
 
     index = {}
     used = []
@@ -169,7 +200,8 @@ def convert(archive, today):
             if c[0] not in index:
                 index[c[0]] = len(used)
                 n, lat, lng = stops[c[0]]
-                used.append([n, round(lat, 4), round(lng, 4)])
+                shift = shifts[local.get(c[0], base)]
+                used.append([n, round(lat, 4), round(lng, 4), *([shift] if shift else [])])
         paths[(m, agency, tuple((index[c[0]], *c[1:]) for c in path))].append([start, week, name])
     return {
         'checked': today.isoformat(),
