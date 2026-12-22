@@ -4,8 +4,8 @@
  * The client sends the trip input again plus a `regenerateDay` block: which
  * day to rewrite, the current text of that day, the places used on the other
  * days (so the new day doesn't repeat them) and an optional short request
- * ("more food", "rainy day"). The server streams back only the new
- * `## Day N` section, which the client swaps into the itinerary.
+ * ("more food", "rainy day"). The server sends back only the new `## Day N`
+ * section, which the client swaps into the itinerary.
  */
 
 export interface RegenerateDayRequest {
@@ -27,8 +27,8 @@ export const REGENERATE_LIMITS = {
   requestChars: 200,
 } as const;
 
-/** Output budget for one day; a day is about 1,800 characters. */
-export const REGENERATE_MAX_TOKENS = 1800;
+/** Output budget for one day, with room to spare: a cut-off day is useless. */
+export const REGENERATE_MAX_TOKENS = 3000;
 
 /**
  * Validate the untrusted `regenerateDay` body field. Returns the cleaned
@@ -75,9 +75,7 @@ export function renderRegenerateDayBlock(req: RegenerateDayRequest): string {
   const lines = [
     '',
     `**🔁 REWRITE DAY ${req.day} ONLY — THIS OVERRIDES THE MISSION ABOVE:**`,
-    `- Output ONLY the new Day ${req.day}: start with its \`## Day ${req.day} — …\` header (same date as the current version) and end with that day's cost table.`,
-    '- No title, no summary, no other days, no Smart tips, nothing after the table.',
-    '- Follow every other rule: LENGTH BUDGET, venue links, 2 meal options per line, budget tier, banned words.',
+    `- \`days\` holds exactly one day, with \`day\`: ${req.day}. Follow every other rule.`,
     '- Make it clearly different from the current version: swap most of the places, keep the same arrival or departure logistics if this is a travel day.',
   ];
   if (req.otherPlaces.length > 0) {

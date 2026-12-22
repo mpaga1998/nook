@@ -6,7 +6,7 @@
  * Usage: npm run eval:facts -- [--id <prefix>] [--repeat <n>] [--out <folder>]
  *        npm run eval:facts -- --from <folder>   scores saved trips again, for free
  *
- * Needs OPENAI_API_KEY and VITE_MAPBOX_TOKEN. Costs one model call per trip,
+ * Needs OPENAI_API_KEY and VITE_MAPBOX_TOKEN. Costs one model call per trip or a little more,
  * about $0.40 for all 20. Reads pins; writes nothing to the database except
  * the shared town cache, exactly as a normal request does.
  */
@@ -14,6 +14,8 @@ import 'dotenv/config';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { distanceKm, nameMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch.js';
+import type { GenerationResult } from '../../api/lib/openai.js';
+import { tripDays } from '../../api/lib/itineraryBudget.js';
 import type { TripInput } from '../../api/lib/types.js';
 import { checkFacts, townName, venueKey, venuesOf, type Issue, type Lookups, type Venue, type VenueResult } from './factCheck.js';
 import { TRIPS } from './tripFacts.js';
@@ -58,7 +60,7 @@ logger.info = ((...args: unknown[]) => {
   } else if (process.env.LOG_LEVEL === 'debug') logInfo(...args);
 }) as typeof logger.info;
 
-async function plan(input: TripInput): Promise<string> {
+async function plan(input: TripInput): Promise<GenerationResult> {
   const places = [input.arrival.location, ...(input.stops ?? []), input.departure.location];
   const travelContext = buildTravelContext(input.arrival.location, input.arrival.date, input.departure.date, places);
   const placesContext = await fetchPlacesContext(input.arrival.location, input.departure.location, input.stops);
@@ -162,25 +164,36 @@ interface Result {
   venues: number;
   unconfirmed: string[];
   unplacedTowns: string[];
+  days: number;
+  /** Only for freshly planned trips. */
+  retriedDays: number[];
+  failedDays: number[];
 }
 
 async function run(id: string, input: TripInput, file: string, saved?: string): Promise<Result> {
   const start = Date.now();
   let markdown = '';
   let error: string | undefined;
+  const form = { days: tripDays(input), retriedDays: [] as number[], failedDays: [] as number[] };
   try {
-    markdown = saved ? readFileSync(join(saved, `${file}.md`), 'utf8') : await plan(input);
+    if (saved) {
+      markdown = readFileSync(join(saved, `${file}.md`), 'utf8');
+    } else {
+      const result = await plan(input);
+      ({ markdown, retriedDays: form.retriedDays, failedDays: form.failedDays } = result);
+      writeFileSync(join(out, `${file}.json`), JSON.stringify(result.plan, null, 2));
+    }
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
   const seconds = (Date.now() - start) / 1000;
   if (!saved) writeFileSync(join(out, `${file}.md`), markdown);
-  if (error) return { id: file, seconds, error, issues: [], venues: 0, unconfirmed: [], unplacedTowns: [] };
+  if (error) return { id: file, seconds, error, issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
 
   const lookups = await lookUp(input, markdown);
   const venues = venuesOf(markdown);
   return {
-    id: file, seconds,
+    id: file, seconds, ...form,
     issues: checkFacts(input, markdown, lookups),
     venues: venues.length,
     unconfirmed: venues.filter((v) => lookups.venues.get(venueKey(v)) === 'unknown').map((v) => `${v.name} (${v.city})`),
@@ -228,6 +241,8 @@ console.log(`Repeated sights (not counted): ${sum((r) => r.issues.length - mista
 console.log(`Venues Mapbox couldn't confirm (not counted): ${sum((r) => r.unconfirmed.length)} of ${sum((r) => r.venues)}`);
 if (!saved) {
   console.log(`Failed to plan: ${results.length - planned.length}`);
+  const [days, bad] = [sum((r) => r.days), sum((r) => r.failedDays.length)];
+  console.log(`Days that fit the form: ${days - bad} of ${days}, ${sum((r) => r.retriedDays.length)} asked for twice`);
   const times = planned.map((r) => r.seconds).sort((a, b) => a - b);
   console.log(`Seconds per trip: median ${times[Math.floor(times.length / 2)]?.toFixed(0)}, slowest ${times[times.length - 1]?.toFixed(0)}`);
   console.log(`Tokens: ${tokens.input} in, ${tokens.output} out`);

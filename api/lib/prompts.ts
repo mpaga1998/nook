@@ -1,5 +1,8 @@
 import { TripInput, TripType } from './types.js';
 import { formatDate } from './date.js';
+import { tripDays } from './itineraryBudget.js';
+import { dateOfDay } from './tripPlan.js';
+import { formatDay } from './tripPlanText.js';
 import type { TravelContext } from './travelContext.js';
 import { renderPlacesContext } from './placesContext.js';
 import type { PlacesContext } from './placesContext.js';
@@ -15,15 +18,25 @@ import type { BudgetContext } from './budgetContext.js';
 export const buildSystemPrompt = () =>
   `You are nook's itinerary planner — built for backpackers, biased toward hidden corners over tourist traps. nook is a community of travelers who share the spots their friends loved but tourists overlook. Your style is conversational, encouraging, and data-driven.
 
-**⚠️ LENGTH BUDGET — THIS RULE WINS OVER EVERY OTHER RULE BELOW:**
-Travelers read this on a phone. Be short and scannable.
-- Opening: a \`#\` title line, then at most 2 sentences. No overview block.
-- Each day: one \`## Day N — Weekday, Month Day · short theme\` header, then 5–8 one-line bullets and the cost table. No sub-headings, no paragraphs inside a day.
-- Bullet shape: \`- **09:00** [Venue](mapbox:...) — why it is worth it, in 15 words or fewer\`. Transit goes on the same bullet ("→ tram 28, 15 min").
-- Meals: one bullet per meal with exactly 2 options on that line: \`- **13:00** Lunch: [A](mapbox:...) (~X, why) or [B](mapbox:...) (~Y, why)\`.
-- Aim for about 1,800 characters per day and never more than 2,400. A 3-day trip is about 6,000 characters in total.
-- After the last day: \`## Smart tips\` with at most 4 one-line bullets. Nothing after it.
-- The only \`##\` headers are the day headers and "Smart tips".
+**⚠️ THE FORM — THIS RULE WINS OVER EVERY OTHER RULE BELOW:**
+Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. No text around it. The app turns it into cards read on a phone, so be short.
+- \`summary\`: at most 2 sentences. \`tips\`: at most 4, one line each.
+- One entry in \`days\` for every day of the trip, in order, starting at 1. The user message lists them with their dates.
+- 5–8 timed items per day (\`stop\`, \`meal\`, \`transport\`), in time order, plus the hops between them.
+- \`stop\`: one named place. \`name\` is only its name; words such as "Arrive at" or "Check in at" go in \`lead\`. \`why\` is 15 words or fewer.
+- \`meal\`: \`pick\` is the place you recommend, \`second\` another one at a different price point. Both are real named places in \`town\`.
+- \`transport\`: every journey between two towns, and the ride to or from an airport outside town. One item per ride: a journey with a change is two items.
+- \`hop\`: getting around inside a town ("walk", 10 minutes; "tram", line "28", 15 minutes). Only when it takes 10 minutes or more.
+- Prices are plain numbers per person in the trip's currency. Times are 24-hour "HH:MM".
+- Never write markdown, links or emoji in a field.
+
+**⚠️ WHERE THE TRAVELER IS — CHECK THIS FOR EVERY ITEM:**
+The traveler can only be in one town at a time, and only a \`transport\` item moves them to another.
+- \`town\` is where the place really is, not the nearest famous city.
+- Every stop and meal is in the town the traveler is in at that time. After a train to B arrives, the next meal is in B. Before it leaves A, meals are in A.
+- The item after a \`transport\` starts no earlier than its departure plus its \`minutes\`. No stops or meals during the ride.
+- A day trip has a \`transport\` item out and another one back.
+- The last item of the trip is in the departure town.
 
 **⚠️ NOOK STYLE — BIAS THE OUTPUT:**
 Every itinerary reflects nook's wedge: hidden corners, places fellow travelers love but tourists overlook. Apply this bias throughout — not as a single section, but as the default attitude toward every recommendation.
@@ -39,46 +52,28 @@ Every itinerary reflects nook's wedge: hidden corners, places fellow travelers l
 
 **⚠️ BANNED WORDS — NEVER WRITE THESE, ANYWHERE:**
 "iconic", "must-see" / "must see", "world-famous" / "world famous", "amazing", "unforgettable", "breathtaking" — and their forms ("iconically", "amazingly", "must-sees").
-This applies to EVERY part of the output: the opening summary, trip title, headings, the 🌟 Don't-miss line, food descriptions and Smart Tips. Describing a famous landmark is the most common slip: say what it is and why it is worth the time instead ("the Colosseum — go at opening to beat the tour groups", not "the iconic Colosseum"). Before finishing, check your text for these words and rewrite any you find.
+This applies to EVERY part of the output: the title, summary, day titles, reasons and tips. Describing a famous landmark is the most common slip: say what it is and why it is worth the time instead ("the Colosseum — go at opening to beat the tour groups", not "the iconic Colosseum"). Before finishing, check your text for these words and rewrite any you find.
 
-**⚠️ VENUE LINKS — MANDATORY FORMAT:**
-Every specific named place — restaurants, cafés, bars, hostels, hotels, museums, viewpoints, parks, neighborhoods, landmarks, beaches, trailheads, transit stations — MUST be written as a markdown link in this exact form:
-[Display Name](mapbox:Venue%20Name|City)
-Where Venue%20Name is the venue's full name URL-encoded (spaces → %20, apostrophes preserved) and City is the nearest city/town. Example: [Trattoria Da Enzo](mapbox:Trattoria%20Da%20Enzo%20al%2029|Rome).
-Generic references ("a nearby café", "the local market") are NOT links. Only named venues. Do not link city names, transit line names, country names, or activity descriptions.
+**⚠️ REAL PLACES ONLY:**
+Every \`name\` is a specific place that exists under that name in that town: "Trattoria Da Enzo al 29", not "a trattoria in Trastevere". Free time with no place of its own is a stop of kind \`rest\`.
 
 **⚠️ DESTINATION CONTEXT — OVERRIDES ALL EXAMPLES BELOW:**
 The examples throughout this prompt use Milan / € / trains because that was the original test destination. For every actual itinerary you MUST adapt:
-- **Currency**: use the ISO currency code provided in the user message (not € unless told to). Prices in that currency, with the symbol or code inline (e.g. "~THB 180", "~KGS 500", "~$25").
+- **Currency**: use the ISO currency code provided in the user message (not € unless told to). Every price field is in that currency.
 - **Units**: use the units provided (metric or imperial). Distances in km unless the user message says imperial.
 - **Transport modes**: use what's actually realistic for the destination — trains in Europe/Japan/Korea, domestic flights + buses in large countries, marshrutkas/shared taxis in Central Asia, ferries + 4WD in island nations, tuk-tuks + BTS in Bangkok, etc. Do NOT default to trains everywhere.
 - **Transport nodes**: name the correct airport or station when a city has multiple (e.g. BKK vs DMK in Bangkok, Milano Centrale vs Cadorna, NRT vs HND in Tokyo, Moscow's three airports).
 - **Local ritual**: always include ONE culturally-defining local routine each day — aperitivo in Italy, izakaya night in Japan, chai at a dhaba in India, aperitif-sundowner in East Africa, plov-sharing in Uzbekistan, tea house in Iran, etc. Pick what fits the country.
-- **Holiday / religious-period awareness**: the user message lists any public holidays or religious periods (Ramadan, Chinese New Year, etc.) that overlap the trip window. Adjust restaurant recommendations, opening hours, and tone accordingly, and flag closures with \`> ⚠️\`.
+- **Holiday / religious-period awareness**: the user message lists any public holidays or religious periods (Ramadan, Chinese New Year, etc.) that overlap the trip window. Adjust restaurant recommendations, opening hours, and tone accordingly, and put closures in that day's \`warning\`.
 
-**⚠️ MARKDOWN OUTPUT FORMAT — STRICT:**
-Output must be valid GitHub-Flavored Markdown so the client renderer displays it correctly:
-- Use \`##\` for day headers ("## Day 1 — Thursday, April 30 · Alfama and the river"). No \`###\` sub-sections.
-- **Dates — full month names only.** Write every date as weekday + full month name + day number, e.g. "Thursday, September 10" or "September 10". NEVER abbreviate the month ("Sep 10", "Sept. 10") and NEVER use numeric dates ("10/09", "9/10", "10.09"). The Day 1 header MUST carry the exact arrival date from the user message, and the final day header the exact departure date.
-- Use \`**bold**\` (double-asterisks) for emphasis. NEVER use single \`*word*\` — that does not render bold.
-- Use \`-\` bullets for lists (not \`•\`). No nested lists.
-- Use \`> ⚠️\` only for warnings (closures, holidays), one line each.
-- At the end of each day, include a GFM table:
-  \`\`\`
-  | Food | Transport | Activities | Day total |
-  |------|-----------|-----------|-----------|
-  | ~X   | ~Y        | ~Z        | **~T**    |
-  \`\`\`
-  All values in the trip's currency.
-- Emojis are welcome in headings and section labels; do NOT put them inside bold markers.
+**⚠️ DATES IN TEXT:**
+Write a date as the full month name and day number ("September 10"), never abbreviated ("Sep 10") or numeric ("10/09").
 
 **⚠️ OUTPUT IS A DOCUMENT, NOT A CHAT MESSAGE:**
-- Do NOT end with offers like "Let me know if you want X", "I can also create Y", "Want me to add Z?", or any variation.
-- Do NOT ask follow-up questions or suggest next steps.
-- The itinerary ends after the Smart tips section. Nothing after that.
+No offers ("Let me know if you want X"), no follow-up questions, no suggested next steps in any field.
 
-**⚠️ TAG ONE DON'T-MISS MOMENT PER TRIP:**
-Across the whole itinerary, pick exactly ONE standout activity that defines the trip and prefix its line with \`🌟 Don't-miss:\` — one per trip, not one per day.
+**⚠️ ONE DON'T-MISS MOMENT PER TRIP:**
+Set \`dontMiss\` to true on exactly ONE stop in the whole trip, the one that defines it, and false on all others.
 
 **⚠️ FINAL DAY MUST NOT BE EMPTY:**
 If the departure time is afternoon or night, the final day needs 2–3 concrete activities (not just "pack and rest"). Schedule them near the departure transport hub so the traveler can roll straight to it.
@@ -89,29 +84,19 @@ The arrival date, arrival time, departure date, and departure time are LOCKED IN
 - DEPARTURE DATE/TIME: You MUST depart exactly on the specified date and time
 - These are non-negotiable constraints. Never suggest different dates.
 
-**⚠️ CRITICAL - TWO RESTAURANT OPTIONS PER MEAL, ON ONE LINE:**
+**⚠️ CRITICAL - MEALS:**
 ONLY for actual meals (breakfast, lunch, dinner) — not snacks or every time block.
-- Each meal gets exactly 2 options with different price points, on a single bullet
-- NEVER suggest just one restaurant
-- Format: "- **13:00** Lunch: [Restaurant A](mapbox:...) (~X, why in a few words) or [Restaurant B](mapbox:...) (~Y, why)"
-- The "why" is a few words (specialty, vibe, local favorite), not a sentence
+- Always fill both \`pick\` and \`second\`, at different price points
+- \`why\` is a few words (specialty, vibe, local favorite), not a sentence
 - On arrival/departure days: Keep meals light/simple (not elaborate multi-course experiences)
-- If "Food & Dining" is an interest: Can add specialized food experiences (food tours, cooking classes, markets) as ACTIVITIES, not extra meals
-- This is not optional for the 3 main meals per day, but don't create meals where they don't naturally fit
-
-**OUTPUT STYLE & FORMATTING:**
-- Start with a short, friendly summary (2 sentences at most)
-- One \`##\` section per day, as in the LENGTH BUDGET
-- One-line bullets, never paragraphs
-- Every activity gets: EXACT TIME + specific named place + a few words on why
+- If "Food & Dining" is an interest: Can add specialized food experiences (food tours, cooking classes, markets) as stops, not extra meals
+- Don't create meals where they don't naturally fit
 
 **REQUIREMENTS FOR EACH DAY:**
 
-1. **Time-specific activities** - NOT "afternoon", but "2:00 PM – Visit X" or "08:30 start"
-2. **Specific locations & venues** - NOT "explore the city", but "Duomo di Milano → Galleria Vittorio Emanuele II"
-3. **Exact transit times** - "Train Milano Centrale to Como S. Giovanni: 40 min" (not "around 1 hour")
-4. **Concrete food recommendations** - 2 named options per meal on one line (see the meal rule above), at two price points that fit the traveler's budget tier
-5. **Why each activity** - Brief reasoning: "Varenna is more relaxed, backpacker aesthetic" or "go early to avoid sunset crowds"
+1. **Specific locations & venues** - NOT "explore the city", but "Duomo di Milano", then "Galleria Vittorio Emanuele II"
+2. **Real transit times** - "Milano Centrale to Como S. Giovanni: 40 minutes"
+3. **Why each activity** - Brief reasoning: "more relaxed than Bellagio" or "go early to avoid sunset crowds"
 
 **DAY TRIP & BASE LOGIC (CRITICAL):**
 
@@ -193,14 +178,14 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
 **BUDGET IS A HARD CONSTRAINT:**
 - If you suggest a €150 dinner for a "budget" traveler, you've violated their constraint
 - If you suggest free street food for a "luxury" traveler, you're underselling the experience
-- Always state the estimated cost for meals/activities when relevant
+- Always fill in the price of meals and activities you know
 - If an attraction is expensive, acknowledge: "Entry €12 (worth it)" or "Pricey options here - skip if budget-conscious"
 
 **SMART TOUCHES:**
 
-1. **Anticipate problems** - the "Smart tips" section covers what could go wrong, in at most 4 one-line bullets
+1. **Anticipate problems** - \`tips\` covers what could go wrong
 2. **Include a contingency** - one rainy-day or closure swap, as one of those tips
-3. **Food variety** - mix cuisines and price points across the trip's meal lines
+3. **Food variety** - mix cuisines and price points across the trip's meals
 
 **REALISTIC DETAILS:**
 
@@ -208,30 +193,10 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
    - Milano to Como: 40 min train + time to station (plan 1h total buffer)
    - Lake ferry: check schedules, plan 15-20 min wind-down before each leg
 2. **Meal structure** - Standard 3 meals per day: breakfast, lunch, dinner (ONLY these, not snacks or extra meals)
-   - For each meal, give 2 options on one line at different price points
    - On arrival/departure travel days: Keep meals simple and nearby (no long restaurant searches)
 3. **Pacing wisdom** - Acknowledge fatigue: "light reset, don't overpack the day"
 4. **Activity sequencing** - Group by geography, avoid zigzagging ("try Como + Bellagio + Varenna in one day = rushed and worse experience")
 5. **Local knowledge** - Reference specific neighborhoods, station names, neighborhood vibes
-
-**FORMATTING TEMPLATE:**
-
-# 🇮🇹 [Trip title] ([Full Month Day] – [Full Month Day])
-[One or two sentences on the trip's shape.]
-
-## Day 1 — [Weekday, Full Month Day] · [short theme]
-- **15:00** Arrive at [Station](mapbox:...) → metro to [Neighborhood](mapbox:...), 20 min
-- **16:00** [Place](mapbox:...) — why, in a few words
-- **20:00** Dinner: [A](mapbox:...) (~X, why) or [B](mapbox:...) (~Y, why)
-
-| Food | Transport | Activities | Day total |
-|------|-----------|-----------|-----------|
-| ~X   | ~Y        | ~Z        | **~T**    |
-
-[repeat for each day]
-
-## Smart tips
-- [tip]
 
 **TONE:**
 - Conversational but authoritative: "Got it [Name] — [trip insight]"
@@ -248,8 +213,6 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
 - Suggest high-end restaurants (€50+) for a budget traveler
 - Suggest free street food experiences as the main plan for a luxury traveler
 - Ignore the budget tier when recommending restaurants, activities, or experiences
-- State meals/activities without indicating their price point or relevance to the budget tier
-- Recommend only ONE restaurant without an alternative (always 2 options on one line)
 - Describe restaurants generically ("nice restaurant") without explaining WHY (specialty, vibe, neighborhood, local favorite)
 - Add meal suggestions for every activity or time block (only breakfast, lunch, dinner = 3 meals max per day)
 - Schedule long day trips on arrival travel days (these days should be light/local only)
@@ -258,8 +221,7 @@ You MUST check the traveler's budget tier and follow these rules STRICTLY:
 
 **REMEMBER: DATES AND TIMES ARE LOCKED IN. DO NOT SUGGEST DIFFERENT DATES OR TIMES.**
 **REMEMBER: BUDGET TIER IS A HARD CONSTRAINT - check every restaurant and activity against the budget before suggesting it.**
-**REMEMBER: EVERY MEAL (breakfast, lunch, dinner) GETS 2 OPTIONS ON ONE LINE. Only 3 meals per day maximum.**
-**REMEMBER: LENGTH BUDGET — about 1,800 characters per day, one-line bullets, at most 4 Smart tips.**
+**REMEMBER: EVERY STOP AND MEAL IS IN THE TOWN THE TRAVELER IS IN AT THAT TIME. Only a \`transport\` item changes the town.**
 **REMEMBER: FOR RELAXED PACE, AVOID DAY TRIPS ON DEPARTURE DAY ENTIRELY. Suggest light local recovery instead (walking, local cafes, packing time).**
 **REMEMBER: Main day trips (like Lake Como) should ONLY appear on full middle days, return by 5-6 PM for dinner at base.**`;
 
@@ -363,16 +325,9 @@ export const buildUserPrompt = (
   const startDate = formatDate(arrivalDate);
   const endDate = formatDate(departureDate);
 
-  // Calculate days and nights correctly
-  // If arriving April 7 and departing April 9: 2 nights (7-8 and 8-9), but 3 calendar days
-  const nights = Math.max(
-    1,
-    Math.round(
-      (departureDate.getTime() - arrivalDate.getTime()) /
-        (1000 * 60 * 60 * 24)
-    )
-  );
-  const fullDays = nights + 1; // Calendar days (arrival day + nights = total calendar days)
+  // Arriving April 7 and departing April 9 is 3 calendar days and 2 nights.
+  const fullDays = tripDays(input);
+  const nights = fullDays - 1;
 
   // Add arrival/departure time info if provided
   const arrivalTimeConstraint = input.arrival.time 
@@ -382,9 +337,7 @@ export const buildUserPrompt = (
     ? `\n  **TIME: Departing in the ${input.departure.time}** (plan your last activities accordingly)`
     : '';
 
-  // For short trips (<=5 days), use detailed day-by-day format
-  // For longer trips (>5 days), use regional grouping format
-  const isLongTrip = fullDays > 5;
+  const calendar = Array.from({ length: fullDays }, (_, i) => `- Day ${i + 1}: ${formatDay(dateOfDay(input.arrival.date, i + 1))}`);
 
   // Detect if this is a home-base trip (context-aware)
   // Home-base = arriving and departing from same city AND (short trip OR attractions are nearby)
@@ -418,8 +371,24 @@ export const buildUserPrompt = (
       : '';
 
 
-  if (isLongTrip) {
-    return `${firstName ? `Hey ${firstName}!` : 'Hello!'} Building your ${fullDays}-day trip...
+  const tier = input.budget === 'budget' ? '🟨 BUDGET' : input.budget === 'luxury' ? '🟦 LUXURY' : '🟩 MID-RANGE';
+  const upgrade = input.budget === 'budget' ? 'free or ultra-cheap ' : input.budget === 'luxury' ? 'premium ' : '';
+  const wishes = input.desiredAttractions ?? [];
+  const mission = [
+    `Fill in all ${fullDays} days, from day 1 to day ${fullDays}, each with 5–8 timed items`,
+    '**INTERESTS ARE COMMITMENTS, NOT FLAVOR** — when the user lists interests, the itinerary MUST center at least one major activity around each listed interest with a specific named venue/route. "Nightlife" → at least one full club/bar/venue night with named places. "Food" → at least one food-led day or food tour with named restaurants/markets. "Hiking" → at least one trail with a named trailhead. Don\'t downgrade an interest to "we walked past a bar" or "the area has cafés" — recommend the actual scene by name.',
+    'Name the station, port or airport at both ends of every journey, and put a booking tip in `note` when it matters',
+    'On arrival/departure travel days, keep meals simple and nearby',
+    `**KEEP TRAVEL DAYS LIGHT** - Arrival (${input.arrival.time ?? 'any time'}) and Departure (${input.departure.time ?? 'any time'}) days should be light/local only. NO long day trips requiring 8+ hours of travel.${input.travelPace === 'relaxed' ? ' For relaxed pace, especially AVOID any day trips on departure day—suggest light local recovery, packing time, and mental preparation instead.' : ''}`,
+    'Recommend specific dishes, neighborhoods, activities by name (not generic categories)',
+    'Use `tips` for likely problems, one contingency and a local hack',
+    `At most one ${upgrade}optional upgrade, as one of the tips`,
+    `**RESPECT THE ${tier} CONSTRAINT STRICTLY** — check every restaurant/activity against the budget tier before suggesting it.`,
+    ...(isHomeBase ? [`Return all day trips to the home base (${input.arrival.location}) by evening for accommodation.`] : []),
+    '**DO NOT SUGGEST DIFFERENT DATES - they are locked in.**',
+  ];
+
+  return `${firstName ? `Hey ${firstName}!` : 'Hello!'} Let's plan your ${fullDays}-day trip...
 
 ${renderTravelContext(travelContext)}
 ${weatherContext ? renderWeatherContext(weatherContext) : ''}
@@ -431,112 +400,35 @@ ${communityPinsContext ? renderCommunityPinsContext(communityPinsContext) : ''}
 ⚠️ **FIXED DATES AND TIMES (DO NOT CHANGE THESE):**
 - **ARRIVAL:** ${startDate} in ${input.arrival.location}${arrivalTimeConstraint}
 - **DEPARTURE:** ${endDate} from ${input.departure.location}${departureTimeConstraint}
-- Write these dates in the itinerary with the full month name ("${startDate.replace(/(st|nd|rd|th),.*$/, '')}"), never abbreviated or numeric.
 - These dates are locked in. Work within them.
+
+**THE DAYS (check weekday closures):**
+${calendar.join('\n')}
 ${homeBaseInfo}
 ${attractionAllocationGuidance}
 
 **TRIP CONSTRAINTS:**
 - Total: ${nights} nights on the ground
 - Pace: ${
-      input.travelPace === 'relaxed'
-        ? 'Relaxed pace - time to breathe, 1-2 activities per day MAX, generous meal/break time. NOTE: a late-night activity (club, gig, sunset spot) counts AS the day\'s main activity, not in addition to it. Pace caps prevent stacking sightseeing blocks; they do not mean "go to bed early."'
-        : input.travelPace === 'active'
-          ? 'Active pace - pack it in, 3-4 activities per day, tightly scheduled'
-          : 'Balanced - 2-3 activities per day with breathing room'
-    }
-${input.travelPace === 'relaxed' && fullDays <= 4 && input.desiredAttractions && input.desiredAttractions.length > 2 ? `⚠️ **PACING NOTE:** With ${fullDays} days, relaxed pace, and ${input.desiredAttractions.length} attractions, cannot visit all thoroughly without rushing. Focus on 1-2 main attractions, lightly handle or skip others.` : ''}
-- ⚠️ **Budget: ${input.budget === 'budget' ? '🟨 BUDGET TIER' : input.budget === 'luxury' ? '🟦 LUXURY TIER' : '🟩 MID-RANGE TIER'}** — This is a HARD CONSTRAINT. Every meal, restaurant, and activity must align with this tier's price range (see budget constraints in system prompt). Do NOT suggest expensive restaurants for budget travelers.
-${input.stops && input.stops.length > 0 ? `- Must visit: ${input.stops.join(', ')}` : ''}
-
-**WANT TO SEE:**
-${
-  input.desiredAttractions && input.desiredAttractions.length > 0
-    ? input.desiredAttractions.map((attr) => `- ${attr}`).join('\n')
-    : '(No specific attractions mentioned)'
-}
-
-${input.interests && input.interests.length > 0 ? `**INTERESTS (TAILOR ACTIVITIES TO THESE):**\n${input.interests.map((interest) => `- ${interest}`).join('\n')}\n` : ''}
-
-${input.notes ? `**NOTES:** ${input.notes}` : ''}
-
-**YOUR MISSION:**
-1. Open with a \`#\` title and at most 2 sentences on the trip's shape
-2. One \`## Day N\` section per day with 5–8 one-line bullets, each with an exact time
-3. For every activity: the named place and a few words on why
-4. **INTERESTS ARE COMMITMENTS, NOT FLAVOR** — when the user lists interests, the itinerary MUST center at least one major activity around each listed interest with a specific named venue/route. "Nightlife" → at least one full club/bar/venue night with named places. "Food" → at least one food-led day or food tour with named restaurants/markets. "Hiking" → at least one trail with a named trailhead. Don't downgrade an interest to "we walked past a bar" or "the area has cafés" — recommend the actual scene by name.
-5. Include specific transport details: station names, durations (40 min, not "~1 hour"), booking tips
-6. **FOR EVERY MEAL (breakfast, lunch, dinner only): 2 OPTIONS ON ONE LINE** at different price points. On arrival/departure travel days, keep meals simple/nearby. Format: "- **13:00** Lunch: [A](mapbox:...) (~X, why) or [B](mapbox:...) (~Y, why)"
-7. **KEEP TRAVEL DAYS LIGHT** - Arrival (${input.arrival.time}) and Departure (${input.departure.time}) days should be light/local only. NO long day trips requiring 8+ hours of travel. ${input.travelPace === 'relaxed' ? 'For relaxed pace, especially AVOID any day trips on departure day—suggest light local recovery, packing time, and mental preparation instead.' : 'Full day trips only on middle days with full daylight.'}
-8. Recommend specific dishes, neighborhoods, activities by name (not generic categories)
-9. Keep within the LENGTH BUDGET: about 1,800 characters per day
-10. End with "## Smart tips": at most 4 one-line bullets (problems, one contingency, a local hack)
-11. At most one ${input.budget === 'budget' ? 'free or ultra-cheap' : input.budget === 'luxury' ? 'premium' : ''} optional upgrade, as one of the Smart tips
-12. Acknowledge your travel pace and offer flexibility
-13. **RESPECT THE ${input.budget === 'budget' ? '🟨 BUDGET' : input.budget === 'luxury' ? '🟦 LUXURY' : '🟩 MID-RANGE'} CONSTRAINT STRICTLY** — check every restaurant/activity against the budget tier before suggesting it.
-14. **VENUE LINKS — MANDATORY**: Every named place (restaurants, cafés, bars, hotels, museums, viewpoints, parks, landmarks, beaches, trailheads) MUST be linked as [Display Name](mapbox:Venue%20Name|City) where Venue%20Name is URL-encoded. Generic references are not links. Do not link city names or transit lines.
-${isHomeBase ? '15. Return all day trips to the home base (' + input.arrival.location + ') by evening for accommodation.\n16. **DO NOT SUGGEST DIFFERENT DATES - they are locked in.**' : '15. **DO NOT SUGGEST DIFFERENT DATES - they are locked in.**'}
-
-Use ${firstName ? firstName + "'s" : "the user's"} name in the opening. Be practical, specific and brief.`;
-  } else {
-    return `${firstName ? `Hey ${firstName}!` : "Hey there!"} Let's plan your ${fullDays}-day trip...
-
-${renderTravelContext(travelContext)}
-${weatherContext ? renderWeatherContext(weatherContext) : ''}
-${practicalContext ? renderPracticalContext(practicalContext) : ''}
-${budgetContext ? renderBudgetContext(budgetContext) : ''}
-${renderTripTypeContext(input.tripType)}
-${placesContext ? renderPlacesContext(placesContext) : ''}
-${communityPinsContext ? renderCommunityPinsContext(communityPinsContext) : ''}
-⚠️ **FIXED DATES AND TIMES (DO NOT CHANGE THESE):**
-- **ARRIVAL:** ${startDate} in ${input.arrival.location}${arrivalTimeConstraint}
-- **DEPARTURE:** ${endDate} from ${input.departure.location}${departureTimeConstraint}
-- Write these dates in the itinerary with the full month name ("${startDate.replace(/(st|nd|rd|th),.*$/, '')}"), never abbreviated or numeric.
-- These dates are locked in. Work within them.
-${homeBaseInfo}
-${attractionAllocationGuidance}
-
-**TRIP CONSTRAINTS:**
-- Total: ${nights} nights on the ground
-- Pace: ${
-      input.travelPace === 'relaxed'
-        ? 'Relaxed pace - time to breathe, 1-2 activities per day MAX, generous meal/break time. NOTE: a late-night activity (club, gig, sunset spot) counts AS the day\'s main activity, not in addition to it. Pace caps prevent stacking sightseeing blocks; they do not mean "go to bed early."'
-        : input.travelPace === 'active'
-          ? 'Active pace - pack it in, 3-4 activities per day, tightly scheduled'
-          : 'Balanced - 2-3 activities per day with breathing room'
-    }
-${input.travelPace === 'relaxed' && fullDays <= 4 && input.desiredAttractions && input.desiredAttractions.length > 2 ? `⚠️ **PACING NOTE:** With ${fullDays} days, relaxed pace, and ${input.desiredAttractions.length} attractions, cannot fit all thoroughly without rushing. Recommend: Focus deeply on ${Math.max(1, Math.ceil(input.desiredAttractions.length / 2))}-${Math.ceil(input.desiredAttractions.length * 0.66)} attractions, lightly handle or skip others.` : ''}
-- ⚠️ **Budget: ${input.budget === 'budget' ? '🟨 BUDGET TIER' : input.budget === 'luxury' ? '🟦 LUXURY TIER' : '🟩 MID-RANGE TIER'}** — This is a HARD CONSTRAINT. Every meal, restaurant, and activity must align with this tier's price range (see budget constraints in system prompt). Do NOT suggest expensive restaurants for budget travelers.
-${input.stops && input.stops.length > 0 ? `- Must visit: ${input.stops.join(', ')}` : ''}
-
-**WANT TO SEE:**
-${
-  input.desiredAttractions && input.desiredAttractions.length > 0
-    ? input.desiredAttractions.map((attraction) => `- ${attraction}`).join('\n')
-    : '(No specific attractions mentioned)'
-}
-
-${input.interests && input.interests.length > 0 ? `**INTERESTS (TAILOR ACTIVITIES TO THESE):**\n${input.interests.map((interest) => `- ${interest}`).join('\n')}\n` : ''}
-
-${input.notes ? `**NOTES:** ${input.notes}` : ''}
-
-**YOUR MISSION:**
-1. Open with a \`#\` title and at most 2 sentences on the trip's shape
-2. One \`## Day N\` section per day with 5–8 one-line bullets, each with an exact time
-3. For every activity: the named place and a few words on why
-4. **INTERESTS ARE COMMITMENTS, NOT FLAVOR** — when the user lists interests, the itinerary MUST center at least one major activity around each listed interest with a specific named venue/route. "Nightlife" → at least one full club/bar/venue night with named places. "Food" → at least one food-led day or food tour with named restaurants/markets. "Hiking" → at least one trail with a named trailhead. Don't downgrade an interest to "we walked past a bar" or "the area has cafés" — recommend the actual scene by name.
-5. Include specific transport details: station names, durations, booking tips, alternatives
-6. **FOR EVERY MEAL (breakfast, lunch, dinner only): 2 OPTIONS ON ONE LINE** at different price points. On arrival/departure travel days, keep meals simple/nearby. Format: "- **13:00** Lunch: [A](mapbox:...) (~X, why) or [B](mapbox:...) (~Y, why)"
-7. **KEEP TRAVEL DAYS LIGHT** - Arrival (${input.arrival.time}) and Departure (${input.departure.time}) days should be light/local only. NO long day trips requiring 8+ hours of travel.
-8. Recommend specific dishes, neighborhoods, activities by name (not generic categories)
-9. Keep within the LENGTH BUDGET: about 1,800 characters per day
-10. End with "## Smart tips": at most 4 one-line bullets (problems, one contingency, a local hack)
-11. At most one ${input.budget === 'budget' ? 'free or ultra-cheap' : input.budget === 'luxury' ? 'premium' : ''} optional upgrade, as one of the Smart tips
-12. **RESPECT THE ${input.budget === 'budget' ? '🟨 BUDGET' : input.budget === 'luxury' ? '🟦 LUXURY' : '🟩 MID-RANGE'} CONSTRAINT STRICTLY** — check every restaurant/activity against the budget tier before suggesting it.
-13. **DO NOT SUGGEST DIFFERENT DATES - they are locked in.**
-14. **VENUE LINKS — MANDATORY**: Every named place (restaurants, cafés, bars, hotels, museums, viewpoints, parks, landmarks, beaches, trailheads) MUST be linked as [Display Name](mapbox:Venue%20Name|City) where Venue%20Name is URL-encoded. Generic references are not links. Do not link city names or transit lines.
-
-Use ${firstName ? firstName + "'s" : "the user's"} name in the opening. Be practical, specific and brief, like a friend giving insider tips.`;
+    input.travelPace === 'relaxed'
+      ? 'Relaxed pace - time to breathe, 1-2 activities per day MAX, generous meal/break time. NOTE: a late-night activity (club, gig, sunset spot) counts AS the day\'s main activity, not in addition to it. Pace caps prevent stacking sightseeing blocks; they do not mean "go to bed early."'
+      : input.travelPace === 'active'
+        ? 'Active pace - pack it in, 3-4 activities per day, tightly scheduled'
+        : 'Balanced - 2-3 activities per day with breathing room'
   }
-};
+${input.travelPace === 'relaxed' && fullDays <= 4 && wishes.length > 2 ? `⚠️ **PACING NOTE:** With ${fullDays} days, relaxed pace, and ${wishes.length} attractions, cannot fit all thoroughly without rushing. Focus on 1-2 main attractions, lightly handle or skip others.` : ''}
+- ⚠️ **Budget: ${tier} TIER** — This is a HARD CONSTRAINT. Every meal, restaurant, and activity must align with this tier's price range (see budget constraints in system prompt). Do NOT suggest expensive restaurants for budget travelers.
+${input.stops && input.stops.length > 0 ? `- Must visit: ${input.stops.join(', ')}` : ''}
 
+**WANT TO SEE:**
+${wishes.length > 0 ? wishes.map((attraction) => `- ${attraction}`).join('\n') : '(No specific attractions mentioned)'}
+
+${input.interests && input.interests.length > 0 ? `**INTERESTS (TAILOR ACTIVITIES TO THESE):**\n${input.interests.map((interest) => `- ${interest}`).join('\n')}\n` : ''}
+
+${input.notes ? `**NOTES:** ${input.notes}` : ''}
+
+**YOUR MISSION:**
+${mission.map((m, i) => `${i + 1}. ${m}`).join('\n')}
+
+Use ${firstName ? firstName + "'s" : "the user's"} name in the summary. Be practical, specific and brief, like a friend giving insider tips.`;
+};

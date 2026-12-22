@@ -70,6 +70,17 @@ describe('streamCompletion backup', () => {
     expect(request.max_tokens).toBeGreaterThan(7000);
   });
 
+  it('holds both providers to the schema', async () => {
+    const schema = { name: 'day', schema: { type: 'object' } };
+    openaiCreate.mockRejectedValue(new FakeAPIError(503));
+    anthropicCreate.mockResolvedValue(events('end_turn'));
+    for await (const _ of streamCompletion([{ role: 'user', content: 'plan' }], { maxTokens: 100, schema })) void _;
+    expect(openaiCreate.mock.calls[0][0].response_format).toEqual({
+      type: 'json_schema', json_schema: { ...schema, strict: true },
+    });
+    expect(anthropicCreate.mock.calls[0][0].output_config.format).toEqual({ type: 'json_schema', schema: schema.schema });
+  });
+
   it('does not switch on a bad request', async () => {
     openaiCreate.mockRejectedValue(new FakeAPIError(400));
     await expect(run()).rejects.toThrow('status 400');

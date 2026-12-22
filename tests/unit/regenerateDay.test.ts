@@ -46,7 +46,7 @@ describe('renderRegenerateDayBlock', () => {
   it('asks for only that day and lists places to avoid', () => {
     const block = renderRegenerateDayBlock({ day: 2, current: '## Day 2\n- old', otherPlaces: ['A', 'B'], request: 'rainy day' });
     expect(block).toContain('REWRITE DAY 2 ONLY');
-    expect(block).toContain('`## Day 2 — …`');
+    expect(block).toContain('`day`: 2');
     expect(block).toContain('Do not use them again: A; B');
     expect(block).toContain('"rainy day"');
     expect(block).toContain('## Day 2\n- old');
@@ -63,7 +63,7 @@ describe('itinerary budget', () => {
   it('sizes tokens to the trip with a floor and a cap', () => {
     expect(computeMaxTokens(trip('2027-05-01', '2027-05-02'))).toBe(4000);
     expect(computeMaxTokens(trip('2027-05-01', '2027-05-03'))).toBe(5500);
-    expect(computeMaxTokens(trip('2027-05-01', '2027-06-30'))).toBe(16000);
+    expect(computeMaxTokens(trip('2027-05-01', '2027-06-30'))).toBe(32000);
   });
 
   it('allows about 6,000-8,000 characters for 3 days', () => {

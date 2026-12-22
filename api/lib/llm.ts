@@ -40,6 +40,8 @@ export interface LLMMessage {
 export interface StreamOptions {
   maxTokens: number;
   temperature?: number;
+  /** Hold the answer to this JSON schema. The caller still has to check it. */
+  schema?: { name: string; schema: Record<string, unknown> };
 }
 
 // ---------------------------------------------------------------------------
@@ -111,6 +113,9 @@ async function initiateOpenAI(
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
     max_completion_tokens: options.maxTokens,
     ...(options.temperature !== undefined && { temperature: options.temperature }),
+    ...(options.schema && {
+      response_format: { type: 'json_schema' as const, json_schema: { ...options.schema, strict: true } },
+    }),
   });
 
   return (async function* () {
@@ -168,7 +173,10 @@ async function initiateAnthropic(
     messages: userMessages,
     // Current Claude models refuse a custom temperature. Low effort keeps the
     // wait short: the traveler is watching the text arrive.
-    output_config: { effort: 'low' },
+    output_config: {
+      effort: 'low',
+      ...(options.schema && { format: { type: 'json_schema' as const, schema: options.schema.schema } }),
+    },
     stream: true,
   });
 

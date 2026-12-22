@@ -1,10 +1,9 @@
 /**
  * Output size targets for the planner, shared by the generator and the evals.
  *
- * The prompt's LENGTH BUDGET asks for about 1,800 characters per day and
- * never more than 2,400. A day is roughly 700 tokens once venue links are
- * counted; the token budget below leaves about 2x headroom, because a cut-off
- * itinerary costs the full price and is useless.
+ * A day should read as about 1,800 characters of text and never more than
+ * 2,400. The token budget leaves plenty of room above what a day takes as
+ * JSON, because a cut-off day has to be asked for again.
  */
 import { calculateNights } from './inputValidation.js';
 import type { TripInput } from './types.js';
@@ -20,7 +19,7 @@ export function tripDays(input: Pick<TripInput, 'arrival' | 'departure'>): numbe
 
 export function computeMaxTokens(input: Pick<TripInput, 'arrival' | 'departure'>): number {
   const estimated = 1000 + tripDays(input) * 1500;
-  return Math.min(16000, Math.max(3000, estimated));
+  return Math.min(32000, Math.max(3000, estimated));
 }
 
 export function maxItineraryChars(days: number): number {

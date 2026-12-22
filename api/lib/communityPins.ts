@@ -43,6 +43,7 @@ const INTEREST_TO_CATEGORY: Record<string, string[]> = {
 };
 
 export interface CommunityPin {
+  id: string;
   name: string;
   category: string;
   location: string; // city/area label
@@ -117,6 +118,7 @@ async function queryPinsNear(
         ? undefined // don't attribute to hostels
         : profile?.username ?? undefined;
       return {
+        id: row.id,
         name: row.title,
         category: row.category,
         location: '',
@@ -193,7 +195,7 @@ export function renderCommunityPinsContext(ctx: CommunityPinsContext): string {
 
   lines.push(
     '',
-    '> When including a community pin, use the exact name above and note it as a traveler recommendation.'
+    '> When including a community pin, use the exact name above: nook marks it as a traveler recommendation.'
   );
 
   return lines.join('\n') + '\n';
