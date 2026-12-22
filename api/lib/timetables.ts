@@ -175,13 +175,18 @@ const preferring = <T>(list: T[], modeOf: (x: T) => RideMode, fits: (x: T) => bo
 });
 const CENTRAL_KM = 7;
 
-/** Every ride without a change on this date, by departure. */
-export function directRides(tables: Timetable[], from: LatLng, to: LatLng, date: string): Ride[] {
+type StationTest = (name: string) => boolean;
+
+/** Every ride without a change on this date, by departure. The tests can ask for certain stations, such as the airport. */
+export function directRides(
+  tables: Timetable[], from: LatLng, to: LatLng, date: string, { startsAt, endsAt }: { startsAt?: StationTest; endsAt?: StationTest } = {},
+): Ride[] {
   const found = tables.flatMap((table) => {
     const ends = pathsNear(table, to);
     return [...pathsNear(table, from)].flatMap(([path, starts]) => {
-      const start = starts.find((s) => canGetOn(table, path, s.place));
-      const end = start && ends.get(path)?.find((e) => e.place > start.place && canGetOff(table, path, e.place));
+      const nameAt = (place: number) => table.stops[table.paths[path].calls[place * 4]][0];
+      const start = starts.find((s) => canGetOn(table, path, s.place) && (!startsAt || startsAt(nameAt(s.place))));
+      const end = start && ends.get(path)?.find((e) => e.place > start.place && canGetOff(table, path, e.place) && (!endsAt || endsAt(nameAt(e.place))));
       if (!start || !end) return [];
       const far = Math.max(start.km, end.km);
       return ridesAlong(table, path, start.place, end.place, date).map((ride) => ({ ride, far }));

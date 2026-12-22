@@ -86,6 +86,7 @@ export async function realDepartures(trip: TripInput, known: Map<string, LatLng>
 /** The timetables have it, so the plan can say so. */
 const withRide = (item: TransportItem, ride: Ride): TransportItem => ({
   ...item, time: clock(ride.leaves), minutes: ride.minutes, line: ride.line, timing: 'checked', checkedOn: ride.checked,
+  clockChange: ride.arrives - ride.leaves - ride.minutes || undefined,
   from: { ...item.from, name: ride.from }, to: { ...item.to, name: ride.to },
 });
 
@@ -104,10 +105,11 @@ export async function matchRides(day: TripDay, at: Positions): Promise<{ day: Tr
     const planned = minutesOf(item.time);
     const nextDay = evening && planned < 5 * 60;
     evening ||= planned >= 18 * 60;
-    if (item.type !== 'transport' || !isPublic(item.mode) || isAirport(item.from.name) || isAirport(item.to.name)) return item;
+    if (item.type !== 'transport' || !isPublic(item.mode)) return item;
+    const [startsAt, endsAt] = [item.from, item.to].map((e) => (isAirport(e.name) ? isAirport : undefined));
     const [from, to] = [at.get(item.from.town), at.get(item.to.town)];
     if (!from || !to || distanceKm(from, to) < MIN_KM) return item;
-    const rides = directRides(tables, from, to, nextDay ? dateOfDay(day.date, 2) : day.date).filter((r) => r.mode === item.mode);
+    const rides = directRides(tables, from, to, nextDay ? dateOfDay(day.date, 2) : day.date, { startsAt, endsAt }).filter((r) => r.mode === item.mode);
     // Leaving later is easier to fit in than leaving earlier.
     const off = (r: Ride) => (r.leaves >= planned ? r.leaves - planned : (planned - r.leaves) * 1.5);
     const byDistance = [...rides].sort((a, b) => off(a) - off(b));
@@ -121,7 +123,8 @@ export async function matchRides(day: TripDay, at: Positions): Promise<{ day: Tr
       }
       return withRide(item, best);
     }
-    if (rides.length >= MIN_RIDES) {
+    // An airport has shuttles that no file knows.
+    if (rides.length >= MIN_RIDES && !startsAt && !endsAt) {
       const real = byDistance.slice(0, 5).sort((a, b) => a.leaves - b.leaves);
       problems.push({
         fix: `no ${item.mode} leaves ${item.from.town} for ${item.to.town} at ${item.time}. Take one of these: ${real.map(rideText).join('; ')}`,

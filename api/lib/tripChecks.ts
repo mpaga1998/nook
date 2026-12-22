@@ -7,7 +7,7 @@
  * When unsure it stays silent. A false alarm costs a rewrite of a good day.
  */
 import { distanceKm, type LatLng } from './placeMatch.js';
-import type { TransportMode, TripDay, TripItem } from './tripPlan.js';
+import { clockMinutes, type TransportMode, type TripDay, type TripItem } from './tripPlan.js';
 import type { TripInput } from './types.js';
 
 export interface Problem {
@@ -146,7 +146,7 @@ export function leaveInTime(day: TripDay, trip: TripInput): TripDay {
   const rides = line.slice(start, -1);
   const last = rides.filter((l) => l.item.type === 'transport').pop();
   if (last?.item.type !== 'transport' || last.item.minutes === undefined) return day;
-  const lead = closing.at - (last.at + last.item.minutes + (closing.hop ?? 0));
+  const lead = closing.at - (last.at + clockMinutes(last.item)! + (closing.hop ?? 0));
   if (lead >= AIRPORT_LEAD) return day;
   const earlier = AIRPORT_LEAD_ASKED - lead;
   const leaves = rides[0].at - earlier;
@@ -280,7 +280,7 @@ export function checkOrder(
       here = item.to.town;
       towns.push(here);
       jumpedFrom = undefined;
-      free = time + (item.minutes ?? 0);
+      free = time + (clockMinutes(item) ?? 0);
       landedAt = item.mode === 'flight' ? item.to.name : undefined;
       airportSince = item.mode !== 'flight' && isAirport(item.to.name) ? free : undefined;
     } else if (item.type === 'meal') {

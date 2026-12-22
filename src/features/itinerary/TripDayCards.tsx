@@ -6,7 +6,7 @@ import {
 import { pinMapPath } from '../../lib/navigation';
 import { openVenueInMapsSync } from '../../lib/venueGeocoding';
 import type { HopMode, MealChoice, StopKind, TransportMode, TripDay, TripItem } from '../../../api/lib/tripPlan';
-import { formatMinutes, formatPrice, hopName, rideName, timetableOf } from '../../../api/lib/tripPlanText';
+import { arrivalOf, formatMinutes, formatPrice, hopName, rideName, timetableOf } from '../../../api/lib/tripPlanText';
 import type { SaveState, TripVenue } from './useAddToMyMap';
 
 const STOP_ICONS: Record<StopKind, Icon> = {
@@ -149,6 +149,7 @@ function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string
             {[
               rideName(item),
               item.minutes === undefined ? null : `${item.timing === 'checked' ? '' : 'about '}${formatMinutes(item.minutes)}`,
+              item.timing === 'checked' ? `arrives ${arrivalOf(item)}` : null,
               about(item.price),
               <MapsLink venue={item.from} label={`Map: ${item.from.name}`}><NavigationArrow size={14} aria-hidden="true" />Map</MapsLink>,
             ]}

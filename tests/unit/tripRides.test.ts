@@ -6,6 +6,7 @@ vi.mock('../../api/lib/timetables.js', async (original) => ({ ...(await original
 
 import { openTimetable } from '../../api/lib/timetables.js';
 import { realDepartures, matchRides } from '../../api/lib/tripRides.js';
+import { checkOrder, startState } from '../../api/lib/tripChecks.js';
 import type { TripDay, TripItem } from '../../api/lib/tripPlan.js';
 
 const BERLIN = { lat: 52.52, lng: 13.405 };
@@ -47,6 +48,25 @@ describe('matchRides', () => {
     timetablesFor.mockResolvedValue(table([530, DAILY, 'EC 43']));
     const items = [ride('13:00'), ride('08:30'), ride('08:50', { minutes: 200 }), ride('08:50', { mode: 'bus' }), ride('08:50', { mode: 'car' }), ride('08:50', { from: { name: 'Berlin Airport', town: 'Berlin' } }), ride('08:50', { to: { name: 'X', town: 'Nowhere' } })];
     expect(await matchRides(day(...items), at)).toEqual({ day: day(...items), problems: [] });
+  });
+
+  it('keeps the clock change of a ride across time zones', async () => {
+    const [file] = table(...THREE);
+    timetablesFor.mockResolvedValue([openTimetable({ ...file, stops: [file.stops[0], ['Kraków Główny', 50.067, 19.948, -60]] })]);
+    const { day: found } = await matchRides(day(ride('08:50')), at);
+    expect(found.items[0]).toMatchObject({ time: '08:50', minutes: 432, clockChange: -60 });
+    const trip = { arrival: { date: '2027-05-06', location: 'Berlin' }, departure: { date: '2027-05-09', location: 'Krakow' } };
+    const dinner = { type: 'stop', time: '15:10', name: 'Wawel', town: 'Krakow', kind: 'sight', why: '' } as TripItem;
+    const order = (d: TripDay) => checkOrder(d, startState('Berlin'), trip, at, { lastDay: 4 }).problems;
+    expect(order({ ...found, items: [...found.items, dinner], sleepIn: 'Krakow' })).toEqual([]);
+  });
+
+  it('checks a ride from the airport against rides that call there', async () => {
+    const from = { name: 'Berlin Airport', town: 'Berlin' };
+    const [file] = table(...THREE);
+    timetablesFor.mockResolvedValue([openTimetable({ ...file, stops: [...file.stops, ['Berlin Airport T1', 52.5, 13.35]], paths: [...file.paths, { ...file.paths[0], calls: [2, 0, 0, 0, 1, 400, 400, 0], runs: [[560, DAILY, 'FEX']] }] })]);
+    expect((await matchRides(day(ride('09:20', { from })), at)).day.items[0]).toMatchObject({ time: '09:20', line: 'FEX', from: { name: 'Berlin Airport T1' } });
+    expect(await matchRides(day(ride('14:00', { from })), at)).toMatchObject({ day: { items: [{ timing: 'estimated' }] }, problems: [] });
   });
 
   it('notices a meal that the real train cuts short', async () => {
