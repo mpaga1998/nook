@@ -59,11 +59,11 @@ const COMPATIBLE: Record<CompatibleProvider, CompatibleSettings> = {
   },
   mistral: {
     baseURL: 'https://api.mistral.ai/v1', keyEnv: 'MISTRAL_API_KEY', modelEnv: 'MISTRAL_MODEL', effortEnv: 'MISTRAL_REASONING_EFFORT',
-    model: 'mistral-5-flash', effort: 'none', tokensField: 'max_tokens', schema: 'strict',
+    model: 'mistral-5-flash', effort: 'low', tokensField: 'max_tokens', schema: 'strict',
   },
   meta: {
     baseURL: 'https://api.meta.ai/v1', keyEnv: 'META_API_KEY', modelEnv: 'META_MODEL', effortEnv: 'META_REASONING_EFFORT',
-    model: 'muse-ember-1.1', effort: 'none', tokensField: 'max_completion_tokens', schema: 'strict',
+    model: 'muse-ember-1.1', effort: 'minimal', tokensField: 'max_completion_tokens', schema: 'strict',
   },
 };
 

@@ -183,6 +183,8 @@ async function initiateAnthropic(
     max_tokens: maxTokens,
     ...(systemContent && { system: systemContent }),
     messages: userMessages,
+    // Even at low effort, Haiku can think until no room is left for the trip. Opus and Sonnet can't turn it off.
+    ...(model.startsWith('claude-haiku-') && { thinking: { type: 'disabled' as const } }),
     // Current Claude models refuse a custom temperature. Low effort keeps the
     // wait short: the traveler is watching the text arrive.
     output_config: {

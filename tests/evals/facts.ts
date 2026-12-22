@@ -39,7 +39,7 @@ const { buildPracticalContext } = await import('../../api/lib/practicalContext.j
 const { buildBudgetContext } = await import('../../api/lib/budgetContext.js');
 const { geocodeCity } = await import('../../api/lib/geocodeCity.js');
 
-const TRIPS_AT_ONCE = 4;
+const TRIPS_AT_ONCE = Number(process.env.EVAL_TRIPS_AT_ONCE ?? 4);
 /** Search Box allows 10 requests a second. */
 const SEARCH_GAP_MS = 130;
 /** A venue this close to its town is in the right place. */
