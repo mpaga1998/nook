@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconButton, PageHeader } from "../../components/ui";
 import type { Map as MapboxMap, GeoJSONSource, MapLayerMouseEvent } from "mapbox-gl";
 import mapboxgl from "mapbox-gl";
-import { ListBullets, MapTrifold, NavigationArrow, ShareNetwork, Star, WifiSlash, X } from "@phosphor-icons/react";
+import { CalendarPlus, ListBullets, MapTrifold, NavigationArrow, ShareNetwork, Star, WifiSlash, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { useSession } from "../../lib/session";
@@ -23,6 +23,7 @@ import { setItineraryPublic } from "../profile/publicProfileApi";
 import { ItineraryPreview } from "./ItineraryPreview";
 import { TripDayPage, TripTips } from "./TripPlanView";
 import { hasTips } from "./tripHighlight";
+import { downloadCalendar } from "./tripCalendar";
 import type { TripPlan } from "../../../api/lib/tripPlan";
 import { getPinPoints } from "../pins/pinApi";
 import { useAddToMyMap } from "./useAddToMyMap";
@@ -573,6 +574,16 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             {itinerary && !plan && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
             {plan && openDay && <TripDayPage plan={plan} day={openDay} {...star} />}
             {plan && openTab === "tips" && <TripTips plan={plan} />}
+
+            {plan && itinerary && (
+              <button
+                type="button"
+                onClick={() => downloadCalendar(plan, itinerary.id)}
+                className="w-full mt-4 px-4 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-sand-200 bg-white text-ink text-sm font-semibold cursor-pointer hover:bg-sand-50"
+              >
+                <CalendarPlus size={18} aria-hidden="true" />Add trip to your calendar
+              </button>
+            )}
 
             {itinerary && !offline && (
               <div className="flex flex-col gap-2 border-t border-sand-200 mt-4 pt-4 pb-6">

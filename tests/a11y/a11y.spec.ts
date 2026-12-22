@@ -235,6 +235,9 @@ test('axe: trip as cards', async ({ page }) => {
   });
   await stubPlaceLookups(page);
   await page.goto(`/trip/${id}`);
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Add trip to your calendar' }).click();
+  expect((await file).suggestedFilename()).toBe('Berlin-to-Krakow.ics');
   await expect(page.getByRole('heading', { name: 'Arrival and Kreuzberg' })).toBeVisible();
   await expectNoSeriousViolations(page, 'day 1');
 
