@@ -45,12 +45,20 @@ describe('checkDay', () => {
     expect(problems({ ...train, to: { name: 'Kraków Główny' } })).toContain('both ends');
     expect(problems({ ...stop, time: '25:00' })).toContain('HH:MM');
     expect(problems({ ...stop, time: 'morning' })).toContain('HH:MM');
-    expect(problems({ ...train, to: train.from })).toContain('starts and ends at Berlin Hbf');
+    expect(problems({ ...train, mode: 'flight', to: { name: 'Mitte', town: 'Berlin' } })).toContain('no flight goes from Berlin Hbf to Mitte');
     expect(problems({ ...stop, kind: 'museum' })).toContain('kind');
     expect(problems({ type: 'snack', time: '10:00' })).toContain('unknown type');
     expect(problems(hop)).toContain('no stops');
     expect(checkDay({}, 1, '2027-04-16')).toEqual({ problems: ['the day has no stops'] });
     expect(checkDay(null, 1, '2027-04-16')).toHaveProperty('problems');
+  });
+
+  it('reads a ride from a place to itself as being there', () => {
+    const [, stop, , train] = RAW.items;
+    const items = [{ ...train, to: train.from }, stop, { ...train, to: train.from, time: '18:00' }];
+    const text = dayMarkdown(good({ ...RAW, items }), 'EUR');
+    expect(text).toContain('**12:50** Arrive at [Berlin Hbf]');
+    expect(text).toContain('**18:00** Depart from [Berlin Hbf]');
   });
 
   it("doesn't put a nameless hostel on the map", () => {

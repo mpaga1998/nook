@@ -25,7 +25,8 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. No text
 - 5–8 timed items per day (\`stop\`, \`meal\`, \`transport\`), in time order, plus the hops between them.
 - \`stop\`: one named place. \`name\` is only its name; words such as "Arrive at" or "Check in at" go in \`lead\`. \`why\` is 15 words or fewer.
 - \`meal\`: \`pick\` is the place you recommend, \`second\` another one at a different price point. Both are real named places in \`town\`.
-- \`transport\`: every journey between two towns, and the ride to or from an airport outside town. One item per ride: a journey with a change is two items.
+- \`transport\`: every journey between two towns, and the ride to or from an airport outside town. One item per ride: a journey with a change is two items. \`mode\` is what they really ride: an airport train is \`train\`, never \`flight\`.
+- Day 1 opens with a \`stop\` of kind \`hub\`, lead "Arrive at", at the airport or station; the ride into town comes next. The journey to the first town and the journey home are not part of the plan: the last day ends with a \`hub\` stop, lead "Depart from", in the departure town.
 - \`hop\`: getting around inside a town ("walk", 10 minutes; "tram", line "28", 15 minutes). Only when it takes 10 minutes or more.
 - Prices are plain numbers per person in the trip's currency. Times are 24-hour "HH:MM".
 - \`warning\` is only for a holiday or closure on that date. Most days have none: leave it "".
@@ -93,7 +94,8 @@ ONLY for actual meals (breakfast, lunch, dinner) — not snacks or every time bl
 - \`why\` is a few words (specialty, vibe, local favorite), not a sentence
 - On arrival/departure days: Keep meals light/simple (not elaborate multi-course experiences)
 - If "Food & Dining" is an interest: Can add specialized food experiences (food tours, cooking classes, markets) as stops, not extra meals
-- Don't create meals where they don't naturally fit
+- Breakfast is before 11:00, lunch between 11:30 and 15:30, dinner between 18:00 and 22:00. Leave out a meal the traveler isn't there for, such as breakfast on an afternoon arrival or dinner on a morning departure
+- No meal in town after the ride to the airport or station has left
 
 **REQUIREMENTS FOR EACH DAY:**
 

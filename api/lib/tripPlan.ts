@@ -222,8 +222,9 @@ function cleanChoice(v: unknown): MealChoice | undefined {
   return name ? { name, why: cleanText(v.why), price: cleanNumber(v.price) } : undefined;
 }
 
-function checkItem(raw: unknown, at: string, problems: string[]): TripItem | undefined {
-  const bad = (what: string) => { problems.push(`${at}: ${what}`); return undefined; };
+function checkItem(raw: unknown, index: number, problems: string[]): TripItem | undefined {
+  const first = index === 0;
+  const bad = (what: string) => { problems.push(`item ${index + 1}: ${what}`); return undefined; };
   if (!isObject(raw)) return bad('is not an object');
 
   if (raw.type === 'hop') {
@@ -266,7 +267,11 @@ function checkItem(raw: unknown, at: string, problems: string[]): TripItem | und
     if (!mode) return bad('transport needs a mode');
     if (ends.some((e) => !e.town)) return bad('transport needs the town at both ends');
     const [from, to] = ends.map((e) => ({ name: e.name || e.town, town: e.town }));
-    if (from.name === to.name) return bad(`transport starts and ends at ${from.name}`);
+    // Landing or leaving, written as a ride: the traveler is just there.
+    if (from.name === to.name) {
+      return { type: 'stop', time, lead: first ? 'Arrive at' : 'Depart from', ...from, kind: 'hub', why: cleanText(raw.note) };
+    }
+    if (mode === 'flight' && from.town === to.town) return bad(`no flight goes from ${from.name} to ${to.name}; say how the traveler gets there`);
     return {
       type: 'transport', time, mode, from, to, minutes: cleanNumber(raw.minutes), price: cleanNumber(raw.price),
       note: cleanText(raw.note) || undefined, timing: 'estimated',
@@ -281,7 +286,7 @@ export function checkDay(raw: unknown, day: number, date: string): { day: TripDa
   const problems: string[] = [];
   const list = Array.isArray(raw.items) ? raw.items.slice(0, MAX_ITEMS) : [];
   const items = list
-    .map((item, i) => checkItem(item, `item ${i + 1}`, problems))
+    .map((item, i) => checkItem(item, i, problems))
     .filter((i): i is TripItem => i !== undefined);
   if (!items.some((i) => i.type !== 'hop') && problems.length === 0) problems.push('the day has no stops');
   if (problems.length > 0) return { problems };
