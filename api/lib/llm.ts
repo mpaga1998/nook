@@ -26,7 +26,7 @@
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import { logger } from './log.js';
-import { anthropicModel, openaiModel } from './models.js';
+import { anthropicModel, openaiEffort, openaiModel } from './models.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -100,8 +100,11 @@ async function initiateOpenAI(
 ): Promise<AsyncIterable<string>> {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   const model = openaiModel();
+  const effort = openaiEffort();
+  // Thinking counts toward the limit, so leave room for it on top of the answer.
+  const maxTokens = options.maxTokens + (effort === 'none' ? 0 : 8000);
 
-  logger.info({ provider: 'openai', model, maxTokens: options.maxTokens }, 'LLM: initiating stream');
+  logger.info({ provider: 'openai', model, effort, maxTokens }, 'LLM: initiating stream');
 
   const stream = await client.chat.completions.create({
     model,
@@ -109,8 +112,10 @@ async function initiateOpenAI(
     // P1: the final chunk carries token usage when include_usage is set.
     stream_options: { include_usage: true },
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
-    max_completion_tokens: options.maxTokens,
-    ...(options.temperature !== undefined && { temperature: options.temperature }),
+    max_completion_tokens: maxTokens,
+    reasoning_effort: effort,
+    // A model that thinks first refuses a custom temperature.
+    ...(effort === 'none' && options.temperature !== undefined && { temperature: options.temperature }),
   });
 
   return (async function* () {

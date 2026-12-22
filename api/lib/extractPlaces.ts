@@ -101,7 +101,7 @@ async function extractPlacesFromMarkdown(markdown: string): Promise<RawPlace[]> 
       { role: 'user', content: EXTRACTION_USER(markdown) },
     ],
     max_completion_tokens: 4000,
-    // temperature is not supported by reasoning models (gpt-5.x); omit it.
+    reasoning_effort: 'none',
   });
 
   const raw = response.choices[0]?.message?.content?.trim() ?? '[]';
@@ -327,6 +327,7 @@ async function extractRawSocialPlaces(caption: string): Promise<RawSocialPlace[]
       { role: 'user', content: SOCIAL_EXTRACTION_USER(caption) },
     ],
     max_completion_tokens: 1500,
+    reasoning_effort: 'none',
   });
   const raw = response.choices[0]?.message?.content?.trim() ?? '[]';
   return parseRawSocialPlacesJson(raw);
