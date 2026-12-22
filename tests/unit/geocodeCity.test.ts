@@ -35,7 +35,17 @@ describe('geocodeCity', () => {
     vi.stubGlobal('fetch', fetchMock);
     expect(await geocodeCity('Atlanta, Georgia')).toEqual({ lat: 33.75, lng: -84.39 });
     expect(sent(fetchMock, 0).searchParams.get('country')).toBe('ge');
+    // With country in the list, Mapbox answers with the country Georgia.
+    expect(sent(fetchMock, 0).searchParams.get('types')?.split(',')).not.toContain('country');
     expect(sent(fetchMock, 1).searchParams.has('country')).toBe(false);
+  });
+
+  it('moves Hvar from the middle of the island to the town, also when it was cached', async () => {
+    const town = { lat: 43.172, lng: 16.443 };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer([16.656944, 43.151389])));
+    expect(await geocodeCity('Hvar, Croatia')).toEqual(town);
+    cache.getCachedGeocode.mockResolvedValueOnce({ lat: 43.151389, lng: 16.656944 } as never);
+    expect(await geocodeCity('Hvar, Croatia')).toEqual(town);
   });
 
   it('returns null and caches nothing when Mapbox is unreachable', async () => {

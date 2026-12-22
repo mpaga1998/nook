@@ -2,6 +2,7 @@
 
 import { logger } from './log.js';
 import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
+import { townCentre } from './townCentres.js';
 import { inferCountry } from './travelContext.js';
 
 const TIMEOUT_MS = 3000;
@@ -11,13 +12,17 @@ export interface LatLng {
   lng: number;
 }
 
+const TYPES = 'place,locality,neighborhood,district,region';
+
 async function lookUp(city: string, token: string, country?: string): Promise<LatLng | null> {
+  // Asked for "Atlanta, Georgia" inside Georgia, Mapbox answers with the country itself.
+  const types = country && city.includes(',') ? TYPES : `${TYPES},country`;
   const params = new URLSearchParams({
     access_token: token,
     limit: '1',
     // Without autocomplete=false, "Porto" finds Portugal and "Roma" finds Romania.
     autocomplete: 'false',
-    types: 'place,locality,neighborhood,district,region,country',
+    types,
   });
   if (country) params.set('country', country.toLowerCase());
   const res = await fetch(
@@ -46,7 +51,7 @@ export async function geocodeCity(city: string): Promise<LatLng | null> {
   // "city2:" because entries under older keys were looked up without the country.
   const cacheKey = `city2:${city}`;
   const cached = await getCachedGeocode(cacheKey);
-  if (cached) return cached;
+  if (cached) return townCentre(cached);
 
   try {
     const country = inferCountry(city).iso2;
@@ -54,7 +59,7 @@ export async function geocodeCity(city: string): Promise<LatLng | null> {
     const point = (country && (await lookUp(city, token, country))) || (await lookUp(city, token));
     // Fire-and-forget cache write.
     if (point) void setCachedGeocode(cacheKey, point.lat, point.lng);
-    return point;
+    return point && townCentre(point);
   } catch {
     return null;
   }

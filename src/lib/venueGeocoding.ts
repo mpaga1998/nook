@@ -7,6 +7,7 @@
  */
 
 import { pickBestMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch';
+import { townCentre } from '../../api/lib/townCentres';
 
 const RETRY_MS = 1100;
 
@@ -35,7 +36,8 @@ function searchCities(name: string, countries: string[]): Promise<CityFeature[]>
     access_token: import.meta.env.VITE_MAPBOX_TOKEN,
     // Without autocomplete=false, "Porto" finds Portugal.
     autocomplete: 'false',
-    types: 'place,locality,district,region,country',
+    // With neighborhood, "Hoi An" is the old town. Without it, a commune 600 km away comes first.
+    types: 'place,locality,neighborhood,district,region,country',
     language: 'en',
     limit: '5',
   });
@@ -65,7 +67,7 @@ export async function geocodeCity(city: string, countries: string[] = []): Promi
   const wanted = plain(city.split(',')[0]);
   const nearby = countries.length > 0 ? await searchCities(city, countries) : [];
   const hit = nearby.find((f) => plain(f.text) === wanted) ?? (await searchCities(city, []))[0];
-  return hit && { lat: hit.center[1], lng: hit.center[0] };
+  return hit && townCentre({ lat: hit.center[1], lng: hit.center[0] });
 }
 
 /** Find a restaurant, sight or station near its city. Undefined when Mapbox doesn't know it. */

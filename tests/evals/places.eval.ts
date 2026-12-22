@@ -42,6 +42,8 @@ const TOWNS: [string, number, number, number][] = [
   ['Mumbai, Maharashtra, India', 19.076, 72.878, 30],
   ['Belgrade, Serbia', 44.817, 20.457, 10],
   ['Oaxaca, Mexico', 17.06, -96.725, 15],
+  ['Kos, Greece', 36.893, 27.288, 10],
+  ['Tbilisi, Georgia', 41.693, 44.801, 10],
   ['Atlanta, Georgia', 33.749, -84.388, 15],
   ['Milan', 45.464, 9.19, 10],
 ];
@@ -62,6 +64,7 @@ const VENUES: [string[], string, string, number, number][] = [
   [['Berlin, Germany', 'Krakow, Poland'], 'Kraków', 'Wawel Castle', 50.054, 19.935],
   [['Berlin, Germany', 'Krakow, Poland'], 'Berlin', 'Topography of Terror', 52.5065, 13.3835],
   [['Hanoi, Vietnam', 'Ho Chi Minh City, Vietnam'], 'Hoi An', 'Japanese Covered Bridge', 15.877, 108.326],
+  [['Split, Croatia', 'Dubrovnik, Croatia'], 'Hvar', 'Fortica Fortress', 43.175, 16.443],
   [['Sofia, Bulgaria', 'Sofia, Bulgaria'], 'Sofia', 'Rila Monastery', 42.133, 23.34],
   [['Milan, Italy', 'Milan, Italy'], 'Como', 'Villa Olmo', 45.819, 9.066],
 ];
@@ -73,5 +76,13 @@ describe('venues, as the trip map looks them up', () => {
     const point = await findVenue(venue, center);
     expect(point, 'venue not found').toBeDefined();
     expect(km(point!, { lat, lng })).toBeLessThan(2);
+  });
+});
+
+describe('sights the planner is given', () => {
+  it.each(['Split, Croatia', 'Sofia, Bulgaria'])('%s has some', async (city) => {
+    const { fetchPlacesContext } = await import('../../api/lib/placesContext.js');
+    const { byLocation } = await fetchPlacesContext(city, city);
+    expect(byLocation[0]?.attractions.length).toBeGreaterThan(3);
   });
 });

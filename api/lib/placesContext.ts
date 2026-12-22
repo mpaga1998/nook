@@ -73,6 +73,7 @@ async function fetchNearbyCategory(
         properties?: {
           name?: string;
           poi_category?: string[];
+          poi_category_ids?: string[];
           full_address?: string;
           address?: string;
           place_formatted?: string;
@@ -81,7 +82,7 @@ async function fetchNearbyCategory(
     };
 
     return (data.features ?? [])
-      .filter((f) => f.properties?.name)
+      .filter((f) => f.properties?.name && !f.properties.poi_category_ids?.includes('tourist_information'))
       .map((f) => {
         const p = f.properties!;
         return {
@@ -154,7 +155,7 @@ export async function fetchPlacesContext(
       const [restaurants, cafes, attractions] = await Promise.all([
         fetchNearbyCategory('restaurant', coords.lat, coords.lng),
         fetchNearbyCategory('cafe', coords.lat, coords.lng),
-        fetchNearbyCategory('attraction', coords.lat, coords.lng),
+        fetchNearbyCategory('tourist_attraction', coords.lat, coords.lng),
       ]);
 
       return { location, restaurants, cafes, attractions };
@@ -183,7 +184,7 @@ export function renderPlacesContext(ctx: PlacesContext): string {
     if (!hasAny) continue;
 
     const lines: string[] = [
-      `**📍 Verified nearby options for ${cityName} — use these; do not invent others:**`,
+      `**📍 Verified nearby options for ${cityName}. Do not invent others:**`,
     ];
 
     if (loc.restaurants.length) {
@@ -199,7 +200,8 @@ export function renderPlacesContext(ctx: PlacesContext): string {
       }
     }
     if (loc.attractions.length) {
-      lines.push('- *Attractions:*');
+      // These are the ones nearest the centre, not the best known.
+      lines.push("- *Sights near the centre (a partial list: include the city's main sights too, and skip minor ones):*");
       for (const p of loc.attractions) {
         lines.push(`  - ${p.name}${p.address ? ` (${p.address})` : ''}`);
       }
