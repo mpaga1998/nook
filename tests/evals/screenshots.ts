@@ -17,8 +17,9 @@
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 
-// Before importing api/lib: without a service key the geocode cache is a no-op.
-delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Before importing api/lib: without a Supabase URL the geocode cache can't connect,
+// so it logs a warning and every lookup goes to Mapbox.
+delete process.env.VITE_SUPABASE_URL;
 
 interface ExpectedPlace {
   /** Matches the candidate's name (accents removed, lower case). */
@@ -139,6 +140,8 @@ async function main() {
         lines.push(`  found: ${JSON.stringify(found.map((f) => [f.name, f.city, f.type, f.confidence, f.lat, f.lng]))}`);
         check(reading.app === c.app, `app is ${c.app} (got ${reading.app})`);
         check(reading.author === c.author, `author is ${c.author} (got ${reading.author})`);
+        const extra = found.filter((f) => !c.places.some((want) => want.name.test(plain(f.name))));
+        if (c.places.length > 0) check(extra.length === 0, `nothing extra (got ${extra.map((f) => f.name).join(', ') || 'none'})`);
         if (c.places.length === 0) check(found.length === 0, `no places (got ${found.length})`);
         for (const want of c.places) {
           const hit = found.find((f) => want.name.test(plain(f.name)));
