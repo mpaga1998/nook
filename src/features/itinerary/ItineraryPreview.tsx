@@ -3,7 +3,7 @@ import { ArrowsClockwise, MapPin, Star } from "@phosphor-icons/react";
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { toast } from 'sonner';
-import { openVenueInMapsSync, geocodeVenueDetailed } from '../../lib/venueGeocoding';
+import { openVenueInMapsSync, geocodeVenue } from '../../lib/venueGeocoding';
 import { addSavedPlace } from '../savedPlaces/savedPlacesApi';
 import { splitItinerary } from './itinerarySections';
 
@@ -45,7 +45,7 @@ export function ItineraryPreview({
     if (addedVenues.has(key) || busyVenues.has(key)) return;
     setBusyVenues((prev) => new Set(prev).add(key));
     try {
-      const geo = await geocodeVenueDetailed(venueName, city);
+      const geo = await geocodeVenue(venueName, city);
       if (!geo) {
         toast.error(`Couldn't locate "${venueName}" on the map.`);
         return;

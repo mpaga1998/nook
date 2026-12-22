@@ -7,13 +7,13 @@ import { toast } from "sonner";
 
 import { useSession } from "../../lib/session";
 import { promptSignIn } from "../../lib/guest";
-import { geocodeVenueDetailed } from "../../lib/venueGeocoding";
+import { findVenue, geocodeCity, tripCountries } from "../../lib/venueGeocoding";
 import { getMapsUrl } from "../../lib/mapsUtils";
 import { errorMessage } from "../../lib/errors";
 import { MapCanvas } from "../map/MapCanvas";
 import { dayColor } from "../map/mapTheme";
 import { addSavedPlace, listSavedPlaces } from "../savedPlaces/savedPlacesApi";
-import { distanceKm, parseTripPlaces, tripDays, type TripPlace } from "./itineraryPlaces";
+import { parseTripPlaces, tripDays, type TripPlace } from "./itineraryPlaces";
 import { useNavigate } from "react-router";
 import { useConfirm } from "../../components/dialogContext";
 import { track } from "../../lib/analytics";
@@ -31,8 +31,8 @@ import { keepOffline } from "./offlineTrips";
  * other travelers can save a copy. The plan text is kept for offline reading.
  *
  * Venues come from the itinerary's own mapbox: links (itineraryPlaces.ts) and
- * are geocoded in the browser, biased to each link's city. Results are cached
- * in localStorage per itinerary, so a trip is geocoded once per device.
+ * are looked up in the browser near each link's city. Results are kept in
+ * sessionStorage, because Mapbox allows only temporary use of them.
  * Works for the owner and, for public itineraries, for anyone with the link.
  */
 
@@ -56,10 +56,8 @@ function useWide(): boolean {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** A geocoder hit further than this from the link's city is treated as a miss. */
-const MAX_KM_FROM_CITY = 60;
 const GEOCODE_CONCURRENCY = 4;
-const CACHE_PREFIX = "nook_trip_geo_v1:";
+const CACHE_PREFIX = "nook_trip_geo_v2:";
 
 const SRC = "trip-places";
 const L_DOTS = "trip-places-dots";
@@ -69,7 +67,7 @@ type GeoCache = { sig: string; points: Record<string, { lat: number; lng: number
 
 function readCache(id: string, sig: string): GeoCache["points"] | null {
   try {
-    const raw = localStorage.getItem(CACHE_PREFIX + id);
+    const raw = sessionStorage.getItem(CACHE_PREFIX + id);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GeoCache;
     return parsed.sig === sig ? parsed.points : null;
@@ -80,7 +78,7 @@ function readCache(id: string, sig: string): GeoCache["points"] | null {
 
 function writeCache(id: string, sig: string, points: GeoCache["points"]) {
   try {
-    localStorage.setItem(CACHE_PREFIX + id, JSON.stringify({ sig, points }));
+    sessionStorage.setItem(CACHE_PREFIX + id, JSON.stringify({ sig, points }));
   } catch {
     /* storage full or disabled: geocode again next time */
   }
@@ -99,22 +97,32 @@ async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
   return out;
 }
 
-async function geocodePlaces(places: TripPlace[]): Promise<GeoCache["points"]> {
+async function geocodePlaces(trip: Trip, places: TripPlace[]): Promise<{ points: GeoCache["points"]; complete: boolean }> {
+  let complete = true;
+  const lookUp = async <T,>(find: () => Promise<T | undefined>): Promise<T | undefined> => {
+    try {
+      return await find();
+    } catch {
+      complete = false; // Mapbox was busy or unreachable: not the same as "no such place"
+      return undefined;
+    }
+  };
+
+  const countries = await tripCountries([trip.arrival_location, trip.departure_location]);
   const cities = [...new Set(places.map((p) => p.city).filter(Boolean))];
   const centers = new Map<string, { lat: number; lng: number }>();
   await mapWithLimit(cities, GEOCODE_CONCURRENCY, async (city) => {
-    const r = await geocodeVenueDetailed(city);
-    if (r) centers.set(city, { lat: r.lat, lng: r.lng });
+    const center = await lookUp(() => geocodeCity(city, countries));
+    if (center) centers.set(city, center);
   });
 
   const points: GeoCache["points"] = {};
   await mapWithLimit(places, GEOCODE_CONCURRENCY, async (p) => {
     const center = centers.get(p.city);
-    const r = await geocodeVenueDetailed(p.venue, p.city, center);
-    const ok = r && (!center || distanceKm(center, r) <= MAX_KM_FROM_CITY);
-    points[p.key] = ok ? { lat: r.lat, lng: r.lng } : null;
+    // Without its city, a venue could land anywhere in the world.
+    points[p.key] = (center && (await lookUp(() => findVenue(p.venue, center)))) ?? null;
   });
-  return points;
+  return { points, complete };
 }
 
 function formatDay(iso: string | null): string {
@@ -200,10 +208,10 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
       return;
     }
     setGeocoding(true);
-    geocodePlaces(places)
-      .then((points) => {
+    geocodePlaces(itinerary, places)
+      .then(({ points, complete }) => {
         if (cancelled) return;
-        writeCache(itinerary.id, sig, points);
+        if (complete) writeCache(itinerary.id, sig, points);
         apply(points);
       })
       .finally(() => { if (!cancelled) setGeocoding(false); });

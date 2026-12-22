@@ -21,6 +21,7 @@ import { buildSystemPrompt, buildUserPrompt } from '../../api/lib/prompts.js';
 import { buildTravelContext } from '../../api/lib/travelContext.js';
 import { fixItineraryStyle } from '../../api/lib/itineraryStyle.js';
 import { computeMaxTokens, tripDays } from '../../api/lib/itineraryBudget.js';
+import { openaiModel } from '../../api/lib/models.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS } from '../../api/lib/regenerateDay.js';
 import { daySection, venueNames } from '../../src/features/itinerary/itinerarySections.js';
 
@@ -28,7 +29,7 @@ import { daySection, venueNames } from '../../src/features/itinerary/itinerarySe
 // Config
 // ---------------------------------------------------------------------------
 
-const MODEL       = process.env.OPENAI_FALLBACK_MODEL ?? 'gpt-4o-mini';
+const MODEL       = openaiModel();
 const CONCURRENCY = 3;    // parallel API calls
 const TIMEOUT_MS  = 180_000; // a 15-day trip streams for about 2 minutes
 /** Cases (in list order) that also rewrite day 2, as "New plan for this day" does. */

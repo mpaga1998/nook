@@ -37,6 +37,10 @@ describe('buildTravelContext — country & currency inference', () => {
     expect(ctx.currency).toBe('KGS');
   });
 
+  it('uses the euro for Bulgaria, which joined on 2026-01-01', () => {
+    expect(buildTravelContext('Sofia, Bulgaria', '2027-03-19', '2027-03-22').currency).toBe('EUR');
+  });
+
   it('falls back to USD and metric for an unknown location', () => {
     const ctx = buildTravelContext('Atlantis, Fictional Land', '2026-06-01', '2026-06-05');
     expect(ctx.currency).toBe('USD');

@@ -1,8 +1,8 @@
 /**
  * B1: Mapbox Places API integration for itinerary grounding.
  *
- * Before calling OpenAI, we fetch real nearby restaurants, cafés, and
- * attractions for each trip location via the Mapbox Geocoding + Search Box
+ * Before calling OpenAI, we fetch real nearby restaurants and
+ * cafés for each trip location via the Mapbox Geocoding + Search Box
  * APIs. These verified results are injected into the prompt so the model
  * cites real venues instead of hallucinating plausible-sounding ones.
  *
@@ -15,7 +15,7 @@
  */
 
 import { logger } from './log.js';
-import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
+import { geocodeCity } from './geocodeCity.js';
 
 const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
 
@@ -35,7 +35,6 @@ export interface LocationPlaces {
   location: string;
   restaurants: NearbyPlace[];
   cafes: NearbyPlace[];
-  attractions: NearbyPlace[];
 }
 
 export interface PlacesContext {
@@ -47,49 +46,6 @@ export interface PlacesContext {
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
-
-interface GeocodedPoint {
-  lat: number;
-  lng: number;
-}
-
-/**
- * Geocode a human-readable location string to lat/lng via Mapbox Geocoding v5.
- * Returns null on any failure so callers can gracefully skip.
- */
-async function geocodeLocation(location: string): Promise<GeocodedPoint | null> {
-  if (!MAPBOX_TOKEN) return null;
-
-  // Cache check — avoids a Mapbox round-trip for recently seen locations.
-  const cached = await getCachedGeocode(location);
-  if (cached) {
-    logger.info({ location }, 'PLACES: geocode cache hit');
-    return cached;
-  }
-
-  try {
-    const query = encodeURIComponent(location.split(',')[0].trim());
-    const url =
-      `https://api.mapbox.com/geocoding/v5/mapbox.places/${query}.json` +
-      `?access_token=${MAPBOX_TOKEN}&limit=1&types=place,region,country`;
-
-    const res = await fetchWithTimeout(url, FETCH_TIMEOUT_MS);
-    if (!res.ok) return null;
-
-    const data = await res.json() as {
-      features?: Array<{ center?: [number, number] }>;
-    };
-    const center = data.features?.[0]?.center;
-    if (!center) return null;
-
-    const coords = { lng: center[0], lat: center[1] };
-    // Fire-and-forget — don't hold up the response for a cache write.
-    void setCachedGeocode(location, coords.lat, coords.lng);
-    return coords;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Fetch nearby POIs of a given Mapbox category around a lat/lng.
@@ -156,12 +112,12 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
 
 /**
  * For each unique location in the trip (arrival, stops, departure), fetch
- * verified nearby restaurants, cafés, and attractions via Mapbox.
+ * verified nearby restaurants and cafés via Mapbox.
  *
  * Locations are de-duplicated so a trip that starts and ends in the same city
  * only fires one geocode + search round-trip.
  *
- * All requests for a single location's three categories run in parallel;
+ * All requests for a single location's two categories run in parallel;
  * all locations run in parallel too (usually 1–3 locations per trip).
  */
 export async function fetchPlacesContext(
@@ -189,18 +145,19 @@ export async function fetchPlacesContext(
 
   const results = await Promise.all(
     uniqueLocations.map(async (location): Promise<LocationPlaces | null> => {
-      const coords = await geocodeLocation(location);
+      const coords = await geocodeCity(location);
       if (!coords) return null;
 
       geocodedCoords.set(location, coords);
 
-      const [restaurants, cafes, attractions] = await Promise.all([
+      // No sights: Mapbox lists the ones nearest the centre, and with that list the
+      // model recommended kiosks and tour offices and skipped the famous places.
+      const [restaurants, cafes] = await Promise.all([
         fetchNearbyCategory('restaurant', coords.lat, coords.lng),
         fetchNearbyCategory('cafe', coords.lat, coords.lng),
-        fetchNearbyCategory('attraction', coords.lat, coords.lng),
       ]);
 
-      return { location, restaurants, cafes, attractions };
+      return { location, restaurants, cafes };
     })
   );
 
@@ -221,8 +178,7 @@ export function renderPlacesContext(ctx: PlacesContext): string {
 
   for (const loc of ctx.byLocation) {
     const cityName = loc.location.split(',')[0].trim();
-    const hasAny =
-      loc.restaurants.length || loc.cafes.length || loc.attractions.length;
+    const hasAny = loc.restaurants.length || loc.cafes.length;
     if (!hasAny) continue;
 
     const lines: string[] = [
@@ -238,12 +194,6 @@ export function renderPlacesContext(ctx: PlacesContext): string {
     if (loc.cafes.length) {
       lines.push('- *Cafés:*');
       for (const p of loc.cafes) {
-        lines.push(`  - ${p.name}${p.address ? ` (${p.address})` : ''}`);
-      }
-    }
-    if (loc.attractions.length) {
-      lines.push('- *Attractions:*');
-      for (const p of loc.attractions) {
         lines.push(`  - ${p.name}${p.address ? ` (${p.address})` : ''}`);
       }
     }

@@ -1,93 +1,96 @@
 /**
- * Client-side venue geocoding for on-demand Maps link generation
- * Fetches coordinates only when user clicks the map emoji
+ * Finds a trip's cities and venues on the map, in the browser.
+ *
+ * Venues use Mapbox Search Box: Geocoding v5 no longer knows restaurants and
+ * sights, and answers with a street or town that sounds similar. Cities use v5.
+ * Mapbox allows only temporary use of these results, so don't store them.
  */
 
-interface MapboxGeocodeResponse {
-  features: Array<{
-    center: [number, number]; // [longitude, latitude]
-    place_name: string;
-    relevance: number; // 0–1 match confidence
-  }>;
+import { pickBestMatch, type LatLng, type SearchFeature } from '../../api/lib/placeMatch';
+import { townCentre } from '../../api/lib/townCentres';
+
+const RETRY_MS = 1100;
+
+interface CityFeature {
+  center: [number, number];
+  text: string;
+  context?: { id: string; short_code?: string }[];
+  properties?: { short_code?: string };
 }
 
-/** Full geocoding result including place name and match confidence. */
-export interface GeocodingResult {
-  lat: number;
-  lng: number;
-  placeName: string;
-  relevance: number;
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+async function getFeatures<T>(url: string): Promise<T[]> {
+  let res = await fetch(url);
+  // Search Box allows 10 requests a second, and a long trip can go over that.
+  if (res.status === 429) {
+    await new Promise((r) => setTimeout(r, RETRY_MS));
+    res = await fetch(url);
+  }
+  if (!res.ok) throw new Error(`Mapbox answered ${res.status}`);
+  return ((await res.json()) as { features?: T[] }).features ?? [];
+}
+
+function searchCities(name: string, countries: string[]): Promise<CityFeature[]> {
+  const params = new URLSearchParams({
+    access_token: import.meta.env.VITE_MAPBOX_TOKEN,
+    // Without autocomplete=false, "Porto" finds Portugal.
+    autocomplete: 'false',
+    // With neighborhood, "Hoi An" is the old town. Without it, a commune 600 km away comes first.
+    types: 'place,locality,neighborhood,district,region,country',
+    language: 'en',
+    limit: '5',
+  });
+  if (countries.length > 0) params.set('country', countries.join(','));
+  return getFeatures(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(name)}.json?${params}`);
+}
+
+/** Country codes of the places a trip starts and ends, from names such as "Lisbon, Portugal". */
+export async function tripCountries(locations: (string | null | undefined)[]): Promise<string[]> {
+  if (!import.meta.env.VITE_MAPBOX_TOKEN) return [];
+  const names = [...new Set(locations.filter((l): l is string => !!l?.trim()))];
+  const codes = await Promise.all(
+    names.map(async (name) => {
+      const [f] = await searchCities(name, []).catch(() => []);
+      return f?.context?.find((c) => c.id.startsWith('country'))?.short_code ?? f?.properties?.short_code;
+    }),
+  );
+  return [...new Set(codes.filter((c): c is string => /^[a-z]{2}$/i.test(c ?? '')))];
 }
 
 /**
- * Geocode with full result details.
- * Accepts an optional proximity bias (city center) so ambiguous venue names
- * resolve to the correct city. Used by ItineraryMapLayer.
+ * Find a city that a trip only names ("Lagos"). A city of that name in one of
+ * the trip's own countries wins over a bigger one elsewhere.
  */
-export async function geocodeVenueDetailed(
-  venueName: string,
-  cityHint?: string,
-  proximity?: { lat: number; lng: number },
-): Promise<GeocodingResult | undefined> {
-  if (!venueName || venueName.trim().length === 0) return undefined;
+export async function geocodeCity(city: string, countries: string[] = []): Promise<LatLng | undefined> {
+  if (!city.trim() || !import.meta.env.VITE_MAPBOX_TOKEN) return undefined;
+  const wanted = plain(city.split(',')[0]);
+  const nearby = countries.length > 0 ? await searchCities(city, countries) : [];
+  const hit = nearby.find((f) => plain(f.text) === wanted) ?? (await searchCities(city, []))[0];
+  return hit && townCentre({ lat: hit.center[1], lng: hit.center[0] });
+}
 
-  const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN;
-  if (!mapboxToken) {
-    console.warn('⚠️ VITE_MAPBOX_TOKEN not set');
-    return undefined;
-  }
+/** Find a restaurant, sight or station near its city. Undefined when Mapbox doesn't know it. */
+export async function findVenue(venue: string, near?: LatLng): Promise<LatLng | undefined> {
+  const q = venue.trim().slice(0, 200);
+  const token = import.meta.env.VITE_MAPBOX_TOKEN;
+  if (!q || !token) return undefined;
+  const params = new URLSearchParams({ q, access_token: token, limit: '5' });
+  if (near) params.set('proximity', `${near.lng},${near.lat}`);
+  const features = await getFeatures<SearchFeature>(`https://api.mapbox.com/search/searchbox/v1/forward?${params}`);
+  return pickBestMatch(q, features, near) ?? undefined;
+}
 
+/** Look up the city, then the venue near it. Undefined when either can't be found. */
+export async function geocodeVenue(venue: string, city?: string): Promise<LatLng | undefined> {
   try {
-    // Do NOT embed cityHint in the query string — if the venue isn't in Mapbox's
-    // index, appending ", Milan" causes every failed query to return the city
-    // centroid instead of undefined, stacking all unfound pins at the same point.
-    // Proximity bias alone is the correct signal.
-    const query = venueName;
-    const encodedQuery = encodeURIComponent(query);
-    const params = new URLSearchParams({ limit: '1', access_token: mapboxToken });
-    if (proximity) params.set('proximity', `${proximity.lng},${proximity.lat}`);
-    // cityHint is kept as a parameter for call-site clarity but is no longer
-    // embedded in the query. Suppress the unused-var lint warning:
-    void cityHint;
-
-    const response = await fetch(
-      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodedQuery}.json?${params}`,
-    );
-
-    if (!response.ok) {
-      console.error(`Mapbox geocoding error: ${response.statusText}`);
-      return undefined;
-    }
-
-    const data: MapboxGeocodeResponse = await response.json();
-    if (data.features && data.features.length > 0) {
-      const [longitude, latitude] = data.features[0].center;
-      return {
-        lat: latitude,
-        lng: longitude,
-        placeName: data.features[0].place_name,
-        relevance: data.features[0].relevance,
-      };
-    }
-
-    return undefined;
+    const center = city ? await geocodeCity(city) : undefined;
+    if (city && !center) return undefined;
+    return await findVenue(venue, center);
   } catch (error) {
-    console.error(`Geocoding error for "${venueName}":`, error);
+    console.error(`Could not look up "${venue}":`, error);
     return undefined;
   }
-}
-
-/**
- * Geocode a venue name to get coordinates (called on-demand).
- * Returns [lat, lng] for backward compatibility with existing callers.
- */
-export async function geocodeVenue(
-  venueName: string,
-  cityHint?: string,
-): Promise<[number, number] | undefined> {
-  const result = await geocodeVenueDetailed(venueName, cityHint);
-  if (!result) return undefined;
-  return [result.lat, result.lng];
 }
 
 /**
@@ -172,7 +175,7 @@ export async function openVenueInMaps(venueName: string, city: string): Promise<
   const query = city ? `${venueName} ${city}` : venueName;
 
   try {
-    const result = await geocodeVenueDetailed(venueName, city);
+    const result = await geocodeVenue(venueName, city);
 
     if (result) {
       const url = apple
@@ -221,7 +224,7 @@ export function openVenueInMapsSync(venueName: string, city: string): void {
 
   // Async-upgrade: geocode and navigate the already-open tab to a precise URL.
   if (win) {
-    geocodeVenueDetailed(venueName, city)
+    geocodeVenue(venueName, city)
       .then((result) => {
         if (result && !win.closed) {
           const preciseUrl = apple

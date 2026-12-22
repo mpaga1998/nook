@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api/lib/log.js', () => ({ logger: { warn: vi.fn(), info: vi.fn() } }));
 
-import { MapboxTokenError, nameMatch, pickBestMatch, searchPlace, type SearchFeature } from '../../api/lib/placeSearch.js';
+import { nameMatch, pickBestMatch, type SearchFeature } from '../../api/lib/placeMatch.js';
+import { MapboxTokenError, searchPlace } from '../../api/lib/placeSearch.js';
 
 const MILAN = { lat: 45.464, lng: 9.19 };
 

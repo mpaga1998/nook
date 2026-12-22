@@ -18,12 +18,11 @@
 import OpenAI from 'openai';
 import { initSupabase } from './supabaseServer.js';
 import { logger } from './log.js';
-import { getCachedGeocode, setCachedGeocode } from './geocodeCache.js';
+import { geocodeCity } from './geocodeCity.js';
+import { openaiModel } from './models.js';
 import { MapboxTokenError, searchPlace } from './placeSearch.js';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const MAPBOX_TOKEN = process.env.MAPBOX_TOKEN ?? '';
-const GEOCODE_TIMEOUT_MS = 2000;
 
 export type PlaceType = 'food' | 'sight' | 'nightlife' | 'shop' | 'transport' | 'accommodation';
 
@@ -94,7 +93,7 @@ export function parseRawPlacesJson(raw: string): RawPlace[] {
 }
 
 async function extractPlacesFromMarkdown(markdown: string): Promise<RawPlace[]> {
-  const model = process.env.OPENAI_FALLBACK_MODEL || 'gpt-5.4-mini';
+  const model = openaiModel();
   const response = await openai.chat.completions.create({
     model,
     messages: [
@@ -127,37 +126,6 @@ async function mapInBatches<T, R>(items: T[], fn: (item: T) => Promise<R | null>
     out.push(...batch.map((r) => (r.status === 'fulfilled' ? r.value : null)));
   }
   return out;
-}
-
-/** Coordinates of a city, area or country. Venues go through searchPlace instead. */
-export async function geocodeCity(city: string): Promise<{ lat: number; lng: number } | null> {
-  if (!MAPBOX_TOKEN) return null;
-
-  const cacheKey = `city:${city}`;
-  const cached = await getCachedGeocode(cacheKey);
-  if (cached) return cached;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
-  try {
-    const url =
-      `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(city)}.json` +
-      // Without autocomplete=false, "Porto" finds Portugal and "Roma" finds Romania.
-      `?access_token=${MAPBOX_TOKEN}&limit=1&autocomplete=false&types=place,locality,neighborhood,district,region,country`;
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] } }[] };
-    const coords = json.features?.[0]?.geometry?.coordinates;
-    if (!coords) return null;
-    const result = { lat: coords[1], lng: coords[0] };
-    // Fire-and-forget cache write.
-    void setCachedGeocode(cacheKey, result.lat, result.lng);
-    return result;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -351,7 +319,7 @@ export function onlySpecificPlaces(places: RawSocialPlace[]): RawSocialPlace[] {
 
 /** Call the LLM to extract raw place candidates from a social caption. */
 async function extractRawSocialPlaces(caption: string): Promise<RawSocialPlace[]> {
-  const model = process.env.OPENAI_FALLBACK_MODEL || 'gpt-4o-mini';
+  const model = openaiModel();
   const response = await openai.chat.completions.create({
     model,
     messages: [

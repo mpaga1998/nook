@@ -189,7 +189,7 @@ const PRACTICAL_INFO: Record<string, PracticalInfo> = {
   },
   BG: {
     visa: 'EU member: EU/EEA: free entry. US/UK/CA/AU/NZ: 90-day visa-free.',
-    sim: 'A1 or Yettel Bulgaria SIMs at airports/shops (~BGN 10–20). Airalo eSIM works.',
+    sim: 'A1 or Yettel Bulgaria SIMs at airports/shops (~€5–10). Airalo eSIM works.',
     tipping: '10% is appreciated at restaurants.',
     water: 'Tap water varies — safe in Sofia and major cities, bottled recommended in smaller towns.',
     power: 'Type C/F (230V). EU plugs work everywhere.',

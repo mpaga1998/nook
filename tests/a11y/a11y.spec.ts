@@ -12,7 +12,7 @@
  * Fails on any "serious" or "critical" axe violation.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { stubSupabase } from './stub';
+import { stubSupabase, stubPlaceLookups } from './stub';
 import AxeBuilder from '@axe-core/playwright';
 
 async function expectNoSeriousViolations(page: Page, name: string) {
@@ -212,11 +212,7 @@ test('axe: trip plan and map', async ({ page }) => {
         arrival_location: 'Lisbon', start_date: '2026-12-07', end_date: '2026-12-08',
       }),
     }));
-  await page.route('https://api.mapbox.com/geocoding/**', (r) =>
-    r.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ features: [{ center: [-9.14, 38.72], place_name: 'Lisbon', relevance: 1 }] }),
-    }));
+  await stubPlaceLookups(page);
   await page.goto('/trip/00000000-0000-4000-8000-0000000000bb');
   await page.getByRole('button', { name: /Day 1/ }).waitFor();
   await expectNoSeriousViolations(page, 'trip plan');
