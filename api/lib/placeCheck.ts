@@ -4,8 +4,8 @@
  * Mapbox. One of them alone misses too many real places to be believed.
  */
 import type { CommunityPinsContext } from './communityPins.js';
-import { isOpenPlace, namesOf, openPlacesAt } from './openPlaces.js';
-import { nameMatch, type LatLng } from './placeMatch.js';
+import { isOpenPlace, namesOf, openPlacesAt, type OpenCity } from './openPlaces.js';
+import { distanceKm, nameMatch, type LatLng } from './placeMatch.js';
 import type { PlacesContext } from './placesContext.js';
 import { isInTown } from './placeSearch.js';
 import type { Positions, Problem } from './tripChecks.js';
@@ -17,26 +17,43 @@ const CHECKED: StopKind[] = ['sight', 'nightlife', 'stay'];
 /** All of the name's words, somewhere in what the traveler wrote. */
 const ALL_WORDS = 0.8;
 
+/** The planner adds these to the real name: "Töölönlahti Bay", "Karen Blixen Museum gardens". */
+const LAST_WORD = /\s+(bay|quay|gardens?|riverside|waterfront|promenade|viewpoint|area|district|neighbou?rhood)$/i;
+/** Our lists reach this far from the town they are for. */
+const LISTED_KM = 25;
+
 /** "Praça do Comércio & Arco da Rua Augusta", "Hamburger Bahnhof – Nationalgalerie": one real half is enough. */
-const parts = (name: string) => [name, ...name.split(/\s+(?:&|and|[-–—/|])\s+/i)].flatMap(namesOf);
+const parts = (name: string) => [name, name.replace(LAST_WORD, ''), ...name.split(/\s+(?:&|and|[-–—/|])\s+/i)].flatMap(namesOf);
+
+/** "Java House Yaya Centre": a chain and the mall it is in. */
+function isBranch(city: OpenCity, name: string): boolean {
+  const words = name.split(/\s+/);
+  for (let i = 2; i <= words.length - 2; i++) {
+    if (isOpenPlace(city, words.slice(0, i).join(' ')) && isOpenPlace(city, words.slice(i).join(' '))) return true;
+  }
+  return false;
+}
 
 export function placeChecker(
   input: TripInput,
   { pins, places }: { pins?: CommunityPinsContext; places?: PlacesContext } = {},
   inTown: (name: string, town: LatLng) => Promise<boolean> = isInTown,
 ) {
-  const listed = [
-    ...(pins?.pins ?? []),
-    ...(places?.byLocation ?? []).flatMap((l) => [...l.restaurants, ...l.cafes]),
-  ].map((p) => p.name.trim().toLowerCase());
+  const listed: { name: string; at?: LatLng }[] = [
+    ...(pins?.pins ?? []).map((p) => ({ name: p.name, at: p })),
+    ...(places?.byLocation ?? []).flatMap((l) => [...l.restaurants, ...l.cafes].map((p) => ({ name: p.name, at: places?.geocodedCoords.get(l.location) }))),
+  ];
+  /** Its own town counts: the model once put a bar from Seville's list in Lisbon. */
+  const isListed = (name: string, town: LatLng) =>
+    listed.some((l) => l.at && l.name.trim().toLowerCase() === name.toLowerCase() && distanceKm(l.at, town) <= LISTED_KM);
   const wishes = [...(input.desiredAttractions ?? []), input.notes ?? ''].join(' ');
   const answers = new Map<string, Promise<boolean>>();
 
   const lookUp = async (name: string, town: LatLng): Promise<boolean> => {
     const known = await openPlacesAt(town);
-    if (!known || listed.includes(name.toLowerCase()) || nameMatch(name, wishes) >= ALL_WORDS) return true;
+    if (!known || isListed(name, town) || nameMatch(name, wishes) >= ALL_WORDS) return true;
     const names = [...new Set(parts(name))];
-    if (names.length === 0 || names.some((n) => isOpenPlace(known, n))) return true;
+    if (names.length === 0 || names.some((n) => isOpenPlace(known, n)) || isBranch(known, name)) return true;
     return (await Promise.all(names.map((n) => inTown(n, town)))).some(Boolean);
   };
 

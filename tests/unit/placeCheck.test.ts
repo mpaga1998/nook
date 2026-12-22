@@ -56,13 +56,29 @@ describe('placeChecker', () => {
   it('stays silent about what it cannot know', async () => {
     const check = placeChecker(
       { ...TRIP, notes: 'We must see the Zyxwv Palace!' },
-      { pins: { pins: [{ id: '1', name: 'Qwrtp Corner', category: 'food', location: 'Lisbon', lat: 0, lng: 0 }] } },
+      { pins: { pins: [{ id: '1', name: 'Qwrtp Corner', category: 'food', location: 'Lisbon', ...LISBON }] } },
       nowhere,
     );
     const { problems } = await check(day(
       stop('Zyxwv Palace'), stop('Qwrtp Corner'), stop('Sunset by the xyzzy', { kind: 'activity' }), stop('Xyzzy', { town: 'Porto' }),
       stop('Xyzzy', { town: 'Nowhere' }), stop('Castelo de São Jorge and Xyzzy'),
     ), at);
+    expect(problems).toEqual([]);
+  });
+
+  it('trusts a listed place only in its own town', async () => {
+    const places = {
+      byLocation: [{ location: 'Seville, Spain', restaurants: [{ name: 'Xyzzy Bar', category: '', address: '' }], cafes: [] }],
+      geocodedCoords: new Map([['Seville, Spain', { lat: 37.39, lng: -5.99 }]]),
+    };
+    expect((await placeChecker(TRIP, { places }, nowhere)(day(meal('Xyzzy Bar')), at)).problems).toHaveLength(1);
+  });
+
+  it('knows a real place with a word added, and a branch of a chain', async () => {
+    const nairobi = new Map([['Nairobi', { lat: -1.286, lng: 36.82 }], ['Helsinki', { lat: 60.17, lng: 24.94 }]]);
+    const { problems } = await placeChecker(TRIP, {}, nowhere)(day(
+      stop('Karen Blixen Museum gardens', { town: 'Nairobi' }), stop('Java House Yaya Centre', { town: 'Nairobi' }), stop('Töölönlahti Bay', { town: 'Helsinki' }),
+    ), nairobi);
     expect(problems).toEqual([]);
   });
 
