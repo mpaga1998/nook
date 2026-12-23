@@ -66,6 +66,14 @@ describe('swapOptions', () => {
     expect((await swapOptions(request())).pins.map((p) => p.name)).toEqual(['Round The Corner']);
   });
 
+  it('looks less far for a meal than for a sight', async () => {
+    says();
+    m.pins.mockResolvedValue([pin('Two Kilometres Up', { lat: 38.738 })]);
+    m.search.mockResolvedValue({ lat: 38.72, lng: -9.14 });
+    expect((await swapOptions(request())).pins).toEqual([]);
+    expect((await swapOptions(request({ meal: undefined, kind: 'sight' }))).pins).toHaveLength(1);
+  });
+
   it('leaves out ideas that nobody can find', async () => {
     says('Zzyzx Qwertz Palace', 'Cervejaria Ramiro');
     m.inTown.mockImplementation(async (name: string) => !name.includes('Qwertz'));

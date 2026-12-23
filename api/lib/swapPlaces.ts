@@ -24,6 +24,8 @@ const PINS_ASKED = 60;
 const MAX_TOKENS = 1200;
 /** How far a pin may be from what it replaces or from what is around it, and from the centre when those can't be found. */
 const PIN_KM = 2.5;
+/** People walk less far to eat. */
+const MEAL_KM = 1.5;
 const CENTER_KM = 4;
 
 const MEALS: MealKind[] = ['breakfast', 'lunch', 'dinner'];
@@ -97,7 +99,8 @@ const SYSTEM = `You help a budget traveler replace one place in a planned day.
 - Suggest six real places that exist today, by the exact name on the map. Never invent one. If unsure that a place exists, leave it out.
 - All of them are in the town given, and open on that weekday at that time and for the hour after it. If a place closes early or keeps odd days, leave it out.
 - Never the place to replace, also not under a longer or shorter name.
-- Prefer places a short walk from what comes before and after, and different from each other.
+- All of them within a 15-minute walk of what comes before or after, or of the place to replace. Leave out anything in another part of town, and any branch you are not sure of.
+- Make them different from each other.
 - Plain words, no marketing.`;
 
 function question(r: SwapRequest, pins: { name: string }[]): string {
@@ -164,7 +167,8 @@ export async function swapOptions(r: SwapRequest): Promise<SwapOptions> {
     ])
     : [[], []];
   const spots = around.filter((p): p is LatLng => p !== null);
-  const near = center ? all.filter((p) => (spots.length > 0 ? spots.some((s) => distanceKm(p, s) <= PIN_KM) : distanceKm(p, center) <= CENTER_KM)) : [];
+  const reach = r.meal ? MEAL_KM : PIN_KM;
+  const near = center ? all.filter((p) => (spots.length > 0 ? spots.some((s) => distanceKm(p, s) <= reach) : distanceKm(p, center) <= CENTER_KM)) : [];
   const candidates = near.filter((p) => !taken.some((t) => samePlace(t, p.name))).slice(0, 15);
   // A wish needs judgement, so then the model picks from the pins too.
   const pins: NewPlace[] = r.wish ? [] : fresh(candidates.slice(0, MAX_PINS))
