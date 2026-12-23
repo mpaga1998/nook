@@ -17,7 +17,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           Draft pending legal review.
         </div>
 
-        <p className="text-sm text-sand-500 mb-8">Last updated: December 5, 2026</p>
+        <p className="text-sm text-sand-500 mb-8">Last updated: December 23, 2026</p>
 
         <h1 className="text-2xl font-bold mb-6">Privacy Policy</h1>
 
@@ -45,6 +45,11 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             <strong>Content you create:</strong> pins (title, description, category, photos, tips,
             geographic coordinates), itineraries, comments, reactions, bookmarks, saved places and
             trip lists.
+          </li>
+          <li>
+            <strong>Trip feedback:</strong> how you rate the days of your trips, and which places you
+            swap for others in a plan. Only you can see them in nook. They are deleted with your
+            account, and with the trip they belong to.
           </li>
           <li>
             <strong>Safety data:</strong> the people you block, and reports you send about pins,
@@ -107,6 +112,10 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
           <li>To create and manage your account.</li>
           <li>To display your pins and itineraries on the map and to other users.</li>
           <li>To generate AI-powered itineraries based on your trip inputs.</li>
+          <li>
+            To learn from day ratings and swapped places what makes a good day, and improve the trip
+            planner.
+          </li>
           <li>To find places in links and screenshots you import.</li>
           <li>To send the notifications you turned on.</li>
           <li>To enforce our Community Guidelines and Terms of Service, including reviewing reports.</li>

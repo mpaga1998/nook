@@ -10,7 +10,7 @@ import { streamCompletion } from './llm.js';
 import { logger } from './log.js';
 import { placeChecker } from './placeCheck.js';
 import { distanceKm, keyWords, type LatLng } from './placeMatch.js';
-import { searchPlace } from './placeSearch.js';
+import { findInTown, searchPlace } from './placeSearch.js';
 import { plain, type Positions } from './tripChecks.js';
 import { cleanText, type MealKind, type StopKind, type TripDay, type TripItem } from './tripPlan.js';
 import { townFinder } from './tripTowns.js';
@@ -27,6 +27,9 @@ const PIN_KM = 2.5;
 /** People walk less far to eat. */
 const MEAL_KM = 1.5;
 const CENTER_KM = 4;
+/** Further from the centre than this, a found position is more likely a namesake. */
+const TRUSTED_KM = 20;
+const MIN_IDEAS = 2;
 
 const MEALS: MealKind[] = ['breakfast', 'lunch', 'dinner'];
 const KINDS: StopKind[] = ['sight', 'activity', 'nightlife', 'stay'];
@@ -189,5 +192,14 @@ export async function swapOptions(r: SwapRequest): Promise<SwapOptions> {
     const day: TripDay = { day: 1, date: r.date, title: '', items: [item] };
     return (await check(day, at)).problems.length === 0;
   }));
-  return { pins, ideas: ideas.filter((_, i) => real[i]).slice(0, MAX_IDEAS) };
+  const found = ideas.filter((_, i) => real[i]);
+  const far = await Promise.all(found.map(async (p) => {
+    if (!center || spots.length === 0) return false;
+    const point = await findInTown(p.name, center).catch(() => null);
+    return point !== null && distanceKm(point, center) <= TRUSTED_KM && !spots.some((s) => distanceKm(point, s) <= reach);
+  }));
+  // Better a walk than nothing to choose from.
+  const close = found.filter((_, i) => !far[i]);
+  const rest = found.filter((_, i) => far[i]).slice(0, Math.max(0, MIN_IDEAS - close.length));
+  return { pins, ideas: [...close, ...rest].slice(0, MAX_IDEAS) };
 }

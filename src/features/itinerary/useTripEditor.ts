@@ -6,6 +6,7 @@ import type { Positions } from '../../../api/lib/tripChecks';
 import { track } from '../../lib/analytics';
 import { geocodeCity, tripCountries } from '../../lib/venueGeocoding';
 import { repairDay } from './itineraryApi';
+import { recordSwap } from './tripFeedback';
 import type { ItineraryInput } from './types';
 
 const TOAST = 'trip-edit';
@@ -58,9 +59,9 @@ async function findTowns(plan: TripPlan, trip: ItineraryInput): Promise<Position
 /**
  * Swap, move and remove on a planned trip, with undo. `apply` gets every new
  * version of the trip, also after an undo. With another `tripKey` it is
- * another trip, and everything starts over.
+ * another trip, and everything starts over. `savedId` is its id once saved.
  */
-export function useTripEditor(plan: TripPlan | null, trip: ItineraryInput | null, apply: (plan: TripPlan) => void, tripKey: string | number): TripEditor {
+export function useTripEditor(plan: TripPlan | null, trip: ItineraryInput | null, apply: (plan: TripPlan) => void, tripKey: string | number, savedId: string | null = null): TripEditor {
   const [editing, setEditing] = useState<number | null>(null);
   const [open, setOpen] = useState<TripEditor['open']>(null);
   const [fixing, setFixing] = useState<number | null>(null);
@@ -76,7 +77,7 @@ export function useTripEditor(plan: TripPlan | null, trip: ItineraryInput | null
   applyRef.current = apply;
   const keyRef = useRef(tripKey);
   keyRef.current = tripKey;
-  const history = useRef<TripPlan[]>([]);
+  const history = useRef<{ plan: TripPlan; undone?: () => void }[]>([]);
   const lookedUp = useRef(false);
 
   useEffect(() => () => {
@@ -102,15 +103,16 @@ export function useTripEditor(plan: TripPlan | null, trip: ItineraryInput | null
     event.preventDefault();
     const last = history.current.pop();
     if (!last) return;
-    show(last);
+    show(last.plan);
+    last.undone?.();
     say('Change undone');
   };
 
-  const change = (day: number, next: TripDay, text: string) => {
+  const change = (day: number, next: TripDay, text: string, undone?: () => void) => {
     const old = now.current;
     if (!old) return;
     setBefore((b) => (b.has(day) ? b : new Map(b).set(day, old)));
-    history.current.push(old);
+    history.current.push({ plan: old, undone });
     show(putDay(old, next));
     say(text);
   };
@@ -178,7 +180,7 @@ export function useTripEditor(plan: TripPlan | null, trip: ItineraryInput | null
       const { day, item } = swapItem(open.day, open.item, place);
       marks.set(item, 'changed');
       setOpen(null);
-      change(day.day, day, `${place.name} is in your plan`);
+      change(day.day, day, `${place.name} is in your plan`, recordSwap(savedId, open.item, place));
       track('trip_day_edited', { action: 'swap', pin: Boolean(place.pinId) });
     },
     onMove: (time) => {

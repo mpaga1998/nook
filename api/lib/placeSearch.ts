@@ -56,6 +56,12 @@ export async function searchPlace(name: string, near?: LatLng): Promise<LatLng |
   return q ? pickBestMatch(q, (await search(q, near)) ?? [], near) : null;
 }
 
+/** Where it is in this town, or null when that isn't clear. */
+export async function findInTown(name: string, town: LatLng): Promise<LatLng | null> {
+  const q = name.trim().slice(0, 200);
+  return q ? pickInTown(q, (await search(q, town)) ?? [], town) : null;
+}
+
 /** False only when Mapbox answered and has no such place in this town. */
 export async function isInTown(name: string, town: LatLng): Promise<boolean> {
   const q = name.trim().slice(0, 200);

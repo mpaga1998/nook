@@ -8,11 +8,11 @@ import { TRIP_EVENTS_TYPE, type TripPlan } from '../../api/lib/tripPlan';
 
 const ID = '00000000-0000-4000-8000-0000000000bc';
 
-async function openTrip(page: Page, owner = '00000000-0000-4000-8000-000000000001', works = true) {
+async function openTrip(page: Page, owner = '00000000-0000-4000-8000-000000000001', works = true, plan = PLAN) {
   const saved: { trip_plan: TripPlan; markdown_content: string }[] = [];
   await stubSupabase(page, true, {
     itineraries: [{
-      id: ID, user_id: owner, title: 'Berlin to Kraków', trip_plan: PLAN, markdown_content: planMarkdown(PLAN), is_public: true,
+      id: ID, user_id: owner, title: 'Berlin to Kraków', trip_plan: plan, markdown_content: planMarkdown(plan), is_public: true,
       arrival_location: 'Berlin, Germany', departure_location: 'Kraków, Poland', start_date: '2027-04-16', end_date: '2027-04-18',
     }],
   });
@@ -23,7 +23,7 @@ async function openTrip(page: Page, owner = '00000000-0000-4000-8000-00000000000
     return works ? r.fulfill({ json: [{ id: ID }] }) : r.fulfill({ status: 500, json: { message: 'down' } });
   });
   await page.goto(`/trip/${ID}`);
-  await expect(page.getByRole('heading', { name: 'Arrival and Kreuzberg' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Day 1' })).toBeVisible();
   return saved;
 }
 
@@ -45,6 +45,11 @@ test('swap a meal, and undo it', async ({ page }) => {
     await r.fulfill({ json: asked.wish
       ? { pins: [], ideas: [{ name: 'Vöner', why: 'vegan döner', price: 7 }] }
       : { pins: [{ name: 'Burgermeister', why: '', pinId: '00000000-0000-4000-8000-00000000a002' }], ideas: [{ name: 'Henne', why: 'fried chicken', price: 14 }] } });
+  });
+  const swaps: string[] = [];
+  await page.route('**/rest/v1/trip_swaps*', async (r) => {
+    swaps.push(r.request().method() === 'POST' ? `${r.request().postDataJSON().from_place} > ${r.request().postDataJSON().to_place}` : r.request().method());
+    await r.fulfill({ json: { id: 's1' } });
   });
   await expect(actions(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit day' }).click();
@@ -71,6 +76,7 @@ test('swap a meal, and undo it', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Lunch: Markthalle Neun' })).toBeVisible();
   await expect.poll(() => saved.length).toBe(2);
   expect(saved[1].markdown_content).toBe(planMarkdown(PLAN));
+  await expect.poll(() => swaps).toEqual(['Markthalle Neun > Vöner', 'DELETE']);
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(actions(page)).toHaveCount(0);
 });
@@ -125,4 +131,27 @@ test("someone else's trip can't be changed", async ({ page }) => {
   await openTrip(page, '00000000-0000-4000-8000-000000000002');
   await expect(page.getByRole('button', { name: 'Save a copy to my trips' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit day' })).toHaveCount(0);
+});
+
+test('rate a day that is over', async ({ page }) => {
+  let sent: unknown;
+  // Yesterday was day 1, so today is day 2.
+  const date = (n: number) => {
+    const d = new Date(Date.now() + (n - 1) * 86_400_000);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
+  };
+  await openTrip(page, undefined, true, { ...PLAN, days: PLAN.days.map((d, i) => ({ ...d, date: date(i) })) });
+  await page.route('**/rest/v1/trip_day_ratings*', async (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    sent = r.request().postDataJSON();
+    await r.fulfill({ status: 201, body: '' });
+  });
+  await expect(page.getByRole('heading', { name: 'Berlin to Kraków', level: 2 })).toBeVisible();
+  await expect(page.getByText('How was this day?')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Day 1' }).click();
+  await expect(page.getByText('How was this day?')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Loved it' }).click();
+  await expect(page.getByRole('button', { name: 'Loved it' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => sent).toMatchObject({ itinerary_id: ID, day: 1, rating: 'loved' });
 });
