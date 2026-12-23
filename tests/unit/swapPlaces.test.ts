@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ answer: vi.fn(), pins: vi.fn(), inTown: vi.fn(), search: vi.fn() }));
+const m = vi.hoisted(() => ({ answer: vi.fn(), pins: vi.fn(), inTown: vi.fn(), search: vi.fn(), find: vi.fn() }));
 vi.mock('../../api/lib/llm.js', () => ({ streamCompletion: m.answer }));
 vi.mock('../../api/lib/log.js', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('../../api/lib/communityPins.js', () => ({ queryPinsNear: m.pins }));
 vi.mock('../../api/lib/geocodeCity.js', () => ({ geocodeCity: async () => ({ lat: 38.72, lng: -9.14 }), townsNamed: async () => [] }));
-vi.mock('../../api/lib/placeSearch.js', () => ({ isInTown: m.inTown, searchPlace: m.search }));
+vi.mock('../../api/lib/placeSearch.js', () => ({ isInTown: m.inTown, searchPlace: m.search, findInTown: m.find }));
 
 import { parseSwap, swapOptions } from '../../api/lib/swapPlaces.js';
 import type { SwapRequest } from '../../api/lib/tripEdit.js';
@@ -25,6 +25,7 @@ beforeEach(() => {
   m.pins.mockResolvedValue([]);
   m.inTown.mockResolvedValue(true);
   m.search.mockResolvedValue(null);
+  m.find.mockResolvedValue(null);
 });
 
 describe('parseSwap', () => {
@@ -78,6 +79,15 @@ describe('swapOptions', () => {
     says('Zzyzx Qwertz Palace', 'Cervejaria Ramiro');
     m.inTown.mockImplementation(async (name: string) => !name.includes('Qwertz'));
     expect((await swapOptions(request())).ideas.map((p) => p.name)).toEqual(['Cervejaria Ramiro']);
+  });
+
+  it('leaves out ideas in another part of town, unless too few are left', async () => {
+    says('Far One', 'Cervejaria Ramiro', 'Das Flores', 'Far Two');
+    m.search.mockResolvedValue({ lat: 38.72, lng: -9.14 });
+    m.find.mockImplementation(async (name: string) => ({ lat: name.startsWith('Far') ? 38.76 : 38.721, lng: -9.14 }));
+    expect((await swapOptions(request())).ideas.map((p) => p.name)).toEqual(['Cervejaria Ramiro', 'Das Flores']);
+    says('Far One', 'Cervejaria Ramiro', 'Far Two');
+    expect((await swapOptions(request())).ideas.map((p) => p.name)).toEqual(['Cervejaria Ramiro', 'Far One']);
   });
 
   it('lets the model choose from the pins when there is a wish', async () => {
