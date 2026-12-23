@@ -101,3 +101,6 @@ export const DAY_COLORS: readonly string[] = [
 export function dayColor(day: number): string {
   return DAY_COLORS[(Math.max(day, 1) - 1) % DAY_COLORS.length];
 }
+
+/** The line and the numbered dots of a trip planned by stops. */
+export const ROUTE_COLORS = { line: palette.dusk.DEFAULT, text: palette.surface } as const;

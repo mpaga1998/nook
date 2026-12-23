@@ -1,7 +1,7 @@
 import { planEvents, TRIP_EVENTS_TYPE, type TripEvent } from './lib/tripPlan.js';
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { TripInput, ItineraryResponse } from './lib/types.js';
-import { generateItinerary } from './lib/openai.js';
+import { generateItinerary, type Stretch } from './lib/openai.js';
 import { generateSuggestions, type GenerationContext } from './lib/itineraryRefinement.js';
 import { initSupabase } from './lib/supabaseServer.js';
 import { requireAuth } from './lib/requireAuth.js';
@@ -20,7 +20,8 @@ import { applyCors } from './lib/cors.js';
 import { createLogger, logger } from './lib/log.js';
 import { buildTripKey, getCachedItinerary, setCachedItinerary } from './lib/itineraryCache.js';
 import { parseRegenerateDay } from './lib/regenerateDay.js';
-import { findSavedTrip, readTripId, saveTrip } from './lib/savedTrips.js';
+import { findSavedRoute, findSavedTrip, readTripId, saveTrip, storeDays } from './lib/savedTrips.js';
+import { placesAt, stopDays } from './lib/tripRoute.js';
 import { calculateNights } from './lib/inputValidation.js';
 
 // Load environment variables
@@ -53,6 +54,21 @@ async function fetchFirstName(userId: string): Promise<string | undefined> {
 const KEEP_ALIVE_MS = 10_000;
 
 const eventLine = (event: TripEvent) => `${JSON.stringify(event)}\n`;
+
+/** "Plan these days": one stop of a saved route. Everything else comes from the trip itself. */
+async function readStopRequest(userId: string, raw: unknown) {
+  const { tripId, stop } = (typeof raw === 'object' && raw !== null ? raw : {}) as { tripId?: unknown; stop?: unknown };
+  const id = readTripId(tripId);
+  const saved = id && await findSavedRoute(userId, id);
+  const stops = (saved && saved.plan.route?.stops) || [];
+  if (!id || !saved || typeof stop !== 'number' || !stops[stop]) return null;
+  const { from, to } = stopDays(stops, stop);
+  const stretch: Stretch = {
+    from, to, town: stops[stop].town, startsIn: stops[stop - 1]?.town, picks: placesAt(stops[stop]),
+    otherPlaces: stops.filter((_, i) => i !== stop).flatMap(placesAt),
+  };
+  return { id, plan: saved.plan, input: saved.input, stretch };
+}
 
 export default async function handler(
   req: VercelRequest,
@@ -104,7 +120,17 @@ export default async function handler(
     // Whitelist ONLY trip-related body fields. Any userId / userFirstName the client
     // sends is ignored — those come from the verified JWT + the profiles table.
     const body = (req.body ?? {}) as Partial<TripInput>;
-    const tripInput: TripInput = {
+    const accept = req.headers.accept ?? '';
+    // The app asks for the trip as data. An app opened before that existed
+    // still asks for text.
+    const wantsEvents = accept.includes(TRIP_EVENTS_TYPE);
+    const planStop = (req.body as { planStop?: unknown } | undefined)?.planStop;
+    const atStop = planStop === undefined ? undefined : wantsEvents ? await readStopRequest(user.id, planStop) : null;
+    if (atStop === null) {
+      res.status(404).json({ success: false, itinerary: '', error: 'This stop could not be found in your trips.' } satisfies ItineraryResponse);
+      return;
+    }
+    const tripInput: TripInput = atStop?.input ?? {
       arrival: body.arrival!,
       departure: body.departure!,
       stops: body.stops,
@@ -114,6 +140,7 @@ export default async function handler(
       budget: body.budget,
       notes: body.notes,
       tripType: body.tripType,
+      ...(body.shape === 'route' && wantsEvents && { shape: 'route' as const }),
     };
 
     log.info({ userId: user.id, regenerateDay: (req.body as { regenerateDay?: { day?: unknown } })?.regenerateDay?.day, arrival: tripInput.arrival?.location, departure: tripInput.departure?.location, stops: tripInput.stops, pace: tripInput.travelPace, budget: tripInput.budget, tripType: tripInput.tripType ?? 'unspecified' }, 'ITINERARY: Request received');
@@ -145,13 +172,20 @@ export default async function handler(
     // within the last 24 hours, serve the cached result and skip all I/O.
     const tripKey = buildTripKey(tripInput);
     // A day rewrite must give a new answer each time, so it skips the cache.
-    const accept = req.headers.accept ?? '';
-    // The app asks for the trip as data. An app opened before that existed
-    // still asks for text.
-    const wantsEvents = accept.includes(TRIP_EVENTS_TYPE);
     // An app that sends an id wants the trip saved under it.
-    const tripId = wantsEvents && !regenerateDay ? readTripId((req.body as { tripId?: unknown } | undefined)?.tripId) : undefined;
-    const cached = regenerateDay ? null : await getCachedItinerary(user.id, tripKey);
+    const tripId = wantsEvents && !regenerateDay && !atStop ? readTripId((req.body as { tripId?: unknown } | undefined)?.tripId) : undefined;
+    if (atStop) {
+      // Planned before, or by a request whose connection dropped.
+      const days = atStop.plan.days.slice(atStop.stretch.from - 1, atStop.stretch.to);
+      if (days.every((d) => d.items.length > 0)) {
+        res.setHeader('Content-Type', `${TRIP_EVENTS_TYPE}; charset=utf-8`);
+        res.status(200);
+        res.write([...days.map((day): TripEvent => ({ type: 'day', day })), { type: 'end' as const }].map(eventLine).join(''));
+        res.end();
+        return;
+      }
+    }
+    const cached = regenerateDay || atStop ? null : await getCachedItinerary(user.id, tripKey);
     // Someone who became a member since gets the trip from the Premium Planner.
     const outdated = cached?.plan && cached.plan.planner !== 'premium' && (await getAllowance(user.id))?.member;
     if (cached && !outdated && (cached.plan || !wantsEvents)) {
@@ -207,8 +241,8 @@ export default async function handler(
     }
 
     // 🎟️ Count the trip, now that nothing about the request itself can stop it.
-    // Rewriting a day isn't a new trip.
-    if (!regenerateDay) {
+    // Rewriting a day isn't a new trip, and neither is a stop of one.
+    if (!regenerateDay && !atStop) {
       claim = await claimTrip(user.id);
       if (!claim.planner) {
         log.info({ userId: user.id }, 'ITINERARY: No trips left this month');
@@ -216,7 +250,7 @@ export default async function handler(
         return;
       }
     }
-    const planner = claim?.planner ?? await plannerForRewrite(user.id, regenerateDay?.planner);
+    const planner = claim?.planner ?? await plannerForRewrite(user.id, atStop?.plan.planner ?? regenerateDay?.planner);
     log.info({ userId: user.id, planner }, 'ITINERARY: Planner chosen');
 
     // Kick off the profile lookup immediately so it runs in parallel with
@@ -313,6 +347,7 @@ export default async function handler(
         practicalContext,
         budgetContext,
         regenerateDay,
+        stretch: atStop?.stretch,
         planner,
         ...(wantsEvents ? { onEvent: (e: TripEvent) => res.write(eventLine(e)) } : { onToken: (text: string) => res.write(text) }),
       }).finally(() => clearInterval(keepAlive));
@@ -322,7 +357,8 @@ export default async function handler(
       // when the traveler's connection is gone.
       const saved = tripId ? await saveTrip(user.id, tripId, tripInput, result.plan) : null;
       // A rewritten day, or a trip with a day missing, is not a whole itinerary.
-      if (!regenerateDay && result.failedDays.length === 0) await setCachedItinerary(user.id, tripKey, result, saved?.id);
+      if (!regenerateDay && !atStop && result.failedDays.length === 0) await setCachedItinerary(user.id, tripKey, result, saved?.id);
+      if (atStop) await storeDays(user.id, atStop.id, result.plan.days);
       if (saved) res.write(eventLine({ type: 'saved', ...saved }));
       if (wantsEvents) res.write(eventLine({ type: 'end' }));
 

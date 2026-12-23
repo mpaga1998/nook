@@ -1,5 +1,6 @@
 /** A saved trip with one of everything the cards can show. */
 import type { TripPlan } from '../../api/lib/tripPlan';
+import type { PickKind, RoutePick } from '../../api/lib/tripRoute';
 
 export const PIN_ID = '00000000-0000-4000-8000-00000000a001';
 
@@ -29,4 +30,41 @@ export const PLAN: TripPlan = {
     { day: 3, date: '2027-04-18', title: '', items: [] },
   ],
   tips: ['Buy the train ticket a week ahead.', 'Carry some cash in Kraków.'],
+};
+
+const pick = (name: string, town: string, kind: PickKind, more: Partial<RoutePick> = {}): RoutePick => ({ name, town, kind, why: 'worth a slow morning', ...more });
+
+/** A 9-day trip by stops. The second stop is planned day by day. */
+export const ROUTE: TripPlan = {
+  version: 1, planner: 'premium', title: 'Mexico from city to coast', summary: 'Museums first, then markets, then the sea.', currency: 'EUR',
+  days: Array.from({ length: 9 }, (_, i) => {
+    const day = { day: i + 1, date: `2027-10-${20 + i}`, title: '', items: [] };
+    return i < 3 || i > 5 ? day : {
+      ...day, title: `Oaxaca, part ${i - 2}`, sleepIn: 'Oaxaca',
+      items: [{ type: 'stop' as const, time: '10:00', name: `Mercado ${i - 2}`, town: 'Oaxaca', kind: 'sight' as const, why: 'stalls and smoke', price: 0 }],
+    };
+  }),
+  tips: ['Carry cash for the markets.'],
+  route: {
+    stops: [
+      {
+        town: 'Mexico City', country: 'Mexico', nights: 3, short: 'Museums and tacos', intro: 'Stay in Roma Norte and walk.', rides: [],
+        best: { title: 'Anthropology first', why: 'Everything after it makes more sense.' },
+        picks: [pick('Museo Nacional de Antropología', 'Mexico City', 'museum', { minutes: 180, price: 5, pinId: PIN_ID }), pick('Teotihuacán', 'San Juan Teotihuacán', 'landmark', { when: 'Day trip' })],
+        food: [{ name: 'El Vilsito', why: 'al pastor at night', price: 6 }, { name: 'Café Nin', why: 'long breakfasts', price: 10, pinId: PIN_ID }],
+      },
+      {
+        town: 'Oaxaca', country: 'Mexico', nights: 3, short: 'Mezcal, mole and craft towns', intro: 'Stay near Santo Domingo.',
+        rides: [{ mode: 'bus', from: 'Mexico City', to: 'Oaxaca', minutes: 390 }], rideNote: 'The night bus saves a day.',
+        picks: [pick('Monte Albán', 'Oaxaca', 'landmark', { price: 5 }), pick('Parade of the Muertos', 'Oaxaca', 'event', { when: 'October 24' })],
+        food: [{ name: 'Tlayudas El Negro', why: 'tlayudas', price: 7 }],
+      },
+      {
+        town: 'Puerto Escondido', country: 'Mexico', nights: 2, short: 'Surf and slow days', intro: 'Stay in La Punta.',
+        rides: [{ mode: 'bus', from: 'Oaxaca', to: 'Puerto Escondido', minutes: 180 }],
+        picks: [pick('Playa Carrizalillo', 'Puerto Escondido', 'beach', { price: 0 })], food: [],
+      },
+    ],
+    book: [{ what: 'Bed in Oaxaca for October 23', why: 'It fills up for the parades.', kind: 'bed' }],
+  },
 };

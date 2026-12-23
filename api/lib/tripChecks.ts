@@ -367,9 +367,11 @@ const KINDS = new Set(['lake', 'mount', 'mountain', 'island', 'beach', 'monaster
 /** Wishes that none of these texts names. One telling word is enough: "Lake Como" is there when Como is. */
 export function wishesLeftOut(wishes: string[] | undefined, texts: string[]): string[] {
   const words = (s: string) => plain(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const found = new Set(texts.flatMap(words));
+  const found = [...new Set(texts.flatMap(words))];
+  // "Cenotes" is there when "Cenote Ik Kil" is.
+  const alike = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 3 && Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a)));
   return (wishes ?? []).filter((wish) => {
     const telling = words(wish).filter((w) => w.length > 2 && !KINDS.has(w));
-    return telling.length > 0 && !telling.some((w) => found.has(w));
+    return telling.length > 0 && !telling.some((w) => found.some((f) => alike(f, w)));
   });
 }

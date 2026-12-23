@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { MapPin, Sparkle, X } from "@phosphor-icons/react";
+import { Check, ListNumbers, MapPin, Path, Sparkle, X } from "@phosphor-icons/react";
 import type { ItineraryInput, TripType } from './types';
 
 const TRIP_TYPE_OPTIONS: { value: TripType; label: string }[] = [
@@ -40,6 +40,13 @@ const INTEREST_OPTIONS = [
   'History',
   'Photography',
   'Adventure',
+] as const;
+
+/** Longer trips start as a route. */
+const MAX_DAY_BY_DAY = 7;
+const SHAPES = [
+  { value: 'route', label: 'A route with stops', Icon: Path, text: 'How long to stay where, how to get between places, and the best things at each stop. You decide the days as you go.' },
+  { value: 'days', label: 'Day by day', Icon: ListNumbers, text: 'Every day with times, sights and meals.' },
 ] as const;
 
 // Shared input styles — same visual treatment across every text field in the form.
@@ -111,6 +118,11 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
   const [budget, setBudget] = useState<'budget' | 'mid-range' | 'luxury'>('mid-range');
   const [notes, setNotes] = useState('');
   const [tripType, setTripType] = useState<TripType | ''>('');
+  // Until they choose, the length of the trip decides.
+  const [chosenShape, setChosenShape] = useState<'route' | 'days' | null>(null);
+  const days = arrivalDate && departureDate ? Math.round((Date.parse(departureDate) - Date.parse(arrivalDate)) / 86_400_000) + 1 : 0;
+  const suggested = days > MAX_DAY_BY_DAY ? 'route' : 'days';
+  const shape = chosenShape ?? suggested;
   // Only destination, dates and budget are shown up front; the rest waits
   // behind "More options". Opened already when My Map pre-filled places.
   const [showMore, setShowMore] = useState(Boolean(initialAttractions));
@@ -274,6 +286,7 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
       budget,
       notes: notes.trim() || undefined,
       tripType: tripType || undefined,
+      shape: shape === 'route' ? 'route' : undefined,
     };
 
     onSubmit(input);
@@ -381,6 +394,37 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
           />
         </div>
       </div>
+
+      {/* A strict plan suits a weekend, not two weeks on the road. */}
+      <fieldset className="m-0 p-0 border-none min-w-0">
+        <legend className={`${sectionLabelClass} p-0`}>How should we plan it?</legend>
+        <div className="flex flex-col gap-2">
+          {SHAPES.map(({ value, label, text, Icon }) => {
+            const on = shape === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setChosenShape(value)}
+                aria-pressed={on}
+                className={`w-full !justify-start flex items-start gap-3 p-3.5 rounded-2xl text-left text-ink cursor-pointer border-2 ${on ? 'border-brand-700 bg-brand-50' : 'border-sand-200 bg-white'}`}
+              >
+                <Icon size={24} className="shrink-0 text-brand-700" aria-hidden="true" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[15px] font-bold">{label}</span>
+                  <span className="block mt-0.5 text-[13px] font-normal leading-snug">{text}</span>
+                </span>
+                {on && <Check size={20} weight="bold" className="shrink-0 text-brand-700" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        <p className="m-0 mt-2 text-[13px] text-muted">
+          {days > 0 && !chosenShape
+            ? `Your trip is ${days} days, so we picked ${suggested === 'route' ? 'a route' : 'day by day'}. You can change it.`
+            : `Trips over ${MAX_DAY_BY_DAY} days start as a route.`}
+        </p>
+      </fieldset>
 
       {/* 4. Budget */}
       <div>

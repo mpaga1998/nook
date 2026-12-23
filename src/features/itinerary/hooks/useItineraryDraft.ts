@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ItineraryInput } from '../types';
 import { ConnectionLost, planTrip } from '../itineraryApi';
+import { findSavedPlan } from '../findSavedPlan';
 import { loadTrip, saveTripPlan } from '../tripApi';
 import { track } from '../../../lib/analytics';
 import { daySection, venueNames } from '../itinerarySections';
-import { withDay, type TripDay, type TripPlan } from '../../../../api/lib/tripPlan';
+import { addToPlan, withDay, type TripDay, type TripPlan } from '../../../../api/lib/tripPlan';
 import { planMarkdown } from '../../../../api/lib/tripPlanText';
 
 export type DraftStep = 'form' | 'loading' | 'streaming' | 'result';
@@ -13,14 +14,12 @@ export type DraftStep = 'form' | 'loading' | 'streaming' | 'result';
 /** Sent when a trip was saved after its planner was closed. */
 export const TRIP_SAVED_EVENT = 'nook:trip-saved';
 
-const LOOK_EVERY_MS = 4000;
-/** The server stops after 5 minutes, so by then the trip is there or never comes. */
-const LOOK_FOR_MS = 5.5 * 60 * 1000;
-
 export interface ItineraryDraft {
   step: DraftStep;
   /** The trip so far, or null before its first piece. */
   plan: TripPlan | null;
+  /** How many stops a route will have. */
+  stopCount?: number;
   /** The trip in the traveler's trips. Null before it's done, or when it couldn't be saved. */
   saved: { id: string; title: string } | null;
   renamed: (title: string) => void;
@@ -48,6 +47,7 @@ export function useItineraryDraft(): ItineraryDraft {
   const [plan, setPlanState] = useState<TripPlan | null>(null);
   const markdown = useMemo(() => (plan ? planMarkdown(plan) : ''), [plan]);
   const [error, setError] = useState<string | null>(null);
+  const [stopCount, setStopCount] = useState<number>();
   const [lastInput, setLastInput] = useState<ItineraryInput | null>(null);
   const [regeneratingDay, setRegeneratingDay] = useState<number | null>(null);
   const [dayError, setDayError] = useState<string | null>(null);
@@ -91,17 +91,6 @@ export function useItineraryDraft(): ItineraryDraft {
     });
   };
 
-  /** The trip as the server saved it, after the connection dropped. */
-  const findTrip = async (id: string, isCurrent: () => boolean) => {
-    const until = Date.now() + LOOK_FOR_MS;
-    while (isCurrent() && Date.now() < until) {
-      const found = await loadTrip(id);
-      if (found.status === 'ready' && found.trip.trip_plan) return { title: found.trip.title, plan: found.trip.trip_plan };
-      await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS));
-    }
-    return null;
-  };
-
   const generate = async (input: ItineraryInput) => {
     const mine = ++run.current;
     const isCurrent = () => run.current === mine;
@@ -130,20 +119,15 @@ export function useItineraryDraft(): ItineraryDraft {
       await planTrip(input, (event) => {
         if (event.type === 'saved') kept = { id: event.id, title: event.title };
         if (!isCurrent()) return;
-        const soFar = planRef.current;
+        setPlan(addToPlan(planRef.current, event));
         if (event.type === 'start') {
-          const { title, summary, currency, planner } = event;
-          setPlan({ version: 1, planner, title, summary, currency, days: [], tips: [] });
+          setStopCount(event.stops);
           setStep('streaming');
-        } else if (event.type === 'day' && soFar) {
-          setPlan({ ...soFar, days: [...soFar.days, event.day] });
-        } else if (event.type === 'tips' && soFar) {
-          setPlan({ ...soFar, tips: event.tips });
         }
       }, undefined, tripId).catch(async (err) => {
         if (!(err instanceof ConnectionLost) || !isCurrent()) throw err;
         setWaiting(true);
-        const found = await findTrip(tripId, isCurrent);
+        const found = await findSavedPlan(tripId, () => true, isCurrent);
         if (!isCurrent()) return;
         setWaiting(false);
         if (!found) throw new Error('The connection dropped and your trip could not be finished. Try again.');
@@ -177,6 +161,7 @@ export function useItineraryDraft(): ItineraryDraft {
         days: nights + 1,
         tripType: input.tripType ?? 'unspecified',
         planner: planRef.current.planner ?? 'unknown',
+        shape: planRef.current.route ? 'route' : 'days',
       });
     } catch (err) {
       if (!isCurrent()) return;
@@ -230,5 +215,5 @@ export function useItineraryDraft(): ItineraryDraft {
 
   const renamed = (title: string) => { if (savedRef.current) setSaved({ ...savedRef.current, title }); };
 
-  return { step, plan, saved, renamed, waiting, markdown, error, lastInput, generate, regeneratingDay, regenerateDay, changePlan, dayError, reset };
+  return { step, plan, stopCount, saved, renamed, waiting, markdown, error, lastInput, generate, regeneratingDay, regenerateDay, changePlan, dayError, reset };
 }

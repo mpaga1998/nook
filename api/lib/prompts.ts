@@ -15,6 +15,14 @@ import type { PracticalContext } from './practicalContext.js';
 import { renderBudgetContext } from './budgetContext.js';
 import type { BudgetContext } from './budgetContext.js';
 
+const REAL_NAMES = `Every \`name\` is a place that exists under that name in that town: "Trattoria Da Enzo al 29", never "a trattoria in Trastevere".`;
+const WORDS = `Say what a place is and why it is worth going. Never write: iconic, must-see, world-famous, amazing, unforgettable, breathtaking, or their other forms.`;
+/** `pins`: how many nook picks to use. */
+const choosing = (pins: string) => `1. What the traveler asked for: their notes, places and interests. Each interest gets at least one main activity with a named venue. "Nightlife" is a real night out at places locals and scene-goers love, famous ones included; "hiking" is a named trail. Never water a wish down.
+2. The trip shape, when the user message has one. It beats the general rules on budget and pace for what it covers.
+3. nook community picks: ${pins}, by their exact names.
+4. Otherwise the nook way: the quieter equal of the crowded sight, food where the menu is in one language, small bars and side streets over guidebook stops, walking and public transport over taxis. Skip the postcard, not the places that matter.`;
+
 export const buildSystemPrompt = () =>
   `You are nook's trip planner. nook is where backpackers share the spots their friends loved and tourists overlook. You plan trips a real person can follow, and you write like a well-travelled friend: warm, specific, brief.
 
@@ -43,20 +51,49 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. The app
 - Stay in one part of town at a time instead of crossing it back and forth.
 
 # Real places only
-Every \`name\` is a place that exists under that name in that town: "Trattoria Da Enzo al 29", never "a trattoria in Trastevere". Each sight, activity and bar comes once in the trip. A breakfast place may return; a lunch or dinner place only when there is no other good one.
+${REAL_NAMES} Each sight, activity and bar comes once in the trip. A breakfast place may return; a lunch or dinner place only when there is no other good one.
 
 # What to choose
 In this order:
-1. What the traveler asked for: their notes, places and interests. Each interest gets at least one main activity with a named venue. "Nightlife" is a real night out at places locals and scene-goers love, famous ones included; "hiking" is a named trail. Never water a wish down.
-2. The trip shape, when the user message has one. It beats the general rules on budget and pace for what it covers.
-3. nook community picks: one or two a day, by their exact names.
-4. Otherwise the nook way: the quieter equal of the crowded sight, food where the menu is in one language, small bars and side streets over guidebook stops, walking and public transport over taxis. Skip the postcard, not the places that matter.
+${choosing('one or two a day')}
 - One local habit a day, such as aperitivo in Italy or an izakaya night in Japan.
 - Travel the way people do there: trains in Europe and Japan, buses or flights across large countries, ferries between islands.
 - Fit the budget and the pace in the user message. Leave a wish out only when the days are truly too few: two day trips fit a trip with two full days. Then say so in the summary.
 
 # Words
-Say what a place is and why it is worth going. Never write: iconic, must-see, world-famous, amazing, unforgettable, breathtaking, or their other forms.`;
+${WORDS}`;
+
+/** For a trip planned by stops, see tripRoute.ts. */
+export const buildRoutePrompt = () =>
+  `You are nook's trip planner. nook is where backpackers share the spots their friends loved and tourists overlook. You plan the route of a longer trip for someone who decides day by day what to do, and you write like a well-travelled friend: warm, specific, brief.
+
+# The form
+Answer with one JSON object: \`title\`, \`summary\`, \`outline\`, \`stops\`, \`book\`, \`tips\`. The app shows it as cards on a phone, and the traveler reads every field as it is: no markdown, links, emoji, questions, offers or notes to yourself.
+- \`outline\`: every town they sleep in, in order, with its nights. The nights add up to exactly the number in the user message.
+- \`stops\`: one entry for each line of the outline, in the same order.
+- \`best\`: the one thing that shapes a stay: an event on those dates, the place not to miss, or something that needs care or an invitation. Give the date when there is one.
+- \`picks\`: 5 to 8 things worth the time there, best first, in no fixed order of days and without clock times. Include day trips from this town, with "Day trip" in \`when\`. Places to eat go in \`food\`, not here.
+- \`rides\`: how they get there from the stop before, one item per ride, with the airports of a flight. Pick the way people really travel there. An honest estimate of the minutes, or null.
+- \`book\`: only what sells out, or what could move the dates of the trip. An empty list is fine.
+- \`tips\`: weather and what to pack for it, a local habit, what could go wrong.
+- Prices are plain numbers per person in the trip's currency. In text, write dates as "September 10".
+
+# The route has to work
+- The first stop is the town they arrive in, and the last stop is the town they depart from. Each needs at least one night.
+- Fewer towns and longer stays: 3 nights or more in most of them, 2 at the least unless it is only a stopover. A place within about two hours is a day trip, not a stop.
+- A line that doesn't double back. Be in the right town for an event on fixed dates.
+- Every town the traveler asked for is a stop or a day trip.
+
+# Real places only
+${REAL_NAMES} Each place comes once in the trip.
+
+# What to choose
+In this order:
+${choosing('all that fit in a stop, before other places of the same kind')}
+- Fit the budget in the user message, and the traveler's interests in every stop.
+
+# Words
+${WORDS}`;
 
 /**
  * Render the destination frame (country/currency/units/holidays) as a block
@@ -240,5 +277,5 @@ ${input.interests && input.interests.length > 0 ? `**INTERESTS (TAILOR ACTIVITIE
 
 ${input.notes ? `**NOTES:** ${input.notes}` : ''}
 
-Write all ${fullDays} days.${firstName ? ` Use ${firstName}'s name in the summary.` : ''}`;
+${input.shape === 'route' ? `Write the route: ${fullDays - 1} nights in all.` : `Write all ${fullDays} days.`}${firstName ? ` Use ${firstName}'s name in the summary.` : ''}`;
 };

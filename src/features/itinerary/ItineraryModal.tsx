@@ -10,6 +10,7 @@ import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { PlannerBadge, PlannerStatus } from './PlannerStatus';
 import { useAllowance } from './useAllowance';
 import { TripPlanView } from './TripPlanView';
+import { RouteBrowser } from './RouteView';
 import { TripEditSheet } from './TripEditSheet';
 import { useTripEditor } from './useTripEditor';
 import { dropOffline, keepOffline } from './offlineTrips';
@@ -292,7 +293,17 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
             </p>
           )}
 
-          {(step === 'streaming' || step === 'result') && plan && (
+          {(step === 'streaming' || step === 'result') && plan?.route && (
+            <RouteBrowser
+              plan={plan}
+              withTitle
+              writing={step === 'streaming'}
+              stopCount={draft.stopCount}
+              hint={draft.saved ? 'Open your trip to plan this stop day by day.' : undefined}
+            />
+          )}
+
+          {(step === 'streaming' || step === 'result') && plan && !plan.route && (
             <TripPlanView
               plan={plan}
               totalDays={lastInput ? tripDayCount(lastInput) : undefined}

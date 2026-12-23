@@ -1,6 +1,7 @@
 import type { ItineraryInput, TripType } from './types';
 import { TRIP_EVENTS_TYPE, type TripDay, type TripEvent, type Planner, type TripPlan } from '../../../api/lib/tripPlan';
 import { placesOf, type SwapOptions, type SwapRequest } from '../../../api/lib/tripEdit';
+import { townOn } from '../../../api/lib/tripRoute';
 import type { PlannerAllowance } from '../../../api/lib/plannerAllowance';
 import { supabase } from '../../lib/supabaseClient';
 
@@ -42,31 +43,8 @@ export interface RegenerateDayBody {
   planner?: Planner;
 }
 
-/** How many trips you can still plan, and which planner writes the next one. */
-export async function fetchAllowance(): Promise<PlannerAllowance> {
-  const token = await getAccessToken();
-  const response = await fetch(`${API_BASE}/itinerary`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error('Your trips could not be counted.');
-  return (await response.json()) as PlannerAllowance;
-}
-
-/** The planner had started, and may still be writing the trip. */
-export class ConnectionLost extends Error {
-  constructor() { super('The connection dropped before the trip was finished. Try again.'); }
-}
-
-/**
- * Plan a trip, or rewrite one of its days. `onEvent` gets each piece as it
- * arrives, one finished day at a time. Rejects when the planner reports an
- * error, and with ConnectionLost when the connection ends before the trip is
- * complete. The server saves a whole trip under `tripId`, connection or not.
- */
-export async function planTrip(
-  input: ItineraryInput,
-  onEvent: (event: TripEvent) => void,
-  regenerateDay?: RegenerateDayBody,
-  tripId?: string,
-): Promise<void> {
+/** Sends a question to the planner, and hands on each piece of its answer. */
+async function askPlanner(body: object, onEvent: (event: TripEvent) => void): Promise<void> {
   const token = await getAccessToken();
   const response = await fetch(`${API_BASE}/itinerary`, {
     method: 'POST',
@@ -75,7 +53,7 @@ export async function planTrip(
       Accept: TRIP_EVENTS_TYPE,
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : { ...input, tripId }),
+    body: JSON.stringify(body),
   }).catch(() => {
     throw new Error('Could not reach nook. Check your connection. If your trip had started, it will be in your trips in a few minutes.');
   });
@@ -107,12 +85,50 @@ export async function planTrip(
   if (!ended) throw new ConnectionLost();
 }
 
+/** How many trips you can still plan, and which planner writes the next one. */
+export async function fetchAllowance(): Promise<PlannerAllowance> {
+  const token = await getAccessToken();
+  const response = await fetch(`${API_BASE}/itinerary`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error('Your trips could not be counted.');
+  return (await response.json()) as PlannerAllowance;
+}
+
+/** The planner had started, and may still be writing the trip. */
+export class ConnectionLost extends Error {
+  constructor() { super('The connection dropped before the trip was finished. Try again.'); }
+}
+
+/**
+ * Plan a trip, or rewrite one of its days. `onEvent` gets each piece as it
+ * arrives, one finished day at a time. Rejects when the planner reports an
+ * error, and with ConnectionLost when the connection ends before the trip is
+ * complete. The server saves a whole trip under `tripId`, connection or not.
+ */
+export async function planTrip(
+  input: ItineraryInput,
+  onEvent: (event: TripEvent) => void,
+  regenerateDay?: RegenerateDayBody,
+  tripId?: string,
+): Promise<void> {
+  await askPlanner(regenerateDay ? { ...input, regenerateDay } : { ...input, tripId }, onEvent);
+}
+
+/**
+ * Plan one stop of your own saved route day by day. The server also puts the
+ * days in the saved trip, connection or not.
+ */
+export async function planStopDays(tripId: string, stop: number): Promise<TripDay[]> {
+  const days: TripDay[] = [];
+  await askPlanner({ planStop: { tripId, stop } }, (event) => { if (event.type === 'day') days.push(event.day); });
+  return days;
+}
+
 /** Ask the planner to make a changed day work again. */
 export async function repairDay(input: ItineraryInput, plan: TripPlan, day: TripDay, keep: string[]): Promise<TripDay> {
   let repaired: TripDay | undefined;
   await planTrip(input, (event) => { if (event.type === 'day' && event.day.day === day.day) repaired = event.day; }, {
     day: day.day, fix: day, keep, otherPlaces: placesOf(plan, day.day),
-    startsIn: plan.days[day.day - 2]?.sleepIn, endsIn: day.sleepIn, planner: plan.planner,
+    startsIn: plan.days[day.day - 2]?.sleepIn ?? townOn(plan.route?.stops ?? [], day.day - 1), endsIn: day.sleepIn, planner: plan.planner,
   });
   if (!repaired || repaired.items.length === 0) throw new Error('Could not fix this day. Try again.');
   return repaired;

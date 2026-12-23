@@ -120,6 +120,24 @@ describe('ItineraryForm', () => {
     expect(submitted(onSubmit).stops).toEqual(['Sintra', 'Coimbra']);
   });
 
+  it('picks a route for a long trip, until the traveler picks', async () => {
+    const onSubmit = vi.fn();
+    render(<ItineraryForm onSubmit={onSubmit} error={null} isMobile={false} />);
+    const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent).join();
+    await fillRequired();
+    expect(pressed()).toContain('Day by day');
+    expect(screen.getByText(/Your trip is 4 days, so we picked day by day/)).toBeInTheDocument();
+    setDate(/Last day/, '2027-05-16');
+    expect(pressed()).toContain('A route with stops');
+    expect(screen.getByText(/Your trip is 16 days, so we picked a route/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Day by day/ }));
+    setDate(/Last day/, '2027-05-17');
+    expect(pressed()).toContain('Day by day');
+    await userEvent.click(screen.getByRole('button', { name: /A route with stops/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Plan my trip/ }));
+    expect(submitted(onSubmit).shape).toBe('route');
+  });
+
   it('toggles interests off again', async () => {
     const onSubmit = vi.fn();
     render(<ItineraryForm onSubmit={onSubmit} error={null} isMobile={false} />);

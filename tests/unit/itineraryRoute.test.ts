@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-const m = vi.hoisted(() => ({ generate: vi.fn(), getCached: vi.fn(), setCached: vi.fn(), claim: vi.fn(), giveBack: vi.fn(), allowance: vi.fn(), forRewrite: vi.fn(), save: vi.fn(), find: vi.fn() }));
+const m = vi.hoisted(() => ({ generate: vi.fn(), getCached: vi.fn(), setCached: vi.fn(), claim: vi.fn(), giveBack: vi.fn(), allowance: vi.fn(), forRewrite: vi.fn(), save: vi.fn(), find: vi.fn(), findRoute: vi.fn(), storeDays: vi.fn() }));
 vi.mock('../../api/lib/openai.js', () => ({ generateItinerary: m.generate }));
 vi.mock('../../api/lib/itineraryCache.js', () => ({ buildTripKey: () => 'key', getCachedItinerary: m.getCached, setCachedItinerary: m.setCached }));
-vi.mock('../../api/lib/savedTrips.js', async (real) => ({ ...(await real<object>()), saveTrip: m.save, findSavedTrip: m.find }));
+vi.mock('../../api/lib/savedTrips.js', async (real) => ({ ...(await real<object>()), saveTrip: m.save, findSavedTrip: m.find, findSavedRoute: m.findRoute, storeDays: m.storeDays }));
 vi.mock('../../api/lib/requireAuth.js', () => ({ requireAuth: async () => ({ id: 'u1' }) }));
 vi.mock('../../api/lib/rateLimit.js', () => ({ enforceRateLimit: async () => true, ITINERARY_RATE_LIMIT: {} }));
 vi.mock('../../api/lib/plannerAllowance.js', () => ({ claimTrip: m.claim, returnTrip: m.giveBack, getAllowance: m.allowance, plannerForRewrite: m.forRewrite, noTripsLeft: () => 'None left' }));
@@ -14,6 +14,7 @@ vi.mock('../../api/lib/communityPins.js', () => ({ fetchCommunityPins: async () 
 vi.mock('../../api/lib/moderation.js', () => ({ moderateText: vi.fn(), MODERATION_REJECTION_MESSAGE: '' }));
 
 import handler from '../../api/itinerary.js';
+import { ROUTE } from '../a11y/tripPlan.js';
 import { planEvents, TRIP_EVENTS_TYPE, type TripEvent, type TripPlan } from '../../api/lib/tripPlan.js';
 
 const plan: TripPlan = {
@@ -173,5 +174,54 @@ describe('trips left', () => {
     expect(JSON.parse((await ask('', {}, 'GET')).body)).toEqual({ member: false, premiumLeft: 2 });
     m.allowance.mockResolvedValue(null);
     expect((await ask('', {}, 'GET')).code).toBe(503);
+  });
+});
+
+describe('routes', () => {
+  const tripId = '00000000-0000-4000-8000-000000000abc';
+  const input = { arrival: { date: '2027-10-20', location: 'Mexico City' }, departure: { date: '2027-10-28', location: 'Puerto Escondido' } };
+  const days = [7, 8, 9].map((n) => ({ ...ROUTE.days[4], day: n }));
+  beforeEach(() => {
+    m.findRoute.mockResolvedValue({ title: 'Mexico', plan: ROUTE, input });
+    m.forRewrite.mockResolvedValue('premium');
+    m.generate.mockImplementation(async (_: unknown, o: { onEvent?: (e: TripEvent) => void }) => {
+      days.forEach((day) => o.onEvent?.({ type: 'day', day }));
+      return { ...result, plan: { ...plan, days } };
+    });
+  });
+
+  it('are planned only for an app that can show them', async () => {
+    await ask(TRIP_EVENTS_TYPE, { shape: 'route' });
+    await ask('text/plain', { shape: 'route' });
+    expect(m.generate.mock.calls.map(([i]) => i.shape)).toEqual(['route', undefined]);
+  });
+
+  it('have one stop planned day by day, stored, and not counted as a trip', async () => {
+    const r = await ask(TRIP_EVENTS_TYPE, { planStop: { tripId, stop: 2 } });
+    expect(r.events().map((e) => e.type)).toEqual(['day', 'day', 'day', 'end']);
+    expect(m.generate).toHaveBeenCalledWith(input, expect.objectContaining({
+      planner: 'premium', stretch: expect.objectContaining({ from: 7, to: 9, town: 'Puerto Escondido', startsIn: 'Oaxaca', picks: ['Playa Carrizalillo'] }),
+    }));
+    expect(m.storeDays).toHaveBeenCalledWith('u1', tripId, days);
+    expect(m.claim).not.toHaveBeenCalled();
+    expect(m.setCached).not.toHaveBeenCalled();
+  });
+
+  it('give the days back that are planned already', async () => {
+    const r = await ask(TRIP_EVENTS_TYPE, { planStop: { tripId, stop: 1 } });
+    expect(r.events().flatMap((e) => (e.type === 'day' ? [e.day.title] : []))).toEqual(['Oaxaca, part 1', 'Oaxaca, part 2', 'Oaxaca, part 3']);
+    expect(m.generate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a stop that is not there', { tripId, stop: 3 }], ['a trip without an id', { tripId: 'x', stop: 0 }], ['nonsense', 'x'],
+  ])('refuse %s', async (_, planStop) => {
+    expect((await ask(TRIP_EVENTS_TYPE, { planStop })).code).toBe(404);
+  });
+
+  it("refuse somebody else's trip", async () => {
+    m.findRoute.mockResolvedValue(null);
+    expect((await ask(TRIP_EVENTS_TYPE, { planStop: { tripId, stop: 0 } })).code).toBe(404);
+    expect(m.generate).not.toHaveBeenCalled();
   });
 });

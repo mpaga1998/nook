@@ -190,6 +190,7 @@ describe('wishesLeftOut', () => {
   it('names what the traveler asked for and the plan never mentions', () => {
     expect(wishesLeftOut(['Lake Como', 'Bergamo'], ['Train to Como San Giovanni', 'Duomo'])).toEqual(['Bergamo']);
     expect(wishesLeftOut(['Rila Monastery'], ['Boyana, a small monastery'])).toEqual(['Rila Monastery']);
+    expect(wishesLeftOut(['Cenotes', 'Beach'], ['Cenote Ik Kil, then the beaches'])).toEqual([]);
     expect(wishesLeftOut(['a museum'], ['Duomo'])).toEqual([]);
     expect(wishesLeftOut(undefined, [])).toEqual([]);
   });

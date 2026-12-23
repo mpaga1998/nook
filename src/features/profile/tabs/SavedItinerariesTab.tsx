@@ -12,6 +12,7 @@ import { dropOffline, keepOffline, listOfflineTrips } from '../../itinerary/offl
 import { supabase } from '../../../lib/supabaseClient';
 import { readPlan } from '../../../../api/lib/tripPlan';
 import { TripPlanView } from '../../itinerary/TripPlanView';
+import { RouteBrowser } from '../../itinerary/RouteView';
 
 /** start_date/end_date are nullable in the schema. */
 function formatDay(iso: string | null): string {
@@ -185,7 +186,7 @@ export function SavedItinerariesTab() {
         </div>
 
         <div className="text-sm leading-relaxed text-ink font-['Segoe_UI',system-ui,sans-serif] pb-5 flex-1">
-          {selectedPlan ? <TripPlanView plan={selectedPlan} /> : renderSavedItineraryMarkdown(selectedItinerary.markdown_content)}
+          {selectedPlan?.route ? <RouteBrowser plan={selectedPlan} hint="Open your trip to plan this stop day by day." /> : selectedPlan ? <TripPlanView plan={selectedPlan} /> : renderSavedItineraryMarkdown(selectedItinerary.markdown_content)}
         </div>
 
         {err && <div className="mt-2 text-[crimson] text-[13px]">{err}</div>}

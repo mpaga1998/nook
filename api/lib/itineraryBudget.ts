@@ -17,10 +17,9 @@ export function tripDays(input: Pick<TripInput, 'arrival' | 'departure'>): numbe
   return Math.max(1, calculateNights(input as TripInput) + 1);
 }
 
-export function computeMaxTokens(input: Pick<TripInput, 'arrival' | 'departure'>): number {
-  const estimated = 1000 + tripDays(input) * 1500;
-  return Math.min(32000, Math.max(3000, estimated));
-}
+export const maxTokensFor = (days: number) => Math.min(32000, Math.max(3000, 1000 + days * 1500));
+
+export const computeMaxTokens = (input: Pick<TripInput, 'arrival' | 'departure'>) => maxTokensFor(tripDays(input));
 
 export function maxItineraryChars(days: number): number {
   return MAX_CHARS_OVERHEAD + days * MAX_CHARS_PER_DAY;
