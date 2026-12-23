@@ -5,11 +5,14 @@ import { renderHook, act } from '@testing-library/react';
 const planTrip = vi.fn();
 vi.mock('../../src/features/itinerary/itineraryApi', () => ({
   planTrip: (...a: unknown[]) => planTrip(...a),
+  ConnectionLost,
 }));
+const { ConnectionLost, loadTrip, saveTripPlan } = vi.hoisted(() => ({ ConnectionLost: class extends Error {}, loadTrip: vi.fn(), saveTripPlan: vi.fn() }));
+vi.mock('../../src/features/itinerary/tripApi', () => ({ loadTrip, saveTripPlan }));
 const track = vi.fn();
 vi.mock('../../src/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));
 
-import { useItineraryDraft } from '../../src/features/itinerary/hooks/useItineraryDraft';
+import { TRIP_SAVED_EVENT, useItineraryDraft } from '../../src/features/itinerary/hooks/useItineraryDraft';
 import type { ItineraryInput } from '../../src/features/itinerary/types';
 import { planEvents, type StopItem, type TripDay, type TripEvent, type TripPlan } from '../../api/lib/tripPlan';
 
@@ -31,6 +34,8 @@ async function generated() {
 
 beforeEach(() => {
   planTrip.mockReset();
+  loadTrip.mockReset().mockResolvedValue({ status: 'missing' });
+  saveTripPlan.mockReset().mockResolvedValue(undefined);
   track.mockReset();
 });
 
@@ -48,6 +53,68 @@ describe('useItineraryDraft.generate', () => {
     const { result } = renderHook(() => useItineraryDraft());
     await act(() => result.current.generate(INPUT));
     expect(result.current).toMatchObject({ step: 'form', error: 'No credits' });
+  });
+});
+
+describe('a trip that saves itself', () => {
+  const SAVED: TripEvent[] = [...planEvents(PLAN).slice(0, -1), { type: 'saved', id: 't1', title: 'Trip' }];
+
+  it('knows where it was saved, and saves changes', async () => {
+    planTrip.mockImplementationOnce(sends(SAVED));
+    const { result } = renderHook(() => useItineraryDraft());
+    await act(() => result.current.generate(INPUT));
+    expect(result.current.saved).toEqual({ id: 't1', title: 'Trip' });
+    const changed = { ...PLAN, tips: [] };
+    await act(async () => result.current.changePlan(changed));
+    expect(saveTripPlan).toHaveBeenCalledWith('t1', changed);
+    saveTripPlan.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => result.current.changePlan(PLAN));
+    expect(result.current.plan).toEqual(changed);
+  });
+
+  it('finds the trip after the connection drops', async () => {
+    vi.useFakeTimers();
+    try {
+      planTrip.mockImplementationOnce(async (_i: unknown, onEvent: (e: TripEvent) => void) => {
+        planEvents(PLAN).slice(0, 2).forEach(onEvent);
+        throw new ConnectionLost();
+      });
+      const { result } = renderHook(() => useItineraryDraft());
+      let done: Promise<void>;
+      await act(async () => { done = result.current.generate(INPUT); await vi.advanceTimersByTimeAsync(5000); });
+      expect(result.current).toMatchObject({ waiting: true, step: 'streaming' });
+      loadTrip.mockResolvedValue({ status: 'ready', trip: { title: 'Trip', trip_plan: PLAN } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); await done; });
+      const id = planTrip.mock.calls[0][3];
+      expect(loadTrip).toHaveBeenCalledWith(id);
+      expect(result.current).toMatchObject({ waiting: false, step: 'result', plan: PLAN, saved: { id, title: 'Trip' } });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('gives up when the trip never comes', async () => {
+    vi.useFakeTimers();
+    try {
+      planTrip.mockRejectedValueOnce(new ConnectionLost());
+      const { result } = renderHook(() => useItineraryDraft());
+      await act(async () => { const done = result.current.generate(INPUT); await vi.advanceTimersByTimeAsync(6 * 60_000); await done; });
+      expect(result.current).toMatchObject({ waiting: false, step: 'form', error: expect.stringContaining('could not be finished') });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('leaves a trip that finishes after the planner was closed off the screen', async () => {
+    let finish = () => {};
+    planTrip.mockImplementationOnce(async (i: unknown, onEvent: (e: TripEvent) => void) => {
+      await new Promise<void>((r) => { finish = r; });
+      await sends(SAVED)(i, onEvent);
+    });
+    const heard = vi.fn();
+    window.addEventListener(TRIP_SAVED_EVENT, heard);
+    const { result } = renderHook(() => useItineraryDraft());
+    let done: Promise<void>;
+    await act(async () => { done = result.current.generate(INPUT); });
+    await act(async () => { result.current.reset(); finish(); await done; });
+    expect(result.current).toMatchObject({ step: 'form', plan: null, saved: null });
+    expect(heard).toHaveBeenCalledOnce();
   });
 });
 

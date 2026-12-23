@@ -20,6 +20,7 @@ import { applyCors } from './lib/cors.js';
 import { createLogger, logger } from './lib/log.js';
 import { buildTripKey, getCachedItinerary, setCachedItinerary } from './lib/itineraryCache.js';
 import { parseRegenerateDay } from './lib/regenerateDay.js';
+import { findSavedTrip, readTripId, saveTrip } from './lib/savedTrips.js';
 import { calculateNights } from './lib/inputValidation.js';
 
 // Load environment variables
@@ -47,6 +48,9 @@ async function fetchFirstName(userId: string): Promise<string | undefined> {
     return undefined;
   }
 }
+
+/** An empty line this often keeps the connection from looking idle while the planner thinks. */
+const KEEP_ALIVE_MS = 10_000;
 
 const eventLine = (event: TripEvent) => `${JSON.stringify(event)}\n`;
 
@@ -145,17 +149,29 @@ export default async function handler(
     // The app asks for the trip as data. An app opened before that existed
     // still asks for text.
     const wantsEvents = accept.includes(TRIP_EVENTS_TYPE);
+    // An app that sends an id wants the trip saved under it.
+    const tripId = wantsEvents && !regenerateDay ? readTripId((req.body as { tripId?: unknown } | undefined)?.tripId) : undefined;
     const cached = regenerateDay ? null : await getCachedItinerary(user.id, tripKey);
     // Someone who became a member since gets the trip from the Premium Planner.
     const outdated = cached?.plan && cached.plan.planner !== 'premium' && (await getAllowance(user.id))?.member;
     if (cached && !outdated && (cached.plan || !wantsEvents)) {
       log.info({ tripKey: tripKey.slice(0, 8) }, 'ITINERARY: Serving from cache');
+      let { plan } = cached;
+      let saved: TripEvent[] = [];
+      if (tripId && plan) {
+        // The same trip again: the saved one, with any changes made since. A deleted one is saved anew.
+        const kept = cached.savedAs ? await findSavedTrip(user.id, cached.savedAs) : null;
+        const now = kept ?? await saveTrip(user.id, tripId, tripInput, plan);
+        if (kept) plan = kept.plan;
+        else if (now) await setCachedItinerary(user.id, tripKey, { markdown: cached.markdown, plan }, now.id);
+        if (now) saved = [{ type: 'saved', id: now.id, title: now.title }];
+      }
       res.setHeader('X-Itinerary-Cache', 'hit');
       if (wantsEvents || accept.includes('text/plain')) {
         res.setHeader('Content-Type', `${wantsEvents ? TRIP_EVENTS_TYPE : 'text/plain'}; charset=utf-8`);
         res.setHeader('Cache-Control', 'no-cache, no-transform');
         res.status(200);
-        res.write(wantsEvents && cached.plan ? planEvents(cached.plan).map(eventLine).join('') : cached.markdown);
+        res.write(wantsEvents && plan ? [...saved, ...planEvents(plan)].map(eventLine).join('') : cached.markdown);
         res.end();
       } else {
         res.status(200).json({ success: true, itinerary: cached.markdown });
@@ -287,6 +303,7 @@ export default async function handler(
       const firstName = await firstNamePromise;
       log.info('ITINERARY: Starting stream');
 
+      const keepAlive = wantsEvents ? setInterval(() => res.write('\n'), KEEP_ALIVE_MS) : undefined;
       const result = await generateItinerary(tripInput, {
         firstName,
         travelContext,
@@ -298,16 +315,20 @@ export default async function handler(
         regenerateDay,
         planner,
         ...(wantsEvents ? { onEvent: (e: TripEvent) => res.write(eventLine(e)) } : { onToken: (text: string) => res.write(text) }),
-      });
+      }).finally(() => clearInterval(keepAlive));
+
+      // Everything is stored before the answer ends: afterwards the function is
+      // paused, and a write that is still on its way gets lost. This also runs
+      // when the traveler's connection is gone.
+      const saved = tripId ? await saveTrip(user.id, tripId, tripInput, result.plan) : null;
+      // A rewritten day, or a trip with a day missing, is not a whole itinerary.
+      if (!regenerateDay && result.failedDays.length === 0) await setCachedItinerary(user.id, tripKey, result, saved?.id);
+      if (saved) res.write(eventLine({ type: 'saved', ...saved }));
       if (wantsEvents) res.write(eventLine({ type: 'end' }));
 
       const generationTime = Date.now() - routeStartTime;
       log.info({ durationMs: generationTime }, 'ITINERARY: Stream complete');
       res.end();
-
-      // Write to cache after the response is sent (non-blocking). A rewritten
-      // day, or a trip with a day missing, is not a whole itinerary.
-      if (!regenerateDay && result.failedDays.length === 0) void setCachedItinerary(user.id, tripKey, result);
       return;
     }
 
@@ -317,8 +338,7 @@ export default async function handler(
     const result = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay, planner });
     const generationTime = Date.now() - routeStartTime;
     log.info({ durationMs: generationTime }, 'ITINERARY: Non-stream generation complete');
-    // Cache the result (non-blocking).
-    if (!regenerateDay && result.failedDays.length === 0) void setCachedItinerary(user.id, tripKey, result);
+    if (!regenerateDay && result.failedDays.length === 0) await setCachedItinerary(user.id, tripKey, result);
 
     const response: ItineraryResponse = {
       success: true,

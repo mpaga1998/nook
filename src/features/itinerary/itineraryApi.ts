@@ -50,15 +50,22 @@ export async function fetchAllowance(): Promise<PlannerAllowance> {
   return (await response.json()) as PlannerAllowance;
 }
 
+/** The planner had started, and may still be writing the trip. */
+export class ConnectionLost extends Error {
+  constructor() { super('The connection dropped before the trip was finished. Try again.'); }
+}
+
 /**
  * Plan a trip, or rewrite one of its days. `onEvent` gets each piece as it
  * arrives, one finished day at a time. Rejects when the planner reports an
- * error, or when the connection ends before the trip is complete.
+ * error, and with ConnectionLost when the connection ends before the trip is
+ * complete. The server saves a whole trip under `tripId`, connection or not.
  */
 export async function planTrip(
   input: ItineraryInput,
   onEvent: (event: TripEvent) => void,
   regenerateDay?: RegenerateDayBody,
+  tripId?: string,
 ): Promise<void> {
   const token = await getAccessToken();
   const response = await fetch(`${API_BASE}/itinerary`, {
@@ -68,7 +75,9 @@ export async function planTrip(
       Accept: TRIP_EVENTS_TYPE,
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : input),
+    body: JSON.stringify(regenerateDay ? { ...input, regenerateDay } : { ...input, tripId }),
+  }).catch(() => {
+    throw new Error('Could not reach nook. Check your connection. If your trip had started, it will be in your trips in a few minutes.');
   });
 
   if (!response.ok || !response.body) {
@@ -89,13 +98,13 @@ export async function planTrip(
     else onEvent(event);
   };
   while (true) {
-    const { value, done } = await reader.read();
+    const { value, done } = await reader.read().catch(() => { throw new ConnectionLost(); });
     if (done) break;
     const lines = (rest + decoder.decode(value, { stream: true })).split('\n');
     rest = lines.pop() ?? '';
     lines.forEach(take);
   }
-  if (!ended) throw new Error('The connection dropped before the trip was finished. Try again.');
+  if (!ended) throw new ConnectionLost();
 }
 
 /** Ask the planner to make a changed day work again. */

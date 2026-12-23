@@ -19,6 +19,7 @@ import { logger } from './log.js';
 import type { TripInput } from './types.js';
 import type { Json } from '../../src/lib/database.types.js';
 import { readPlan, type TripPlan } from './tripPlan.js';
+import { readTripId } from './savedTrips.js';
 
 const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -75,12 +76,13 @@ export function buildTripKey(input: TripInput): string {
 
 /**
  * Return a cached itinerary for this user + trip, or null on miss/expiry.
- * `plan` is null for trips cached before trips had a structure.
+ * `plan` is null for trips cached before trips had a structure, and `savedAs`
+ * is the id it was saved under in the traveler's trips.
  */
 export async function getCachedItinerary(
   userId: string,
   tripKey: string,
-): Promise<{ markdown: string; plan: TripPlan | null } | null> {
+): Promise<{ markdown: string; plan: TripPlan | null; savedAs?: string } | null> {
   try {
     const supabase = initSupabase();
     const { data, error } = await supabase
@@ -105,7 +107,7 @@ export async function getCachedItinerary(
     }
 
     logger.info({ userId, tripKey: tripKey.slice(0, 8) }, 'ITINERARY_CACHE: hit');
-    return { markdown: data.markdown as string, plan: readPlan(data.trip_plan) };
+    return { markdown: data.markdown as string, plan: readPlan(data.trip_plan), savedAs: readTripId((data.trip_plan as { savedAs?: unknown } | null)?.savedAs) };
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : err }, 'ITINERARY_CACHE: read failed');
     return null;
@@ -120,6 +122,7 @@ export async function setCachedItinerary(
   userId: string,
   tripKey: string,
   { markdown, plan }: { markdown: string; plan: TripPlan },
+  savedAs?: string,
 ): Promise<void> {
   try {
     const supabase = initSupabase();
@@ -130,7 +133,7 @@ export async function setCachedItinerary(
           user_id:    userId,
           trip_key:   tripKey,
           markdown,
-          trip_plan:  plan as unknown as Json,
+          trip_plan:  { ...plan, savedAs } as unknown as Json,
           created_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,trip_key' },

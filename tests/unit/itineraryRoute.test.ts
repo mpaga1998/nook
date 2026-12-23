@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-const m = vi.hoisted(() => ({ generate: vi.fn(), getCached: vi.fn(), setCached: vi.fn(), claim: vi.fn(), giveBack: vi.fn(), allowance: vi.fn(), forRewrite: vi.fn() }));
+const m = vi.hoisted(() => ({ generate: vi.fn(), getCached: vi.fn(), setCached: vi.fn(), claim: vi.fn(), giveBack: vi.fn(), allowance: vi.fn(), forRewrite: vi.fn(), save: vi.fn(), find: vi.fn() }));
 vi.mock('../../api/lib/openai.js', () => ({ generateItinerary: m.generate }));
 vi.mock('../../api/lib/itineraryCache.js', () => ({ buildTripKey: () => 'key', getCachedItinerary: m.getCached, setCachedItinerary: m.setCached }));
+vi.mock('../../api/lib/savedTrips.js', async (real) => ({ ...(await real<object>()), saveTrip: m.save, findSavedTrip: m.find }));
 vi.mock('../../api/lib/requireAuth.js', () => ({ requireAuth: async () => ({ id: 'u1' }) }));
 vi.mock('../../api/lib/rateLimit.js', () => ({ enforceRateLimit: async () => true, ITINERARY_RATE_LIMIT: {} }));
 vi.mock('../../api/lib/plannerAllowance.js', () => ({ claimTrip: m.claim, returnTrip: m.giveBack, getAllowance: m.allowance, plannerForRewrite: m.forRewrite, noTripsLeft: () => 'None left' }));
@@ -54,7 +55,8 @@ describe('POST /api/itinerary', () => {
     const r = await ask(TRIP_EVENTS_TYPE);
     expect(r.type).toContain(TRIP_EVENTS_TYPE);
     expect(r.events()).toEqual(planEvents(plan));
-    expect(m.setCached).toHaveBeenCalledWith('u1', 'key', result);
+    expect(m.setCached).toHaveBeenCalledWith('u1', 'key', result, undefined);
+    expect(m.save).not.toHaveBeenCalled();
   });
 
   it('still sends text to an app opened before this', async () => {
@@ -82,6 +84,46 @@ describe('POST /api/itinerary', () => {
     });
     expect((await ask(TRIP_EVENTS_TYPE)).events().at(-1)).toEqual({ type: 'error', message: 'Out of credits' });
     expect(m.setCached).not.toHaveBeenCalled();
+  });
+});
+
+describe('saving', () => {
+  const tripId = '00000000-0000-4000-8000-000000000abc';
+  const saved = { type: 'saved', id: tripId, title: 'Lisbon' };
+  beforeEach(() => { m.save.mockImplementation(async (_u: string, id: string, _i: unknown, p: TripPlan) => ({ id, title: p.title })); });
+
+  it('stores the trip before the answer ends', async () => {
+    const r = await ask(TRIP_EVENTS_TYPE, { tripId });
+    expect(m.save).toHaveBeenCalledWith('u1', tripId, expect.objectContaining({ arrival: expect.anything() }), plan);
+    expect(m.setCached).toHaveBeenCalledWith('u1', 'key', result, tripId);
+    expect(r.events().slice(-2)).toEqual([saved, { type: 'end' }]);
+  });
+
+  it('still delivers a trip that could not be saved', async () => {
+    m.save.mockResolvedValue(null);
+    expect((await ask(TRIP_EVENTS_TYPE, { tripId })).events()).toEqual(planEvents(plan));
+  });
+
+  it('opens the saved trip, changes included, when the same one is asked again', async () => {
+    const changed = { ...plan, title: 'Changed' };
+    m.getCached.mockResolvedValue({ plan, markdown: '', savedAs: 'old' });
+    m.find.mockResolvedValue({ id: 'old', title: 'Mine', plan: changed });
+    expect((await ask(TRIP_EVENTS_TYPE, { tripId })).events()).toEqual([{ type: 'saved', id: 'old', title: 'Mine' }, ...planEvents(changed)]);
+    expect(m.save).not.toHaveBeenCalled();
+  });
+
+  it('saves a cached trip anew when it was deleted', async () => {
+    m.getCached.mockResolvedValue({ plan, markdown: '# Lisbon', savedAs: 'old' });
+    m.find.mockResolvedValue(null);
+    expect((await ask(TRIP_EVENTS_TYPE, { tripId })).events()[0]).toEqual(saved);
+    expect(m.setCached).toHaveBeenCalledWith('u1', 'key', { markdown: '# Lisbon', plan }, tripId);
+  });
+
+  it('does not save a rewritten day, or take an id that is not one', async () => {
+    m.forRewrite.mockResolvedValue('standard');
+    await ask(TRIP_EVENTS_TYPE, { tripId, regenerateDay: { day: 1, current: 'Graça', otherPlaces: [] } });
+    await ask(TRIP_EVENTS_TYPE, { tripId: 'x' });
+    expect(m.save).not.toHaveBeenCalled();
   });
 });
 

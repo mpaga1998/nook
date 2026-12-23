@@ -59,6 +59,12 @@ export async function saveTripPlan(id: string, plan: TripPlan): Promise<void> {
   if (!data) throw new Error('This trip could not be saved.');
 }
 
+export async function renameTrip(id: string, title: string): Promise<void> {
+  const { data, error } = await supabase.from('itineraries').update({ title }).eq('id', id).select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('This trip could not be renamed.');
+}
+
 /** What a saved trip was planned from, as far as we still know it. */
 export function tripInput(trip: Trip, plan: TripPlan): ItineraryInput {
   const town = (place: string) => place.split(',')[0].trim().toLowerCase();

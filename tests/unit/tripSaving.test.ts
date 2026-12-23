@@ -11,7 +11,7 @@ vi.mock('../../api/lib/requireAuth.js', () => ({ requireAuth: async () => ({ id:
 vi.mock('../../src/lib/supabaseClient', () => ({ supabase: { auth: { getSession } } }));
 
 import save from '../../api/itinerary/save.js';
-import { planTrip } from '../../src/features/itinerary/itineraryApi';
+import { ConnectionLost, planTrip } from '../../src/features/itinerary/itineraryApi';
 import { planEvents, readPlan, type TripEvent, type TripPlan } from '../../api/lib/tripPlan.js';
 import { planMarkdown } from '../../api/lib/tripPlanText.js';
 
@@ -102,6 +102,10 @@ describe('planTrip', () => {
     const got: TripEvent[] = [];
     await planTrip(INPUT, (e) => got.push(e));
     expect(got).toEqual(stored(planEvents(PLAN).slice(0, -1)));
+  });
+  it('tells a connection that breaks midway from an error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream({ pull(c) { c.error(new TypeError('network error')); } }))));
+    await expect(planTrip(INPUT, () => {})).rejects.toBeInstanceOf(ConnectionLost);
   });
   it('fails on an error piece, and on a connection that drops', async () => {
     reply(lines([{ type: 'error', message: 'Out of credits' }]));

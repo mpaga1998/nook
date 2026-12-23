@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X } from "@phosphor-icons/react";
+import { CheckCircle, WifiSlash, X } from "@phosphor-icons/react";
 import { toast } from 'sonner';
 import { saveItineraryToProfile } from './itineraryApi';
 import { track } from '../../lib/analytics';
@@ -12,8 +12,13 @@ import { useAllowance } from './useAllowance';
 import { TripPlanView } from './TripPlanView';
 import { TripEditSheet } from './TripEditSheet';
 import { useTripEditor } from './useTripEditor';
-import { keepOffline } from './offlineTrips';
-import { usePrompt } from '../../components/dialogContext';
+import { dropOffline, keepOffline } from './offlineTrips';
+import { renameTrip } from './tripApi';
+import { deleteItinerary } from '../profile/profileApi';
+import { useNavigate } from 'react-router';
+import { tripPath } from '../../lib/navigation';
+import { errorMessage } from '../../lib/errors';
+import { useConfirm, usePrompt } from '../../components/dialogContext';
 import type { ItineraryInput } from './types';
 
 const tripDayCount = (input: ItineraryInput) =>
@@ -31,6 +36,8 @@ interface ItineraryModalProps {
 export function ItineraryModal({ open, onClose, initialAttractions, initialDestination }: ItineraryModalProps) {
   const draft = useItineraryDraft();
   const prompt = usePrompt();
+  const confirm = useConfirm();
+  const navigate = useNavigate();
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   // 7.1: track the role so we can conditionally hide the trip-type picker
@@ -42,7 +49,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
   const [isSaving, setIsSaving] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const allowance = useAllowance(open, formKey);
-  const editor = useTripEditor(draft.plan, draft.lastInput, draft.changePlan, formKey);
+  const editor = useTripEditor(draft.plan, draft.lastInput, draft.changePlan, formKey, draft.saved?.id ?? null);
 
   // Move focus to close button when modal opens (keyboard accessibility).
   useEffect(() => {
@@ -88,10 +95,49 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
   };
 
   const handleClose = () => {
+    if (draft.step === 'loading' || draft.step === 'streaming') toast('nook is still writing your trip. It will be in your trips in a minute or two.');
     handleReset();
     onClose();
   };
 
+  const handleRename = async () => {
+    if (!draft.saved) return;
+    const { id, title } = draft.saved;
+    const next = await prompt({ title: 'Name your trip', defaultValue: title, confirmLabel: 'Save', maxLength: 80 });
+    if (!next || next === title) return;
+    try {
+      await renameTrip(id, next);
+      draft.renamed(next);
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not rename this trip'));
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!draft.saved) return;
+    const { id } = draft.saved;
+    const ok = await confirm({
+      title: 'Delete this trip?', message: "You can't undo this.", confirmLabel: 'Delete', cancelLabel: 'Keep it', destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteItinerary(id);
+      dropOffline(id);
+      toast.success('Trip deleted');
+      handleClose();
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not delete this trip'));
+    }
+  };
+
+  const handleOpenTrip = () => {
+    if (!draft.saved) return;
+    const path = tripPath(draft.saved.id);
+    handleClose();
+    navigate(path);
+  };
+
+  /** Only when the trip couldn't be saved by itself. */
   const handleSaveItinerary = async () => {
     if (!currentUserId) {
       toast.error('You need to sign in first to save itineraries.');
@@ -235,8 +281,15 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
               <div className="text-base font-semibold text-center text-ink">
                 Picking corners other travelers loved…
               </div>
+              <p className="m-0 text-sm text-center text-muted">Your trip is saved when it's done, even if you close this.</p>
               <div className="w-10 h-10 border-4 border-sand-200 border-t-brand rounded-full animate-spin" />
             </div>
+          )}
+
+          {draft.waiting && (
+            <p role="status" className="m-0 mb-4 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[13px] text-amber-900">
+              <WifiSlash size={14} className="inline align-[-2px] mr-1" aria-hidden="true" />The connection dropped, but nook is still writing your trip. It will show up here when it's done.
+            </p>
           )}
 
           {(step === 'streaming' || step === 'result') && plan && (
@@ -253,7 +306,40 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
         </div>
 
         {/* Footer: only once there is a plan (the form has its own submit). */}
-        {step === 'result' && (
+        {step === 'result' && draft.saved && (
+          <div className={`flex flex-col gap-3 border-t border-sand-200 flex-shrink-0 ${isMobile ? 'p-4' : 'px-5 py-4'}`}>
+            <div className="flex items-center gap-2 text-sm text-ink">
+              <CheckCircle size={18} weight="fill" className="shrink-0 text-brand-700" aria-hidden="true" />
+              <span role="status" className="flex-1 min-w-0 truncate">Saved to your trips as <strong>{draft.saved.title}</strong></span>
+              <button
+                type="button"
+                onClick={handleRename}
+                className="shrink-0 !p-0 px-2 min-h-[44px] bg-transparent border-none text-brand-700 font-semibold text-sm cursor-pointer"
+              >
+                Rename
+              </button>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={busy}
+                className="flex-1 px-4 rounded-full border border-sand-300 bg-white hover:bg-red-50 text-red-600 cursor-pointer font-semibold text-[15px] min-h-[48px]"
+              >
+                Delete trip
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenTrip}
+                disabled={busy}
+                className={`flex-1 px-4 rounded-full border-none text-white font-semibold text-[15px] min-h-[48px] ${busy ? 'bg-black/25 cursor-not-allowed' : 'bg-brand-700 hover:bg-brand-800 cursor-pointer'}`}
+              >
+                Open trip
+              </button>
+            </div>
+          </div>
+        )}
+        {step === 'result' && !draft.saved && (
           <div className={`flex gap-3 border-t border-sand-200 flex-shrink-0 ${isMobile ? 'p-4' : 'px-5 py-4'}`}>
             <button
               onClick={handleReset}
