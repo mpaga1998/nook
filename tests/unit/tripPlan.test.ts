@@ -116,7 +116,12 @@ describe('dayMarkdown', () => {
 
 describe('costs and dates', () => {
   it('adds up the first choices only', () => {
-    expect(dayCost(good())).toEqual({ food: 9, transport: 40, activities: 0, total: 49 });
+    expect(dayCost(good())).toEqual({ food: 9, transport: 40, activities: 0, total: 49, more: { food: false, transport: false, activities: false, total: false } });
+  });
+
+  it('never shows a sum as complete when a price is missing', () => {
+    const noFood = good({ ...RAW, items: RAW.items.map((i) => (i.type === 'meal' ? { ...i, pick: { name: 'A', why: '', price: null } } : i)) });
+    expect(dayMarkdown(noFood, 'EUR')).toContain('| unknown | ~€40 | €0 | **€40 or more** |');
   });
 
   it('writes prices the way each currency reads', () => {

@@ -20,7 +20,7 @@ import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
 import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
-import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, type Problem, type TripState } from './tripChecks.js';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, wishesLeftOut, type Problem, type TripState } from './tripChecks.js';
 import { placeChecker } from './placeCheck.js';
 import { realDepartures, matchRides } from './tripRides.js';
 import { townFinder } from './tripTowns.js';
@@ -82,7 +82,7 @@ const weight = ({ problems }: Version) => problems.reduce((sum, p) => sum + (isS
 const isBetter = (a: Version, b: Version) => (a.day && b.day ? weight(a) < weight(b) : Boolean(a.day));
 
 /** Asks again for one day that was missing or wrong. */
-function repairPrompt(day: number, { day: found, problems }: Version, state: TripState, endsIn?: string): string {
+function repairPrompt(day: number, { day: found, problems }: Version, state: TripState, endsIn?: string, keep: string[] = []): string {
   const used = [...state.used.values()].map((u) => u.name);
   return [
     '',
@@ -91,6 +91,7 @@ function repairPrompt(day: number, { day: found, problems }: Version, state: Tri
     ...(state.here ? [`- The traveler starts this day in ${state.here}${state.freeAt > 0 ? `, where they arrive ${Math.round(state.freeAt)} minutes after midnight` : ''}.`] : []),
     ...(endsIn ? [`- They end it in ${endsIn}: the next day starts there.`] : []),
     ...(used.length > 0 ? [`- These places are already on other days. Do not visit a sight again, and prefer other places for lunch and dinner: ${used.join('; ')}`] : []),
+    ...(keep.length > 0 ? [`- The traveler picked these themselves. Keep them in the day, under the same name: ${keep.join('; ')}`] : []),
     `- ${found ? 'This version of the day does not work. Fix every problem and keep the rest' : 'The first version of this day could not be used'}:`,
     ...[...problems].sort((a, b) => Number(b.minor !== true) - Number(a.minor !== true)).slice(0, 8).map((p) => `  - ${p.fix}`),
     ...(found ? ['', JSON.stringify({ title: found.title, sleepIn: found.sleepIn, items: found.items })] : []),
@@ -99,7 +100,7 @@ function repairPrompt(day: number, { day: found, problems }: Version, state: Tri
 
 /** What we couldn't fix, told to the traveler on the day itself. */
 function withDoubts(day: TripDay, problems: Problem[]): TripDay {
-  const doubts = [...new Set(problems.flatMap((p) => p.say ?? []))].slice(0, 2);
+  const doubts = [...new Set(problems.flatMap((p) => p.say ?? []))].filter((d) => !day.warning?.includes(d)).slice(0, 2);
   return doubts.length > 0 ? { ...day, warning: [day.warning, ...doubts].filter(Boolean).join(' ') } : day;
 }
 
@@ -226,10 +227,11 @@ export async function generateItinerary(
       tries++;
       if (!retriedDays.includes(day)) retriedDays.push(day);
       const again = createDayStream();
-      const extra = options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : '';
+      const rewrite = options.regenerateDay;
+      const extra = rewrite && !rewrite.fix ? renderRegenerateDayBlock(rewrite) : '';
       const found: unknown[] = [];
       try {
-        const prompt = ask(extra + repairPrompt(day, best, state, endsIn));
+        const prompt = ask(extra + repairPrompt(day, best, state, endsIn, rewrite?.keep));
         for await (const delta of streamCompletion(prompt, { maxTokens: REGENERATE_MAX_TOKENS, temperature: 0.7, schema: DAY_SCHEMA })) {
           found.push(...again.push(delta));
         }
@@ -253,11 +255,12 @@ export async function generateItinerary(
   };
 
   try {
+    if (options.regenerateDay?.fix) await settle(options.regenerateDay.fix);
     const stream = createDayStream();
     const messages = ask(options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : '');
     const maxTokens = only === undefined ? computeMaxTokens(input) : REGENERATE_MAX_TOKENS;
     const schema = only === undefined ? TRIP_SCHEMA : DAY_SCHEMA;
-    for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7, schema })) {
+    if (next <= end) for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7, schema })) {
       for (const raw of stream.push(delta)) {
         intro(stream.head());
         const number = (raw as { day?: unknown }).day;
@@ -280,7 +283,10 @@ export async function generateItinerary(
       plan.tips = (Array.isArray(tips) ? tips : [])
         .map((t) => fixItineraryStyle(cleanText(t)).text)
         .filter(Boolean);
-      const missed = failedDays.length > 0 ? [] : missedStops(input, state, await findTowns([]));
+      const missed = failedDays.length > 0 ? [] : [
+        ...missedStops(input, state, await findTowns([])),
+        ...wishesLeftOut(input.desiredAttractions, plan.days.flatMap((d) => d.items.map((i) => JSON.stringify(i)))),
+      ];
       plan.tips = [...missed.map((stop) => `This plan leaves out ${stop}, which you asked for.`), ...plan.tips].slice(0, MAX_TIPS);
       options.onEvent?.({ type: 'tips', tips: plan.tips });
       if (plan.tips.length > 0) emit(tipsMarkdown(plan.tips));

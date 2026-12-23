@@ -8,6 +8,8 @@ import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
 import { TripPlanView } from './TripPlanView';
+import { TripEditSheet } from './TripEditSheet';
+import { useTripEditor } from './useTripEditor';
 import { keepOffline } from './offlineTrips';
 import { usePrompt } from '../../components/dialogContext';
 import type { ItineraryInput } from './types';
@@ -37,6 +39,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
   const [userRole, setUserRole] = useState<'traveler' | 'hostel' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const editor = useTripEditor(draft.plan, draft.lastInput, draft.changePlan, formKey);
 
   // Move focus to close button when modal opens (keyboard accessibility).
   useEffect(() => {
@@ -157,12 +160,16 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
     });
     if (wish === null) return;
     const ok = await draft.regenerateDay(day, wish || undefined);
-    if (ok) toast.success(`Day ${day} rewritten`);
+    if (!ok) return;
+    editor.forget(day);
+    toast.success(`Day ${day} rewritten`);
   };
 
   const { step, plan, lastInput, error } = draft;
+  const busy = draft.regeneratingDay !== null || editor.busy;
 
   return (
+    <>
     <div
       role="dialog"
       aria-modal="true"
@@ -232,6 +239,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
               onRegenerateDay={step === 'result' ? handleRegenerateDay : undefined}
               regeneratingDay={draft.regeneratingDay}
               dayError={draft.dayError}
+              editor={step === 'result' ? editor : undefined}
             />
           )}
         </div>
@@ -247,8 +255,8 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
             </button>
             <button
               onClick={handleSaveItinerary}
-              disabled={isSaving || draft.regeneratingDay !== null}
-              className={`flex-1 px-4 rounded-full border-none text-white font-semibold text-[15px] min-h-[48px] ${isSaving || draft.regeneratingDay !== null ? 'bg-black/25 cursor-not-allowed' : 'bg-brand-700 hover:bg-brand-800 cursor-pointer'}`}
+              disabled={isSaving || busy}
+              className={`flex-1 px-4 rounded-full border-none text-white font-semibold text-[15px] min-h-[48px] ${isSaving || busy ? 'bg-black/25 cursor-not-allowed' : 'bg-brand-700 hover:bg-brand-800 cursor-pointer'}`}
             >
               {isSaving ? 'Saving…' : 'Save to my trips'}
             </button>
@@ -256,5 +264,8 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
         )}
       </div>
     </div>
+    {/* Beside the planner, so that closing the sheet doesn't close the planner too. */}
+    {plan && lastInput && <TripEditSheet editor={editor} plan={plan} trip={lastInput} />}
+    </>
   );
 }

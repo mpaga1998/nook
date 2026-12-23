@@ -132,7 +132,8 @@ const TOWN = text('The town or city this is really in, in English, without the c
 const choice = () => object({
   name: text('Full name of the place, nothing else'),
   why: text('A few words: dish, vibe or who goes there'),
-  price: PRICE,
+  // Never null: one model left out nearly every price when it could.
+  price: { type: 'number', description: "What one person usually pays for this meal here, in the trip's currency; your best estimate" },
 });
 const end = () => object({ name: text('Full name of the station, port, airport or stop'), town: TOWN });
 

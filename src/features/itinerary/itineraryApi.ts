@@ -1,5 +1,6 @@
 import type { ItineraryInput, TripType } from './types';
-import { TRIP_EVENTS_TYPE, type TripEvent, type TripPlan } from '../../../api/lib/tripPlan';
+import { TRIP_EVENTS_TYPE, type TripDay, type TripEvent, type TripPlan } from '../../../api/lib/tripPlan';
+import { placesOf, type SwapOptions, type SwapRequest } from '../../../api/lib/tripEdit';
 import { supabase } from '../../lib/supabaseClient';
 
 // Single deploy target is Vercel - frontend always talks to /api, relative.
@@ -26,7 +27,11 @@ async function getAccessToken(): Promise<string> {
 /** Ask the planner to rewrite one day of an existing itinerary. */
 export interface RegenerateDayBody {
   day: number;
-  current: string;
+  /** The day as text, to write a different one. */
+  current?: string;
+  /** Or the day as the traveler changed it, to repair it and keep what they picked. */
+  fix?: TripDay;
+  keep?: string[];
   otherPlaces: string[];
   /** Where the days around this one leave and expect the traveler. */
   startsIn?: string;
@@ -80,6 +85,31 @@ export async function planTrip(
     lines.forEach(take);
   }
   if (!ended) throw new Error('The connection dropped before the trip was finished. Try again.');
+}
+
+/** Ask the planner to make a changed day work again. */
+export async function repairDay(input: ItineraryInput, plan: TripPlan, day: TripDay, keep: string[]): Promise<TripDay> {
+  let repaired: TripDay | undefined;
+  await planTrip(input, (event) => { if (event.type === 'day' && event.day.day === day.day) repaired = event.day; }, {
+    day: day.day, fix: day, keep, otherPlaces: placesOf(plan, day.day),
+    startsIn: plan.days[day.day - 2]?.sleepIn, endsIn: day.sleepIn,
+  });
+  if (!repaired || repaired.items.length === 0) throw new Error('Could not fix this day. Try again.');
+  return repaired;
+}
+
+/** Other places for one moment of a day. */
+export async function findSwaps(request: SwapRequest, signal?: AbortSignal): Promise<SwapOptions> {
+  const token = await getAccessToken();
+  const response = await fetch(`${API_BASE}/itinerary/swap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(request),
+    signal,
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer.message || answer.error || 'Could not find other places. Try again.');
+  return answer as SwapOptions;
 }
 
 export async function saveItineraryToProfile(

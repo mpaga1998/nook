@@ -176,4 +176,22 @@ describe('generateItinerary', () => {
     replies(...Array(3).fill('{"days":[{}]}'));
     await expect(generateItinerary(INPUT, { regenerateDay: { day: 2, current: 'x', otherPlaces: [] } })).rejects.toThrow('could not write a new day');
   });
+
+  it('repairs a day the traveler changed, without writing it anew', async () => {
+    const changed = day(2, stop('Belém', { minutes: 240 }), stop('My own pick', { time: '11:00' }));
+    replies(JSON.stringify({ days: [day(2, stop('Belém'), stop('My own pick', { time: '12:00' }))] }));
+    const r = await generateItinerary(INPUT, { regenerateDay: { day: 2, current: '', fix: changed, keep: ['My own pick'], otherPlaces: [], startsIn: 'Lisbon', endsIn: 'Lisbon' } });
+    expect(streamCompletion).toHaveBeenCalledTimes(1);
+    const prompt = streamCompletion.mock.calls[0][0][1].content;
+    expect(prompt).toContain('Belém lasts until 14:00');
+    expect(prompt).toContain('Keep them in the day, under the same name: My own pick');
+    expect(prompt).not.toContain('Make it clearly different');
+    expect(r.plan.days[0].items.map((i) => i.type === 'stop' && i.time)).toEqual(['10:00', '12:00']);
+  });
+
+  it('asks nothing when the changed day is fine', async () => {
+    const r = await generateItinerary(INPUT, { regenerateDay: { day: 2, current: '', fix: day(2), otherPlaces: [] } });
+    expect(streamCompletion).not.toHaveBeenCalled();
+    expect(r.plan.days).toHaveLength(1);
+  });
 });

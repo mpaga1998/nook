@@ -21,6 +21,10 @@ export interface RegenerateDayRequest {
   endsIn?: string;
   /** Optional traveler wish for the new version of the day. */
   request?: string;
+  /** The day as the traveler changed it: repair this one, instead of writing a new one. */
+  fix?: object;
+  /** Places they picked themselves, so a repair leaves them in. */
+  keep?: string[];
 }
 
 export const REGENERATE_LIMITS = {
@@ -52,18 +56,18 @@ export function parseRegenerateDay(
   }
   if (day > tripDays) return { error: `This trip has only ${tripDays} days` };
 
-  if (typeof r.current !== 'string' || !r.current.trim()) {
+  const fix = typeof r.fix === 'object' && r.fix !== null && !Array.isArray(r.fix) ? r.fix : undefined;
+  if (!fix && (typeof r.current !== 'string' || !r.current.trim())) {
     return { error: 'regenerateDay.current is required' };
   }
-  const current = r.current.slice(0, REGENERATE_LIMITS.currentChars);
+  const current = (typeof r.current === 'string' ? r.current : '').slice(0, REGENERATE_LIMITS.currentChars);
 
-  const otherPlaces = Array.isArray(r.otherPlaces)
-    ? r.otherPlaces
-        .filter((p): p is string => typeof p === 'string')
-        .map((p) => p.trim().slice(0, REGENERATE_LIMITS.placeChars))
-        .filter(Boolean)
-        .slice(0, REGENERATE_LIMITS.otherPlaces)
-    : [];
+  const names = (v: unknown) => (Array.isArray(v) ? v : [])
+    .filter((p): p is string => typeof p === 'string')
+    .map((p) => p.trim().slice(0, REGENERATE_LIMITS.placeChars))
+    .filter(Boolean)
+    .slice(0, REGENERATE_LIMITS.otherPlaces);
+  const otherPlaces = names(r.otherPlaces);
 
   let request: string | undefined;
   if (r.request !== undefined) {
@@ -72,7 +76,7 @@ export function parseRegenerateDay(
   }
 
   const town = (v: unknown) => (typeof v === 'string' && v.replace(/\s+/g, ' ').trim().slice(0, REGENERATE_LIMITS.placeChars)) || undefined;
-  return { day, current, otherPlaces, startsIn: town(r.startsIn), endsIn: town(r.endsIn), request };
+  return { day, current, otherPlaces, startsIn: town(r.startsIn), endsIn: town(r.endsIn), request, ...(fix && { fix, keep: names(r.keep) }) };
 }
 
 /** Block appended to the normal user prompt when only one day is rewritten. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TripInput } from '../../api/lib/types';
 import type { HopItem, MealItem, StopItem, TransportItem, TripDay, TripItem } from '../../api/lib/tripPlan';
-import { checkOrder, isSerious, leaveInTime, missedStops, startState, trimStays, type TripState } from '../../api/lib/tripChecks';
+import { checkOrder, isSerious, leaveInTime, missedStops, startState, trimStays, type TripState, wishesLeftOut } from '../../api/lib/tripChecks';
 
 const at = new Map(Object.entries({
   Rome: [41.9, 12.5], Florence: [43.77, 11.26], Venice: [45.44, 12.33], Tivoli: [41.96, 12.8], Mestre: [45.49, 12.24],
@@ -183,5 +183,14 @@ describe('missedStops', () => {
   it('names the stops the plan never goes to', () => {
     expect(missedStops(TRIP, startState('Rome'), at)).toEqual(['Florence']);
     expect(missedStops(TRIP, { ...startState('Rome'), towns: ['Rome', 'Florence'] }, at)).toEqual([]);
+  });
+});
+
+describe('wishesLeftOut', () => {
+  it('names what the traveler asked for and the plan never mentions', () => {
+    expect(wishesLeftOut(['Lake Como', 'Bergamo'], ['Train to Como San Giovanni', 'Duomo'])).toEqual(['Bergamo']);
+    expect(wishesLeftOut(['Rila Monastery'], ['Boyana, a small monastery'])).toEqual(['Rila Monastery']);
+    expect(wishesLeftOut(['a museum'], ['Duomo'])).toEqual([]);
+    expect(wishesLeftOut(undefined, [])).toEqual([]);
   });
 });

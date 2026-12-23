@@ -150,6 +150,13 @@ export const ITINERARY_RATE_LIMIT: RateLimitOptions = {
   windowMs: 60 * 60 * 1000, // 1 hour
 };
 
+/** Suggestions for swapping one place: a small question to the model each time. */
+export const SWAP_RATE_LIMIT: RateLimitOptions = {
+  bucket: 'swap',
+  limit: 40,
+  windowMs: 60 * 60 * 1000, // 1 hour
+};
+
 /**
  * Pre-built config for the social URL extraction endpoint (B1.2).
  * Lower than itinerary — social extraction burns fewer tokens but is an

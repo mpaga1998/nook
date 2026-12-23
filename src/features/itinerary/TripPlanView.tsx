@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { CaretDown, CaretRight, Lightbulb, Star } from '@phosphor-icons/react';
 import type { TripDay, TripPlan } from '../../../api/lib/tripPlan';
-import { dayCost, formatDay, formatPrice } from '../../../api/lib/tripPlanText';
+import { dayCost, formatCost, formatDay } from '../../../api/lib/tripPlanText';
 import { TripDayCards, type StarProps } from './TripDayCards';
 import { hasTips, highlightOf } from './tripHighlight';
 import { useAddToMyMap } from './useAddToMyMap';
+import type { DayEditor, TripEditor } from './useTripEditor';
 
 /** "Day 4 · Monday, April 19 · sleep in Kraków". A day without a title already has its number above. */
 function dayLine(day: TripDay): string {
@@ -12,11 +13,12 @@ function dayLine(day: TripDay): string {
 }
 
 function DayCost({ day, currency }: { day: TripDay; currency: string }) {
-  const { total } = dayCost(day);
-  if (total === 0) return null;
+  const { total, more } = dayCost(day);
+  const text = total === 0 ? undefined : formatCost(total, more.total, currency, 'about ');
+  if (!text) return null;
   return (
     <span className="shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-800 text-[13px] font-semibold whitespace-nowrap">
-      about {formatPrice(total, currency)}
+      {text}
     </span>
   );
 }
@@ -47,7 +49,7 @@ export function TripTips({ plan }: { plan: TripPlan }) {
 }
 
 /** One day with its title, for the trip page. */
-export function TripDayPage({ plan, day, ...star }: { plan: TripPlan; day: TripDay } & StarProps) {
+export function TripDayPage({ plan, day, editor, ...star }: { plan: TripPlan; day: TripDay; editor?: DayEditor } & StarProps) {
   return (
     <section aria-label={`Day ${day.day}`}>
       <div className="flex items-start justify-between gap-3 mb-2.5">
@@ -57,7 +59,7 @@ export function TripDayPage({ plan, day, ...star }: { plan: TripPlan; day: TripD
         </div>
         <DayCost day={day} currency={plan.currency} />
       </div>
-      <TripDayCards day={day} currency={plan.currency} {...star} />
+      <TripDayCards day={day} currency={plan.currency} editor={editor} {...star} />
     </section>
   );
 }
@@ -71,11 +73,12 @@ export interface TripPlanViewProps {
   onRegenerateDay?: (day: number) => void;
   regeneratingDay?: number | null;
   dayError?: string | null;
+  editor?: TripEditor;
 }
 
 /** A whole trip as days that fold open. Days can be read while later ones are being written. */
 export function TripPlanView({
-  plan, isStreaming = false, totalDays = plan.days.length, onRegenerateDay, regeneratingDay = null, dayError = null,
+  plan, isStreaming = false, totalDays = plan.days.length, onRegenerateDay, regeneratingDay = null, dayError = null, editor,
 }: TripPlanViewProps) {
   const baseId = useId();
   const star = useAddToMyMap();
@@ -156,6 +159,7 @@ export function TripPlanView({
                     onRegenerate={onRegenerateDay && !isStreaming ? () => onRegenerateDay(day.day) : undefined}
                     regenerating={regenerating}
                     busy={regeneratingDay !== null}
+                    editor={isStreaming ? undefined : editor?.forDay(day)}
                     {...star}
                   />
                 </div>

@@ -8,7 +8,7 @@
  */
 import type { TripInput } from '../../api/lib/types.js';
 import { distanceKm, type LatLng } from '../../api/lib/placeMatch.js';
-import { plain } from '../../api/lib/tripChecks.js';
+import { plain, wishesLeftOut } from '../../api/lib/tripChecks.js';
 import { splitItinerary } from '../../src/features/itinerary/itinerarySections.js';
 import { LEGS, CLOSURES, type Leg, type Mode } from './tripFacts.js';
 
@@ -16,7 +16,7 @@ export type VenueResult = 'here' | 'elsewhere' | 'unknown';
 
 export interface Issue {
   /** A repeated sight is reported but is not a mistake: going back can be the plan. */
-  kind: 'wrong time' | 'wrong town' | 'impossible day' | 'repeated sight';
+  kind: 'wrong time' | 'wrong town' | 'impossible day' | 'left out' | 'repeated sight';
   day: number;
   what: string;
   line: string;
@@ -104,6 +104,7 @@ const TRAVEL = /\b(transfer|taxi|grab|uber|bolt|drive|shuttle|van|depart|head|tr
 const MEAL = /^\W*(late |early |quick |last |easy |light )?(breakfast|brunch|lunch|dinner|coffee|snack|drinks?)\b/i;
 /** Waiting at the station isn't leaving yet. */
 const WAITING = /^\W*(check[- ]?in|be at|arrive (early )?at|pick up|collect|buy|book)\b.*\bfor\b/i;
+const AIRPORT = /\b(airport|aeroporto|aeropuerto|aéroport|flughafen)\b/i;
 /** A ride to the station, whose minutes say nothing about the journey that follows. */
 const TO_STATION = /^\W*(grab|taxi|petit taxi|uber|bolt|metro|tram|head|go|walk|transfer|airport bus|leave)\b/i;
 const HUB = /\b(station|airport|port|terminal|hbf|hauptbahnhof|centrale|termini|główny|hotel|hostel|centre|center|old town)\b/i;
@@ -220,7 +221,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
     // Mapbox files Hoi An's restaurants under Da Nang, so the spot itself counts too.
     const isHere = (v: Venue) => {
       const at = lookups.towns.get(here);
-      return countries.includes(townOf(v)) || near(townOf(v), here, /\bairport\b/i.test(v.name) ? SAME_AREA_KM : SAME_TOWN_KM) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
+      return countries.includes(townOf(v)) || near(townOf(v), here, AIRPORT.test(v.name) ? SAME_AREA_KM : SAME_TOWN_KM) || (at && lookups.spots?.get(venueKey(v))?.some((p) => distanceKm(p, at) <= SAME_TOWN_KM));
     };
     const named = townsIn(stop);
 
@@ -229,7 +230,7 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
       add('impossible day', stop, `${clock(stop.minutes)} comes after ${clock(prev.minutes)}`);
     }
     if (stop.day === 1) {
-      const airport = /\bairport\b/i.test(stop.text);
+      const airport = AIRPORT.test(stop.text);
       if (airport && leftAirport && modes[0] !== 'fly') add('impossible day', stop, 'at the arrival airport again after leaving it');
       if (!airport || /→/.test(stop.text)) leftAirport = true;
       const earliest = { morning: 0, afternoon: 12 * 60, night: 18 * 60 }[input.arrival.time ?? 'morning'];
@@ -324,7 +325,8 @@ export function checkFacts(input: TripInput, markdown: string, lookups: Lookups)
 
   const last = stops[stops.length - 1];
   if (last) {
-    if (!near(here, requested[requested.length - 1], /\bairport\b/i.test(last.text) ? AIRPORT_KM : SAME_TOWN_KM)) {
+    for (const wish of wishesLeftOut(input.desiredAttractions, stops.map((s) => s.text))) add('left out', last, `${wish} was asked for`);
+    if (!near(here, requested[requested.length - 1], AIRPORT.test(last.text) ? AIRPORT_KM : SAME_TOWN_KM)) {
       add('impossible day', last, `ends in ${here}, not ${requested[requested.length - 1]}`);
     }
     for (const town of requested) {

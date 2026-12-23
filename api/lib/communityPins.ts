@@ -83,7 +83,7 @@ function resolveCategories(interests?: string[]): string[] | undefined {
  * Query pins within a bounding box around a point.
  * Returns up to `limit` pins ordered by likes + bookmarks descending.
  */
-async function queryPinsNear(
+export async function queryPinsNear(
   point: LatLng,
   categories: string[],
   limit: number

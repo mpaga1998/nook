@@ -25,9 +25,12 @@ import { TripDayPage, TripTips } from "./TripPlanView";
 import { hasTips } from "./tripHighlight";
 import { downloadCalendar } from "./tripCalendar";
 import type { TripPlan } from "../../../api/lib/tripPlan";
+import { planMarkdown } from "../../../api/lib/tripPlanText";
 import { getPinPoints } from "../pins/pinApi";
 import { useAddToMyMap } from "./useAddToMyMap";
-import { copyTrip, loadTrip, type Trip } from "./tripApi";
+import { copyTrip, loadTrip, saveTripPlan, tripInput, type Trip } from "./tripApi";
+import { TripEditSheet } from "./TripEditSheet";
+import { useTripEditor } from "./useTripEditor";
 import { keepOffline } from "./offlineTrips";
 
 /**
@@ -65,28 +68,28 @@ function useWide(): boolean {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GEOCODE_CONCURRENCY = 4;
-const CACHE_PREFIX = "nook_trip_geo_v2:";
+const CACHE_PREFIX = "nook_trip_geo_v3:";
 
 const SRC = "trip-places";
 const L_DOTS = "trip-places-dots";
 const L_NUMS = "trip-places-nums";
 
-type GeoCache = { sig: string; points: Record<string, { lat: number; lng: number } | null> };
+type Points = Record<string, { lat: number; lng: number } | null>;
 
-function readCache(id: string, sig: string): GeoCache["points"] | null {
+/** The places of this trip that were looked up before. After a change, only the new ones are missing. */
+function readCache(id: string): Points {
   try {
     const raw = sessionStorage.getItem(CACHE_PREFIX + id);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as GeoCache;
-    return parsed.sig === sig ? parsed.points : null;
+    if (!raw) return {};
+    return JSON.parse(raw) as Points;
   } catch {
-    return null;
+    return {};
   }
 }
 
-function writeCache(id: string, sig: string, points: GeoCache["points"]) {
+function writeCache(id: string, points: Points) {
   try {
-    sessionStorage.setItem(CACHE_PREFIX + id, JSON.stringify({ sig, points }));
+    sessionStorage.setItem(CACHE_PREFIX + id, JSON.stringify(points));
   } catch {
     /* storage full or disabled: geocode again next time */
   }
@@ -122,7 +125,7 @@ function firstDayToShow(plan: TripPlan): number {
   return (plan.days.find((d) => d.date === today) ?? plan.days[0]).day;
 }
 
-async function geocodePlaces(trip: Trip, places: TripPlace[]): Promise<{ points: GeoCache["points"]; complete: boolean }> {
+async function geocodePlaces(trip: Trip, places: TripPlace[]): Promise<{ points: Points; complete: boolean }> {
   let complete = true;
   const lookUp = async <T,>(find: () => Promise<T | undefined>): Promise<T | undefined> => {
     try {
@@ -136,7 +139,7 @@ async function geocodePlaces(trip: Trip, places: TripPlace[]): Promise<{ points:
   // A pin that was deleted since, or can't be read now, is looked up by name like the rest.
   const pinIds = pinIdsOf(trip.trip_plan);
   const pins = (await lookUp(() => getPinPoints([...new Set(pinIds.values())]))) ?? new Map();
-  const points: GeoCache["points"] = {};
+  const points: Points = {};
   for (const p of places) {
     const pin = pins.get(pinIds.get(p.key) ?? "");
     if (pin) points[p.key] = pin;
@@ -228,8 +231,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
   useEffect(() => {
     if (!itinerary || places.length === 0) return;
     let cancelled = false;
-    const sig = `${itinerary.markdown_content.length}:${places.length}`;
-    const apply = (points: GeoCache["points"]) => {
+    const apply = (points: Points) => {
       const ok: Located[] = [];
       const miss: TripPlace[] = [];
       for (const p of places) {
@@ -240,17 +242,19 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
       setLocated(ok);
       setMissed(miss);
     };
-    const cached = readCache(itinerary.id, sig);
-    if (cached) {
-      apply(cached);
+    const known = readCache(itinerary.id);
+    const unknown = places.filter((p) => !(p.key in known));
+    if (unknown.length === 0) {
+      apply(known);
       return;
     }
     setGeocoding(true);
-    geocodePlaces(itinerary, places)
+    geocodePlaces(itinerary, unknown)
       .then(({ points, complete }) => {
         if (cancelled) return;
-        if (complete) writeCache(itinerary.id, sig, points);
-        apply(points);
+        const all = { ...known, ...points };
+        if (complete) writeCache(itinerary.id, all);
+        apply(all);
       })
       .finally(() => { if (!cancelled) setGeocoding(false); });
     return () => { cancelled = true; };
@@ -372,15 +376,47 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
 
   const isOwner = Boolean(session && itinerary && itinerary.user_id === session.user.id);
 
+  // ── Change the plan ──────────────────────────────────────────────────────
+  const input = useMemo(() => (itinerary?.trip_plan ? tripInput(itinerary, itinerary.trip_plan) : null), [itinerary]);
+  /** What the database has, to go back to when saving fails. */
+  const stored = useRef<Trip | null>(null);
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef<Trip | null>(null);
+  const changePlan = (next: TripPlan) => {
+    if (!itinerary) return;
+    const from = latest.current?.id === itinerary.id ? latest.current : itinerary;
+    if (stored.current?.id !== itinerary.id) stored.current = from;
+    const updated: Trip = { ...from, is_public: itinerary.is_public, trip_plan: next, markdown_content: planMarkdown(next) };
+    latest.current = updated;
+    setItinerary(updated);
+    // One after the other, so that the last change is the one that stays.
+    saving.current = saving.current.then(async () => {
+      // A later change holds this one too.
+      if (latest.current !== updated) return;
+      try {
+        await saveTripPlan(updated.id, next);
+        stored.current = updated;
+        keepOffline([updated]);
+      } catch (e) {
+        if (latest.current !== updated) return;
+        const { trip_plan, markdown_content } = stored.current ?? updated;
+        latest.current = null;
+        setItinerary((now) => (now?.id === updated.id ? { ...now, trip_plan, markdown_content } : now));
+        toast.error(errorMessage(e, "Could not save this change, so your trip is as it was"));
+      }
+    });
+  };
+  const editor = useTripEditor(plan, input, changePlan, itineraryId);
+
   // ── Share, public switch, save a copy ────────────────────────────────────
   async function setPublic(next: boolean): Promise<boolean> {
     if (!itinerary) return false;
     setBusy("public");
     try {
       await setItineraryPublic(itinerary.id, next);
-      const updated = { ...itinerary, is_public: next };
-      setItinerary(updated);
-      keepOffline([updated]);
+      // The plan may have changed while this was on its way.
+      setItinerary((now) => now && { ...now, is_public: next });
+      keepOffline([{ ...(latest.current?.id === itinerary.id ? latest.current : itinerary), is_public: next }]);
       toast.success(next ? "Trip is public: anyone with the link can read it" : "Trip is private again");
       return true;
     } catch (e) {
@@ -572,7 +608,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             )}
             {status === "loading" && <p role="status" className="m-0 text-sm text-muted">Loading trip…</p>}
             {itinerary && !plan && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
-            {plan && openDay && <TripDayPage plan={plan} day={openDay} {...star} />}
+            {plan && openDay && <TripDayPage plan={plan} day={openDay} editor={isOwner && !offline ? editor.forDay(openDay) : undefined} {...star} />}
             {plan && openTab === "tips" && <TripTips plan={plan} />}
 
             {plan && itinerary && (
@@ -725,6 +761,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
       </div>
       )}
       </div>
+      {plan && input && <TripEditSheet editor={editor} plan={plan} trip={input} />}
     </div>
   );
 }
