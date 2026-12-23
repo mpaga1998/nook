@@ -28,6 +28,9 @@ async function openTrip(page: Page, owner = '00000000-0000-4000-8000-00000000000
 }
 
 async function expectAccessible(page: Page) {
+  // A message that is still fading in has too little contrast.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => undefined))));
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
 }
