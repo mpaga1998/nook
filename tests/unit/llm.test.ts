@@ -71,6 +71,18 @@ describe('the two planners', () => {
     expect(openaiCreate.mock.calls[0][0]).toMatchObject({ model: first, service_tier: 'fast' });
     expect(anthropicCreate.mock.calls[0][0].model).toBe(backup);
   });
+
+  // Production had LLM_PROVIDER=anthropic, so Sonnet wrote the Premium Planner's trips.
+  it('keep their model when another provider is set for the rest', async () => {
+    vi.stubEnv('LLM_PROVIDER', 'anthropic');
+    vi.stubEnv('LLM_FALLBACK_PROVIDER', 'openai');
+    vi.stubEnv('OPENAI_API_KEY', 'k');
+    openaiCreate.mockRejectedValue(new FakeAPIError(503));
+    anthropicCreate.mockResolvedValue(events('end_turn'));
+    for await (const _ of streamCompletion([{ role: 'user', content: 'plan' }], { maxTokens: 100, planner: 'premium' })) void _;
+    expect(openaiCreate.mock.calls[0][0].model).toBe('gpt-6.1-terra');
+    expect(anthropicCreate.mock.calls[0][0].model).toBe('claude-sonnet-5-6');
+  });
 });
 
 describe('OpenAI thinking', () => {

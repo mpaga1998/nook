@@ -403,6 +403,8 @@ export type TripEvent =
   | { type: 'start'; title: string; summary: string; currency: string; planner?: Planner }
   | { type: 'day'; day: TripDay }
   | { type: 'tips'; tips: string[] }
+  /** The trip is in the traveler's trips now, under this id. */
+  | { type: 'saved'; id: string; title: string }
   | { type: 'end' }
   | { type: 'error'; message: string };
 

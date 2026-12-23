@@ -15,8 +15,8 @@
  *   OPENAI_API_KEY          required when provider is openai
  *   OPENAI_FALLBACK_MODEL   model name for OpenAI (default: see models.ts)
  *
- *   PREMIUM_PLANNER_MODEL   OpenAI models of the two trip planners (see models.ts)
- *   STANDARD_PLANNER_MODEL
+ *   PREMIUM_PLANNER_MODEL   OpenAI models of the two trip planners (see models.ts).
+ *   STANDARD_PLANNER_MODEL  They ignore LLM_PROVIDER: each planner is one chosen model.
  *
  *   ANTHROPIC_API_KEY       required when provider is anthropic
  *   ANTHROPIC_MODEL         model name for Anthropic (default: see models.ts)
@@ -299,8 +299,10 @@ export async function* streamCompletion(
   messages: LLMMessage[],
   options: StreamOptions,
 ): AsyncGenerator<string> {
-  const primary = resolvePrimary();
-  const fallback = resolveFallback(primary);
+  // The two planners were chosen by model, so LLM_PROVIDER can't swap them.
+  const primary = options.planner && process.env.OPENAI_API_KEY ? 'openai' : resolvePrimary();
+  const wanted = resolveFallback(primary);
+  const fallback = wanted === primary ? (primary === 'openai' ? 'anthropic' : 'openai') : wanted;
 
   let source: AsyncIterable<string>;
   let usedProvider = primary;

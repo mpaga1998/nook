@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Sparkle } from "@phosphor-icons/react";
 import { Button, PageHeader } from "../../components/ui";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
 import { PlannerStatus } from "../itinerary/PlannerStatus";
+import { TRIP_SAVED_EVENT } from "../itinerary/hooks/useItineraryDraft";
 import { useAllowance } from "../itinerary/useAllowance";
 import { SavedItinerariesTab } from "../profile/tabs/SavedItinerariesTab";
 
@@ -24,6 +25,12 @@ export function PlanPage() {
   // Bumped when the planner closes so a trip saved there shows up in the list.
   const [listKey, setListKey] = useState(0);
   const allowance = useAllowance(true, listKey);
+  // A trip that was still being written when the planner closed.
+  useEffect(() => {
+    const refresh = () => setListKey((k) => k + 1);
+    window.addEventListener(TRIP_SAVED_EVENT, refresh);
+    return () => window.removeEventListener(TRIP_SAVED_EVENT, refresh);
+  }, []);
 
   return (
     <div className="min-h-full bg-lace text-ink">

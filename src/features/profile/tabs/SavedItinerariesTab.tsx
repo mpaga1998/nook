@@ -280,8 +280,7 @@ export function SavedItinerariesTab() {
             <div className="mb-2 flex justify-center text-brand-700"><Path size={36} aria-hidden="true" /></div>
             <div className="text-sm">No saved itineraries yet</div>
             <div className="text-xs text-sand-600 mt-1 max-w-[260px]">
-              Tap &ldquo;Plan a trip&rdquo; on the home screen, pick a city and dates, then save the
-              plan to find it here.
+              Plan a trip and it is saved here by itself. You can delete it whenever you like.
             </div>
           </div>
         </div>
