@@ -15,6 +15,8 @@ export interface Problem {
   fix: string;
   /** For the traveler, if it can't be fixed. Missing when it would not spoil their day. */
   say?: string;
+  /** For a traveler who just changed the day themselves. */
+  told?: string;
   /** Not worth asking for the day again, only to be fixed along with something else. */
   minor?: true;
 }
@@ -100,7 +102,7 @@ type Timed = Exclude<TripItem, { type: 'hop' }>;
 const nameOf = (i: Timed) => (i.type === 'transport' ? `the ${i.mode} from ${i.from.name}` : i.type === 'meal' ? `${i.meal} at ${i.pick.name}` : i.name);
 
 /** The timed items with their minute of the day (past midnight counts on) and the hops that lead to them. */
-function timeline(day: TripDay): { item: Timed; at: number; hop?: number; index: number }[] {
+export function timeline(day: TripDay): { item: Timed; at: number; hop?: number; index: number }[] {
   const out: { item: Timed; at: number; hop?: number; index: number }[] = [];
   let hop: number | undefined;
   let evening = false;
@@ -190,7 +192,7 @@ export function checkOrder(
   day: TripDay, before: TripState, trip: TripInput, at: Positions, rules: DayRules,
 ): { problems: Problem[]; after: TripState } {
   const problems: Problem[] = [];
-  const add = (fix: string, say?: string) => { problems.push({ fix, say }); };
+  const add = (fix: string, say?: string, told = say) => { problems.push({ fix, say, told }); };
   const near = (a: string, b: string, km = SAME_TOWN_KM) => nearby(at, a, b, km);
   const used = new Map(before.used);
   const wished = (trip.desiredAttractions ?? []).map(key);
@@ -236,7 +238,8 @@ export function checkOrder(
       add(`${name} is at ${item.time}, but ${arrival} only arrives at ${clock(free)}: move it later or leave earlier`,
         `The time of ${name} is too tight: ${arrival} arrives around ${clock(free)}.`);
     } else if (previous?.type === 'stop' && time < free - SLACK) {
-      add(`${name} is at ${item.time}, but ${previous.name} lasts until ${clock(free)}: shorten or move one of them`);
+      add(`${name} is at ${item.time}, but ${previous.name} lasts until ${clock(free)}: shorten or move one of them`, undefined,
+        `${previous.name} ends at ${clock(free)}, but ${item.type === 'transport' ? `the ${item.mode} to ${item.to.town} leaves` : `${name} starts`} at ${item.time}.`);
     }
 
     // --- Is the traveler there?
@@ -316,7 +319,8 @@ export function checkOrder(
       } else if (item.type !== 'meal' && earlier.day !== day.day && OPEN_PLACE.test(plain(again))) {
         problems.push({ fix: `${again} is already in the plan: pick a different place if there is a good one`, minor: true });
       } else if (item.type !== 'meal' || earlier.day === day.day) {
-        add(`${again} is already in the plan${earlier.day > 0 ? ` on day ${earlier.day}` : ''}: pick a different place`);
+        add(`${again} is already in the plan${earlier.day > 0 ? ` on day ${earlier.day}` : ''}: pick a different place`, undefined,
+          `${again} is already in your plan${earlier.day > 0 ? ` on day ${earlier.day}` : ''}.`);
       } else if (item.meal !== 'breakfast') {
         problems.push({ fix: `${again} is already in the plan: pick a different place for ${item.meal} if there is a good one`, minor: true });
       }
@@ -328,7 +332,8 @@ export function checkOrder(
   const [opening, closing] = [line[0], line[line.length - 1]];
   const { arrival, departure } = trip;
   if (first && arrival.time && opening.at < ARRIVES[arrival.time]) {
-    add(`day 1 starts at ${opening.item.time}, but the traveler arrives in the ${arrival.time}`);
+    add(`day 1 starts at ${opening.item.time}, but the traveler arrives in the ${arrival.time}`, undefined,
+      `This day starts at ${opening.item.time}, but you arrive in the ${arrival.time}.`);
   }
   if (last) {
     const home = townOf(departure.location);
@@ -337,7 +342,7 @@ export function checkOrder(
         `This plan ends in ${here}, not in ${home}. Look up the journey to ${home} before you go.`);
     }
     if (closing.item.type !== 'stop' || closing.item.kind !== 'hub') {
-      add(`the day must end with the "Depart from" stop, kind hub, in ${home}`);
+      add(`the day must end with the "Depart from" stop, kind hub, in ${home}`, undefined, `This day doesn't end with your departure from ${home}.`);
     } else if (departure.time && (closing.at < LEAVES[departure.time][0] || closing.at > LEAVES[departure.time][1])) {
       add(`the traveler departs in the ${departure.time}, not at ${closing.item.time}`);
     }

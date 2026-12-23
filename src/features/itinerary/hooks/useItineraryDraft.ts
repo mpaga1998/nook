@@ -22,6 +22,8 @@ export interface ItineraryDraft {
   regeneratingDay: number | null;
   /** Rewrite one day in place. Resolves false (and keeps the old day) on failure. */
   regenerateDay: (day: number, request?: string) => Promise<boolean>;
+  /** The traveler changed the trip themselves. */
+  changePlan: (plan: TripPlan) => void;
   /** Error from the last day rewrite, shown near the itinerary. */
   dayError: string | null;
   reset: () => void;
@@ -134,5 +136,5 @@ export function useItineraryDraft(): ItineraryDraft {
     setLastInput(null);
   };
 
-  return { step, plan, markdown, error, lastInput, generate, regeneratingDay, regenerateDay, dayError, reset };
+  return { step, plan, markdown, error, lastInput, generate, regeneratingDay, regenerateDay, changePlan: setPlan, dayError, reset };
 }

@@ -9,6 +9,10 @@
     "api/itinerary/save.ts": {
       "maxDuration": 30
     },
+    "api/itinerary/swap.ts": {
+      "maxDuration": 60,
+      "includeFiles": "data/**/*.gz"
+    },
     "api/social/extract.ts": {
       "maxDuration": 30
     },

@@ -38,8 +38,19 @@ test('plan a trip, rewrite a day, save it', async ({ page }) => {
   await expect(page.getByText(/Around Marvila/).first()).toBeVisible();
   await expect(page.getByText(/Around Belém/)).toHaveCount(0);
 
+  // Closing a sheet leaves the planner open.
+  await page.getByRole('button', { name: 'Edit day' }).last().click();
+  await page.getByRole('button', { name: 'Move Marvila' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Move Marvila' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Move Marvila' }).click();
+  await page.getByLabel('New time').fill('11:30');
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByText('Moved from 10:00')).toBeVisible();
+
   await page.getByRole('button', { name: /^Save/ }).last().click();
   await page.getByRole('button', { name: 'Save', exact: true }).last().click();
   await expect.poll(() => saved.plan?.days.map((d) => d.title)).toEqual(['Around Graça', 'Around Marvila']);
+  expect(saved.plan?.days[1].items[0]).toMatchObject({ name: 'Marvila', time: '11:30' });
   await expect(page.getByText('Itinerary saved to your profile')).toBeVisible();
 });

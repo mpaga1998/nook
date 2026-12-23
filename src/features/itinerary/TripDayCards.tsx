@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   AirplaneTilt, Armchair, ArrowsClockwise, Bank, Bed, Bicycle, Boat, Bus, Car, CaretRight, Clock, Coffee, ForkKnife,
+  PencilSimple,
   MapPin, Martini, NavigationArrow, PersonSimpleWalk, Star, Subway, Taxi, Ticket, Train, Tram, Warning, type Icon,
 } from '@phosphor-icons/react';
 import { pinMapPath } from '../../lib/navigation';
 import { openVenueInMapsSync } from '../../lib/venueGeocoding';
 import type { HopMode, MealChoice, StopKind, TransportMode, TripDay, TripItem } from '../../../api/lib/tripPlan';
 import { arrivalOf, formatMinutes, formatPrice, hopName, rideName, timetableOf } from '../../../api/lib/tripPlanText';
+import { canMove, canRemove, canSwap, placeName } from '../../../api/lib/tripEdit';
 import type { SaveState, TripVenue } from './useAddToMyMap';
+import type { DayEditor } from './useTripEditor';
 
 const STOP_ICONS: Record<StopKind, Icon> = {
   sight: Bank, activity: Ticket, nightlife: Martini, stay: Bed, rest: Armchair, hub: MapPin,
@@ -30,6 +33,8 @@ export interface TripDayCardsProps extends StarProps {
   regenerating?: boolean;
   /** Some day is being rewritten, so no other can start. */
   busy?: boolean;
+  /** Missing when this trip can't be changed. */
+  editor?: DayEditor;
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -126,7 +131,21 @@ function RailIcon({ icon: Glyph, strong = false }: { icon: Icon; strong?: boolea
   );
 }
 
-function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string } & StarProps) {
+const SMALL_BUTTON = 'px-3.5 min-h-[40px] rounded-full border border-sand-300 bg-white text-[13px] font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
+
+/** Swap, Move and Remove under an item, while the day is being changed. */
+function ItemActions({ day, item, editor }: { day: TripDay; item: TripItem; editor: DayEditor }) {
+  const name = item.type === 'transport' ? `${item.from.name} to ${item.to.name}` : canMove(item) ? placeName(item) : '';
+  return (
+    <div className="flex flex-wrap gap-2 mt-1.5">
+      {canSwap(item) && <button type="button" aria-label={`Swap ${name}`} disabled={editor.busy} onClick={() => editor.swap(item)} className={`${SMALL_BUTTON} text-ink`}>Swap</button>}
+      {canMove(item) && <button type="button" aria-label={`Move ${name}`} disabled={editor.busy} onClick={() => editor.move(item)} className={`${SMALL_BUTTON} text-ink`}>Move</button>}
+      {canRemove(day, item) && <button type="button" aria-label={`Remove ${name}`} disabled={editor.busy} onClick={() => editor.remove(item)} className={`${SMALL_BUTTON} text-red-800`}>Remove</button>}
+    </div>
+  );
+}
+
+function ItemRow({ item, currency, mark, actions, ...star }: { item: TripItem; currency: string; mark?: string; actions?: ReactNode } & StarProps) {
   const about = (n: number | undefined) => (n === undefined ? null : n === 0 ? 'free' : `about ${formatPrice(n, currency)}`);
 
   if (item.type === 'hop') {
@@ -159,6 +178,7 @@ function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string
             <Clock size={14} className="shrink-0" aria-hidden="true" />
             {item.timing === 'checked' ? `${capital(timetableOf(item))}. Check for changes.` : 'Estimated. Check before you go.'}
           </p>
+          {actions}
         </div>
       </Row>
     );
@@ -176,8 +196,9 @@ function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string
       <div className="pl-1 pt-2 pb-3">
         <div className="flex items-start justify-between gap-2">
           <h4 className="m-0 min-w-0 text-[15px] leading-snug font-bold break-words">{before}{place.name}</h4>
-          {isPlace && <StarButton venue={venue} {...star} />}
+          {isPlace && !actions && <StarButton venue={venue} {...star} />}
         </div>
+        {mark && <p className="m-0 mt-0.5 text-[13px] font-semibold text-brand-700">{capital(mark)}</p>}
         {!isMeal && item.dontMiss && (
           <p className="m-0 mt-0.5 text-[13px] font-semibold text-peach-800">The one not to miss</p>
         )}
@@ -195,16 +216,44 @@ function ItemRow({ item, currency, ...star }: { item: TripItem; currency: string
             or {second.name}{second.price !== undefined && `, ${about(second.price)}`}<CaretRight size={13} className="shrink-0" aria-hidden="true" />
           </MapsLink>
         )}
+        {actions}
       </div>
     </Row>
   );
 }
 
+const DAY_BUTTON = 'flex-1 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sand-300 bg-white text-ink text-[13px] font-semibold cursor-pointer min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed';
+
 /** One day as a timeline of cards. Its title belongs to whoever shows it. */
-export function TripDayCards({ day, currency, onRegenerate, regenerating = false, busy = false, ...star }: TripDayCardsProps) {
+export function TripDayCards({ day, currency, onRegenerate, regenerating = false, busy = false, editor, ...star }: TripDayCardsProps) {
   const failed = day.items.length === 0;
+  // The change was made further down, so bring what it broke into view.
+  const notice = useRef<HTMLDivElement>(null);
+  const troubles = editor?.fixing ? '' : (editor?.troubles ?? []).join(' ');
+  useEffect(() => {
+    if (troubles) notice.current?.scrollIntoView({ block: 'center' });
+  }, [troubles]);
+  const editing = Boolean(editor?.editing) && !failed && !regenerating;
   return (
     <div>
+      {editor && editing && (
+        <div className="flex items-center justify-between gap-3 mb-2 pl-3.5 pr-1.5 py-1.5 rounded-2xl bg-brand-50">
+          <span className="text-[13px] font-semibold text-brand-800">Change what you like</span>
+          <button type="button" onClick={() => editor.setEditing(false)} className="px-4 min-h-[40px] rounded-full border-none bg-brand-700 hover:bg-brand-800 text-white text-[13px] font-semibold cursor-pointer">Done</button>
+        </div>
+      )}
+      {editor?.fixing && (
+        <p role="status" className="m-0 mb-2 text-[13px] font-semibold text-brand-700">Fixing this day…</p>
+      )}
+      {editor && !editor.fixing && editor.troubles.length > 0 && (
+        <div ref={notice} role="alert" className="mb-3 px-3 py-2.5 rounded-xl bg-peach/15 border border-peach/50 text-[13px] text-ink">
+          {editor.troubles.map((t) => <p key={t} className="m-0 mb-1 font-medium">{t}</p>)}
+          <div className="flex flex-wrap gap-2 mt-2">
+            <button type="button" onClick={editor.fix} disabled={editor.busy} className="px-3.5 min-h-[40px] rounded-full border-none bg-brand-700 hover:bg-brand-800 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60">Fix the day</button>
+            <button type="button" onClick={editor.keep} className={`${SMALL_BUTTON} text-ink`}>Keep it</button>
+          </div>
+        </div>
+      )}
       {regenerating && (
         <p role="status" className="m-0 mb-2 text-[13px] font-semibold text-brand-700">Writing a new plan for this day…</p>
       )}
@@ -219,18 +268,31 @@ export function TripDayCards({ day, currency, onRegenerate, regenerating = false
         </p>
       ) : (
         <ol className="m-0 p-0 list-none">
-          {day.items.map((item, i) => <ItemRow key={i} item={item} currency={currency} {...star} />)}
+          {day.items.map((item, i) => (
+            <ItemRow
+              key={i}
+              item={item}
+              currency={currency}
+              mark={editor?.markOf(item)}
+              actions={editor && editing && item.type !== 'hop' ? <ItemActions day={day} item={item} editor={editor} /> : undefined}
+              {...star}
+            />
+          ))}
         </ol>
       )}
-      {onRegenerate && (
-        <button
-          type="button"
-          onClick={onRegenerate}
-          disabled={busy}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sand-300 bg-white text-ink text-[13px] font-semibold cursor-pointer min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          <ArrowsClockwise size={16} aria-hidden="true" />{failed ? 'Try again' : 'New plan for this day'}
-        </button>
+      {!editing && (
+        <div className="flex flex-wrap gap-2">
+          {onRegenerate && (
+            <button type="button" onClick={onRegenerate} disabled={busy || editor?.busy} className={DAY_BUTTON}>
+              <ArrowsClockwise size={16} aria-hidden="true" />{failed ? 'Try again' : 'New plan for this day'}
+            </button>
+          )}
+          {editor && !failed && (
+            <button type="button" onClick={() => editor.setEditing(true)} disabled={busy || editor.busy} className={DAY_BUTTON}>
+              <PencilSimple size={16} aria-hidden="true" />Edit day
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -18,6 +18,7 @@ export type AnalyticsEvent =
   | 'itinerary_generated'
   | 'itinerary_saved'
   | 'itinerary_day_regenerated'
+  | 'trip_day_edited'
   | 'trip_shared'
   | 'trip_copied'
   | 'follow_added'

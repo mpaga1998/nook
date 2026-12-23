@@ -1,6 +1,8 @@
 import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import type { Json } from '../../lib/database.types';
-import { readPlan } from '../../../api/lib/tripPlan';
+import { readPlan, type TripPlan } from '../../../api/lib/tripPlan';
+import { planMarkdown } from '../../../api/lib/tripPlanText';
+import type { ItineraryInput } from './types';
 import { getOfflineTrip, keepOffline, type OfflineTrip } from './offlineTrips';
 
 /** One trip as the trip page shows it. */
@@ -42,6 +44,36 @@ export async function loadTrip(id: string): Promise<TripLoad> {
     const copy = getOfflineTrip(id);
     return copy ? { status: 'ready', trip: fromOffline(copy), offline: true } : { status: 'error' };
   }
+}
+
+/** Store a changed plan of your own trip. The text always says the same as the plan. */
+export async function saveTripPlan(id: string, plan: TripPlan): Promise<void> {
+  const { data, error } = await supabase
+    .from('itineraries')
+    .update({ trip_plan: plan as unknown as Json, markdown_content: planMarkdown(plan) })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  // Without a match, the database changes nothing and reports no error.
+  if (!data) throw new Error('This trip could not be saved.');
+}
+
+/** What a saved trip was planned from, as far as we still know it. */
+export function tripInput(trip: Trip, plan: TripPlan): ItineraryInput {
+  const town = (place: string) => place.split(',')[0].trim().toLowerCase();
+  const nights = plan.days.flatMap((d) => (d.sleepIn ? [d.sleepIn] : []));
+  const start = trip.arrival_location || nights[0] || trip.title;
+  const end = trip.departure_location || nights[nights.length - 1] || start;
+  return {
+    arrival: { location: start, date: plan.days[0].date },
+    departure: { location: end, date: plan.days[plan.days.length - 1].date },
+    stops: [...new Set(nights)].filter((n) => ![town(start), town(end)].includes(town(n))),
+    travelPace: (trip.travel_pace ?? undefined) as ItineraryInput['travelPace'],
+    budget: (trip.budget ?? undefined) as ItineraryInput['budget'],
+    interests: trip.interests ?? undefined,
+    tripType: (trip.trip_type ?? undefined) as ItineraryInput['tripType'],
+  };
 }
 
 /** Copy someone's public trip into your own trips (private). Returns the new id. */
