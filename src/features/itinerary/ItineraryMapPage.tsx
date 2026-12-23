@@ -29,6 +29,7 @@ import { planMarkdown } from "../../../api/lib/tripPlanText";
 import { getPinPoints } from "../pins/pinApi";
 import { useAddToMyMap } from "./useAddToMyMap";
 import { copyTrip, loadTrip, saveTripPlan, tripInput, type Trip } from "./tripApi";
+import { RateDay } from "./RateDay";
 import { TripEditSheet } from "./TripEditSheet";
 import { useTripEditor } from "./useTripEditor";
 import { keepOffline } from "./offlineTrips";
@@ -406,7 +407,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
       }
     });
   };
-  const editor = useTripEditor(plan, input, changePlan, itineraryId);
+  const editor = useTripEditor(plan, input, changePlan, itineraryId, itineraryId);
 
   // ── Share, public switch, save a copy ────────────────────────────────────
   async function setPublic(next: boolean): Promise<boolean> {
@@ -609,6 +610,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             {status === "loading" && <p role="status" className="m-0 text-sm text-muted">Loading trip…</p>}
             {itinerary && !plan && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
             {plan && openDay && <TripDayPage plan={plan} day={openDay} editor={isOwner && !offline ? editor.forDay(openDay) : undefined} {...star} />}
+            {itinerary && plan && openDay && isOwner && !offline && <RateDay tripId={itinerary.id} day={openDay} />}
             {plan && openTab === "tips" && <TripTips plan={plan} />}
 
             {plan && itinerary && (

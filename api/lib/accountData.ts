@@ -24,6 +24,8 @@ export const USER_TABLES: ReadonlyArray<{ table: string; column: string; key: st
   { table: 'follows', column: 'follower_id', key: 'following' },
   { table: 'follows', column: 'followee_id', key: 'followers' },
   { table: 'itineraries', column: 'user_id', key: 'itineraries' },
+  { table: 'trip_day_ratings', column: 'user_id', key: 'day_ratings' },
+  { table: 'trip_swaps', column: 'user_id', key: 'swapped_places' },
   { table: 'saved_places', column: 'user_id', key: 'saved_places' },
   { table: 'trip_lists', column: 'user_id', key: 'trip_lists' },
   { table: 'push_subscriptions', column: 'user_id', key: 'push_devices' },

@@ -701,6 +701,38 @@ export type Database = {
           },
         ]
       }
+      trip_day_ratings: {
+        Row: {
+          created_at: string
+          day: number
+          itinerary_id: string
+          rating: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day: number
+          itinerary_id: string
+          rating: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          day?: number
+          itinerary_id?: string
+          rating?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_day_ratings_itinerary_id_fkey"
+            columns: ["itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_lists: {
         Row: {
           created_at: string
@@ -721,6 +753,50 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      trip_swaps: {
+        Row: {
+          created_at: string
+          from_place: string
+          id: string
+          itinerary_id: string | null
+          slot: string
+          source: string
+          to_place: string
+          town: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_place: string
+          id?: string
+          itinerary_id?: string | null
+          slot: string
+          source: string
+          to_place: string
+          town: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          from_place?: string
+          id?: string
+          itinerary_id?: string | null
+          slot?: string
+          source?: string
+          to_place?: string
+          town?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_swaps_itinerary_id_fkey"
+            columns: ["itinerary_id"]
+            isOneToOne: false
+            referencedRelation: "itineraries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       hostel_applications: {
         Row: {
