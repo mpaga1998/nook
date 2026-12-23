@@ -104,8 +104,10 @@ test.describe('axe: signed in', () => {
 
   test('plan tab and trip planner', async ({ page }) => {
     await stubSupabase(page, true);
+    const allowance = { member: false, premiumLeft: 0, standardLeft: 5, next: 'standard', resetsOn: '2027-01-01' };
+    await page.route('**/api/itinerary', (r) => r.fulfill({ json: allowance }));
     await page.goto('/plan');
-    await page.getByRole('heading', { name: 'My saved trips' }).waitFor();
+    await page.getByText('Standard planner', { exact: true }).waitFor();
     await expectNoSeriousViolations(page, 'plan tab');
     await page.getByRole('button', { name: 'Start a new plan' }).click();
     await page.getByRole('dialog').first().waitFor();

@@ -59,6 +59,20 @@ describe('model choice', () => {
   });
 });
 
+describe('the two planners', () => {
+  it.each([
+    ['premium', 'gpt-6.1-terra', 'claude-sonnet-5-6'],
+    ['standard', 'gpt-6-luna', 'claude-haiku-5-5'],
+  ] as const)('%s writes with %s, and %s when that is down', async (planner, first, backup) => {
+    vi.stubEnv('OPENAI_FALLBACK_MODEL', 'gpt-5.4-mini');
+    openaiCreate.mockRejectedValue(new FakeAPIError(503));
+    anthropicCreate.mockResolvedValue(events('end_turn'));
+    for await (const _ of streamCompletion([{ role: 'user', content: 'plan' }], { maxTokens: 100, planner })) void _;
+    expect(openaiCreate.mock.calls[0][0]).toMatchObject({ model: first, service_tier: 'fast' });
+    expect(anthropicCreate.mock.calls[0][0].model).toBe(backup);
+  });
+});
+
 describe('OpenAI thinking', () => {
   // GPT-6 models think by default, and then answer 400 to a custom temperature.
   it.each([

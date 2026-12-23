@@ -5,6 +5,7 @@
  */
 
 import { logger } from './log.js';
+import type { Planner } from './tripPlan.js';
 
 const DEFAULT_OPENAI = 'gpt-5.4-mini';
 const DEFAULT_ANTHROPIC = 'claude-haiku-5-5';
@@ -28,8 +29,20 @@ function pick(envName: string, fallback: string): string {
   return wanted;
 }
 
-export const openaiModel = (): string => pick('OPENAI_FALLBACK_MODEL', DEFAULT_OPENAI);
-export const anthropicModel = (): string => pick('ANTHROPIC_MODEL', DEFAULT_ANTHROPIC);
+/**
+ * nook's two planners. PREMIUM_PLANNER_MODEL and STANDARD_PLANNER_MODEL
+ * override the OpenAI model. The Anthropic one takes over when OpenAI is down.
+ */
+const PLANNER_MODELS: Record<Planner, { env: string; openai: string; anthropic: string }> = {
+  premium: { env: 'PREMIUM_PLANNER_MODEL', openai: 'gpt-6.1-terra', anthropic: 'claude-sonnet-5-6' },
+  standard: { env: 'STANDARD_PLANNER_MODEL', openai: 'gpt-6-luna', anthropic: DEFAULT_ANTHROPIC },
+};
+
+/** Without a planner: the model for everything else, such as reading a screenshot. */
+export const openaiModel = (planner?: Planner): string =>
+  (planner ? pick(PLANNER_MODELS[planner].env, PLANNER_MODELS[planner].openai) : pick('OPENAI_FALLBACK_MODEL', DEFAULT_OPENAI));
+export const anthropicModel = (planner?: Planner): string =>
+  (planner ? PLANNER_MODELS[planner].anthropic : pick('ANTHROPIC_MODEL', DEFAULT_ANTHROPIC));
 
 /** Providers that speak OpenAI's chat format at their own address. */
 export type CompatibleProvider = 'gemini' | 'deepseek' | 'mistral' | 'meta';
@@ -90,7 +103,7 @@ export function openaiEffort(): Effort {
  * The fast tier costs more per token and makes a trip a third quicker on
  * gpt-6-luna (20 seconds instead of 29). OPENAI_SERVICE_TIER=default turns it off.
  */
-export function openaiTier(): 'fast' | undefined {
-  const wanted = process.env.OPENAI_SERVICE_TIER?.trim() || (openaiModel().startsWith('gpt-6') ? 'fast' : '');
+export function openaiTier(model = openaiModel()): 'fast' | undefined {
+  const wanted = process.env.OPENAI_SERVICE_TIER?.trim() || (model.startsWith('gpt-6') ? 'fast' : '');
   return wanted === 'fast' ? 'fast' : undefined;
 }

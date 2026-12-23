@@ -22,6 +22,7 @@ import { tripPath, tripShareUrl } from "../../lib/navigation";
 import { setItineraryPublic } from "../profile/publicProfileApi";
 import { ItineraryPreview } from "./ItineraryPreview";
 import { TripDayPage, TripTips } from "./TripPlanView";
+import { PlannerBadge } from "./PlannerStatus";
 import { hasTips } from "./tripHighlight";
 import { downloadCalendar } from "./tripCalendar";
 import type { TripPlan } from "../../../api/lib/tripPlan";
@@ -609,6 +610,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             )}
             {status === "loading" && <p role="status" className="m-0 text-sm text-muted">Loading trip…</p>}
             {itinerary && !plan && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
+            {plan?.planner && <PlannerBadge planner={plan.planner} className="mb-3" />}
             {plan && openDay && <TripDayPage plan={plan} day={openDay} editor={isOwner && !offline ? editor.forDay(openDay) : undefined} {...star} />}
             {itinerary && plan && openDay && isOwner && !offline && <RateDay tripId={itinerary.id} day={openDay} />}
             {plan && openTab === "tips" && <TripTips plan={plan} />}

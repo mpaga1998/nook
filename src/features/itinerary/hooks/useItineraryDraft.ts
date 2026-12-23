@@ -66,8 +66,8 @@ export function useItineraryDraft(): ItineraryDraft {
       await planTrip(input, (event) => {
         const soFar = planRef.current;
         if (event.type === 'start') {
-          const { title, summary, currency } = event;
-          setPlan({ version: 1, title, summary, currency, days: [], tips: [] });
+          const { title, summary, currency, planner } = event;
+          setPlan({ version: 1, planner, title, summary, currency, days: [], tips: [] });
           setStep('streaming');
         } else if (event.type === 'day' && soFar) {
           setPlan({ ...soFar, days: [...soFar.days, event.day] });
@@ -91,6 +91,7 @@ export function useItineraryDraft(): ItineraryDraft {
       track('itinerary_generated', {
         days: nights + 1,
         tripType: input.tripType ?? 'unspecified',
+        planner: planRef.current.planner ?? 'unknown',
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -114,6 +115,7 @@ export function useItineraryDraft(): ItineraryDraft {
         {
           day, current, otherPlaces: venueNames(text, day), request,
           startsIn: original.days[day - 2]?.sleepIn, endsIn: original.days[day - 1]?.sleepIn,
+          planner: original.planner,
         },
       );
       if (!fresh) throw new Error('The planner did not send a new day. Try again.');

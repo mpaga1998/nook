@@ -7,6 +7,8 @@ import { supabase, getAuthUser } from '../../lib/supabaseClient';
 import { useItineraryDraft } from './hooks/useItineraryDraft';
 import { ItineraryForm } from './ItineraryForm';
 import { useFocusTrap } from '../../components/ui/useFocusTrap';
+import { PlannerBadge, PlannerStatus } from './PlannerStatus';
+import { useAllowance } from './useAllowance';
 import { TripPlanView } from './TripPlanView';
 import { TripEditSheet } from './TripEditSheet';
 import { useTripEditor } from './useTripEditor';
@@ -39,6 +41,7 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
   const [userRole, setUserRole] = useState<'traveler' | 'hostel' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const allowance = useAllowance(open, formKey);
   const editor = useTripEditor(draft.plan, draft.lastInput, draft.changePlan, formKey);
 
   // Move focus to close button when modal opens (keyboard accessibility).
@@ -211,8 +214,11 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
         {/* Content */}
         <div className={`flex-1 overflow-auto ${isMobile ? 'p-4' : 'p-5'}`}>
           {step === 'form' && (
+            <>
+            {allowance && <PlannerStatus allowance={allowance} className="mb-4" />}
             <ItineraryForm
               key={formKey}
+              blocked={allowance?.next === null}
               onSubmit={handleGenerate}
               error={error}
               isMobile={isMobile}
@@ -220,10 +226,12 @@ export function ItineraryModal({ open, onClose, initialAttractions, initialDesti
               initialAttractions={initialAttractions?.join(', ')}
               initialDestination={initialDestination}
             />
+            </>
           )}
 
           {step === 'loading' && (
             <div className="flex flex-col items-center gap-4 py-10">
+              {allowance?.next && <PlannerBadge planner={allowance.next} />}
               <div className="text-base font-semibold text-center text-ink">
                 Picking corners other travelers loved…
               </div>

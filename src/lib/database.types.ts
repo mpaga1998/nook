@@ -608,6 +608,18 @@ export type Database = {
         }
         Relationships: []
       }
+      planner_members: {
+        Row: { created_at: string; until: string | null; user_id: string }
+        Insert: { created_at?: string; until?: string | null; user_id: string }
+        Update: { created_at?: string; until?: string | null; user_id?: string }
+        Relationships: []
+      }
+      planner_trips: {
+        Row: { created_at: string; id: string; member: boolean; planner: string; user_id: string }
+        Insert: { created_at?: string; id?: string; member: boolean; planner: string; user_id: string }
+        Update: { created_at?: string; id?: string; member?: boolean; planner?: string; user_id?: string }
+        Relationships: []
+      }
       rate_limits: {
         Row: {
           bucket: string
@@ -941,6 +953,14 @@ export type Database = {
       }
     }
     Functions: {
+      planner_allowance: {
+        Args: { p_user: string; p_first: number; p_month: number; p_member_month: number }
+        Returns: { member: boolean; premium_left: number; standard_left: number }[]
+      }
+      claim_planner_trip: {
+        Args: { p_user: string; p_first: number; p_month: number; p_member_month: number }
+        Returns: { trip: string | null; planner: string | null }[]
+      }
       save_push_subscription: {
         Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent?: string }
         Returns: undefined

@@ -165,6 +165,8 @@ means the `authenticated` role; anon can read only what says "anyone".
 | `notifications` | Written by SECURITY DEFINER triggers | Recipient | Recipient update/delete |
 | `itinerary_cache` | Per-user itinerary response cache | Owner | Owner |
 | `geocode_cache` | Geocode cache | Server only (policy `false`) | Server only |
+| `planner_trips` | One row per planned trip: the count behind the free and Premium limits | Server only | Server only |
+| `planner_members` | Who has the Premium Planner, added by hand until it is sold | Server only | Server only |
 | `rate_limits` | Sliding-window API limiter | Server only (RLS on, no policy) | Server only |
 
 Storage: `pin-images` and `avatars` buckets; writes are limited to the owner's folder

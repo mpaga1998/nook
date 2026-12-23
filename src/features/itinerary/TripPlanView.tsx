@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { CaretDown, CaretRight, Lightbulb, Star } from '@phosphor-icons/react';
 import type { TripDay, TripPlan } from '../../../api/lib/tripPlan';
 import { dayCost, formatCost, formatDay } from '../../../api/lib/tripPlanText';
+import { PlannerBadge } from './PlannerStatus';
 import { TripDayCards, type StarProps } from './TripDayCards';
 import { hasTips, highlightOf } from './tripHighlight';
 import { useAddToMyMap } from './useAddToMyMap';
@@ -94,6 +95,7 @@ export function TripPlanView({
 
   return (
     <div className="text-sm text-ink pb-3">
+      {plan.planner && <PlannerBadge planner={plan.planner} className="mb-2" />}
       <h2 className="m-0 font-display text-xl leading-tight">{plan.title}</h2>
       {plan.summary && <p className="m-0 mt-1 mb-3">{plan.summary}</p>}
 

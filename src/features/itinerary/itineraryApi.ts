@@ -1,6 +1,7 @@
 import type { ItineraryInput, TripType } from './types';
-import { TRIP_EVENTS_TYPE, type TripDay, type TripEvent, type TripPlan } from '../../../api/lib/tripPlan';
+import { TRIP_EVENTS_TYPE, type TripDay, type TripEvent, type Planner, type TripPlan } from '../../../api/lib/tripPlan';
 import { placesOf, type SwapOptions, type SwapRequest } from '../../../api/lib/tripEdit';
+import type { PlannerAllowance } from '../../../api/lib/plannerAllowance';
 import { supabase } from '../../lib/supabaseClient';
 
 // Single deploy target is Vercel - frontend always talks to /api, relative.
@@ -37,6 +38,16 @@ export interface RegenerateDayBody {
   startsIn?: string;
   endsIn?: string;
   request?: string;
+  /** The planner that wrote the trip, so that the new day comes from the same one. */
+  planner?: Planner;
+}
+
+/** How many trips you can still plan, and which planner writes the next one. */
+export async function fetchAllowance(): Promise<PlannerAllowance> {
+  const token = await getAccessToken();
+  const response = await fetch(`${API_BASE}/itinerary`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error('Your trips could not be counted.');
+  return (await response.json()) as PlannerAllowance;
 }
 
 /**
@@ -92,7 +103,7 @@ export async function repairDay(input: ItineraryInput, plan: TripPlan, day: Trip
   let repaired: TripDay | undefined;
   await planTrip(input, (event) => { if (event.type === 'day' && event.day.day === day.day) repaired = event.day; }, {
     day: day.day, fix: day, keep, otherPlaces: placesOf(plan, day.day),
-    startsIn: plan.days[day.day - 2]?.sleepIn, endsIn: day.sleepIn,
+    startsIn: plan.days[day.day - 2]?.sleepIn, endsIn: day.sleepIn, planner: plan.planner,
   });
   if (!repaired || repaired.items.length === 0) throw new Error('Could not fix this day. Try again.');
   return repaired;

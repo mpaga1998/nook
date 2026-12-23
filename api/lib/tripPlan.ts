@@ -97,8 +97,14 @@ export interface TripDay {
   items: TripItem[];
 }
 
+/** Which of nook's two planners wrote a trip. Their models are in models.ts. */
+export type Planner = 'premium' | 'standard';
+const PLANNERS: Planner[] = ['premium', 'standard'];
+
 export interface TripPlan {
   version: 1;
+  /** Missing for trips from before there were two. */
+  planner?: Planner;
   title: string;
   summary: string;
   /** ISO 4217 */
@@ -376,7 +382,7 @@ export function readPlan(raw: unknown): TripPlan | null {
     days.push(checked.day);
   }
   return {
-    version: 1, title: cleanText(raw.title, MAX_NAME), summary: cleanText(raw.summary, 400), currency, days,
+    version: 1, planner: oneOfThese(raw.planner, PLANNERS), title: cleanText(raw.title, MAX_NAME), summary: cleanText(raw.summary, 400), currency, days,
     tips: (Array.isArray(raw.tips) ? raw.tips : []).slice(0, 10).map((t) => cleanText(t)).filter(Boolean),
   };
 }
@@ -394,7 +400,7 @@ export function withDay(plan: TripPlan, day: TripDay): TripPlan {
 
 /** What the planner sends the app, one JSON object per line. */
 export type TripEvent =
-  | { type: 'start'; title: string; summary: string; currency: string }
+  | { type: 'start'; title: string; summary: string; currency: string; planner?: Planner }
   | { type: 'day'; day: TripDay }
   | { type: 'tips'; tips: string[] }
   | { type: 'end' }
@@ -404,7 +410,7 @@ export const TRIP_EVENTS_TYPE = 'application/x-ndjson';
 
 /** A whole trip as the events that would have built it. */
 export const planEvents = (plan: TripPlan): TripEvent[] => [
-  { type: 'start', title: plan.title, summary: plan.summary, currency: plan.currency },
+  { type: 'start', title: plan.title, summary: plan.summary, currency: plan.currency, planner: plan.planner },
   ...plan.days.map((day): TripEvent => ({ type: 'day', day })),
   { type: 'tips', tips: plan.tips },
   { type: 'end' },

@@ -7,6 +7,7 @@ import { initSupabase } from './lib/supabaseServer.js';
 import { requireAuth } from './lib/requireAuth.js';
 import { validateBodySize } from './lib/validateBodySize.js';
 import { enforceRateLimit, ITINERARY_RATE_LIMIT } from './lib/rateLimit.js';
+import { claimTrip, getAllowance, noTripsLeft, plannerForRewrite, returnTrip, type Claim } from './lib/plannerAllowance.js';
 import { buildTravelContext } from './lib/travelContext.js';
 import { fetchPlacesContext } from './lib/placesContext.js';
 import { fetchCommunityPins } from './lib/communityPins.js';
@@ -61,6 +62,17 @@ export default async function handler(
     return;
   }
 
+  // How many trips are left, and which planner writes the next one.
+  if (req.method === 'GET') {
+    const reader = await requireAuth(req, res);
+    if (!reader) return;
+    const allowance = await getAllowance(reader.id);
+    res.setHeader('Cache-Control', 'no-store');
+    if (allowance) res.status(200).json(allowance);
+    else res.status(503).json({ error: 'Your trips could not be counted.' });
+    return;
+  }
+
   if (req.method !== 'POST') {
     const response: ItineraryResponse = {
       success: false,
@@ -81,6 +93,7 @@ export default async function handler(
   // 🚦 Per-user rate limit (protects OpenAI bill). 429 on breach.
   if (!(await enforceRateLimit(user.id, res, ITINERARY_RATE_LIMIT))) return;
 
+  let claim: Claim | undefined;
   try {
     const routeStartTime = Date.now();
 
@@ -133,7 +146,9 @@ export default async function handler(
     // still asks for text.
     const wantsEvents = accept.includes(TRIP_EVENTS_TYPE);
     const cached = regenerateDay ? null : await getCachedItinerary(user.id, tripKey);
-    if (cached && (cached.plan || !wantsEvents)) {
+    // Someone who became a member since gets the trip from the Premium Planner.
+    const outdated = cached?.plan && cached.plan.planner !== 'premium' && (await getAllowance(user.id))?.member;
+    if (cached && !outdated && (cached.plan || !wantsEvents)) {
       log.info({ tripKey: tripKey.slice(0, 8) }, 'ITINERARY: Serving from cache');
       res.setHeader('X-Itinerary-Cache', 'hit');
       if (wantsEvents || accept.includes('text/plain')) {
@@ -174,6 +189,19 @@ export default async function handler(
         return;
       }
     }
+
+    // 🎟️ Count the trip, now that nothing about the request itself can stop it.
+    // Rewriting a day isn't a new trip.
+    if (!regenerateDay) {
+      claim = await claimTrip(user.id);
+      if (!claim.planner) {
+        log.info({ userId: user.id }, 'ITINERARY: No trips left this month');
+        res.status(429).json({ success: false, itinerary: '', error: noTripsLeft() } satisfies ItineraryResponse);
+        return;
+      }
+    }
+    const planner = claim?.planner ?? await plannerForRewrite(user.id, regenerateDay?.planner);
+    log.info({ userId: user.id, planner }, 'ITINERARY: Planner chosen');
 
     // Kick off the profile lookup immediately so it runs in parallel with
     // any remaining pre-flight work. We only await it right before the
@@ -268,6 +296,7 @@ export default async function handler(
         practicalContext,
         budgetContext,
         regenerateDay,
+        planner,
         ...(wantsEvents ? { onEvent: (e: TripEvent) => res.write(eventLine(e)) } : { onToken: (text: string) => res.write(text) }),
       });
       if (wantsEvents) res.write(eventLine({ type: 'end' }));
@@ -285,7 +314,7 @@ export default async function handler(
     // Legacy JSON path — buffer the full result, return one response.
     const firstName = await firstNamePromise;
     log.info('ITINERARY: Starting non-stream generation');
-    const result = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay });
+    const result = await generateItinerary(tripInput, { firstName, travelContext, placesContext, communityPinsContext, weatherContext, practicalContext, budgetContext, regenerateDay, planner });
     const generationTime = Date.now() - routeStartTime;
     log.info({ durationMs: generationTime }, 'ITINERARY: Non-stream generation complete');
     // Cache the result (non-blocking).
@@ -299,6 +328,7 @@ export default async function handler(
   } catch (error) {
     log.error({ err: error instanceof Error ? error.message : error }, 'ITINERARY: Generation error');
     captureApiError(error, { userId: user.id });
+    if (claim) await returnTrip(claim);
 
     let statusCode = 500;
     let errorMessage = 'Failed to generate itinerary';

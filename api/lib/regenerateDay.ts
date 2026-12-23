@@ -8,6 +8,8 @@
  * section, which the client swaps into the itinerary.
  */
 
+import type { Planner } from './tripPlan.js';
+
 export interface RegenerateDayRequest {
   /** 1-based day number, matching the `## Day N` header. */
   day: number;
@@ -23,6 +25,8 @@ export interface RegenerateDayRequest {
   request?: string;
   /** The day as the traveler changed it: repair this one, instead of writing a new one. */
   fix?: object;
+  /** The planner that wrote the trip, as the app says. */
+  planner?: Planner;
   /** Places they picked themselves, so a repair leaves them in. */
   keep?: string[];
 }
@@ -76,7 +80,7 @@ export function parseRegenerateDay(
   }
 
   const town = (v: unknown) => (typeof v === 'string' && v.replace(/\s+/g, ' ').trim().slice(0, REGENERATE_LIMITS.placeChars)) || undefined;
-  return { day, current, otherPlaces, startsIn: town(r.startsIn), endsIn: town(r.endsIn), request, ...(fix && { fix, keep: names(r.keep) }) };
+  return { day, current, otherPlaces, startsIn: town(r.startsIn), endsIn: town(r.endsIn), request, ...(fix && { fix, keep: names(r.keep) }), ...(r.planner === 'premium' && { planner: 'premium' as const }) };
 }
 
 /** Block appended to the normal user prompt when only one day is rewritten. */

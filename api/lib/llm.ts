@@ -15,6 +15,9 @@
  *   OPENAI_API_KEY          required when provider is openai
  *   OPENAI_FALLBACK_MODEL   model name for OpenAI (default: see models.ts)
  *
+ *   PREMIUM_PLANNER_MODEL   OpenAI models of the two trip planners (see models.ts)
+ *   STANDARD_PLANNER_MODEL
+ *
  *   ANTHROPIC_API_KEY       required when provider is anthropic
  *   ANTHROPIC_MODEL         model name for Anthropic (default: see models.ts)
  *
@@ -28,6 +31,7 @@
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import { logger } from './log.js';
+import type { Planner } from './tripPlan.js';
 import { anthropicModel, compatible, isCompatible, type CompatibleProvider, openaiEffort, openaiModel, openaiTier } from './models.js';
 
 // ---------------------------------------------------------------------------
@@ -42,6 +46,8 @@ export interface LLMMessage {
 export interface StreamOptions {
   maxTokens: number;
   temperature?: number;
+  /** Which of nook's planners is asking. It decides the model. */
+  planner?: Planner;
   /** Hold the answer to this JSON schema. The caller still has to check it. */
   schema?: { name: string; schema: Record<string, unknown> };
 }
@@ -104,7 +110,7 @@ async function initiateOpenAI(
   options: StreamOptions,
 ): Promise<AsyncIterable<string>> {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  const model = openaiModel();
+  const model = openaiModel(options.planner);
   const effort = openaiEffort();
   // Thinking counts toward the limit, so leave room for it on top of the answer.
   const maxTokens = options.maxTokens + (effort === 'none' ? 0 : 8000);
@@ -119,7 +125,7 @@ async function initiateOpenAI(
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
     max_completion_tokens: maxTokens,
     reasoning_effort: effort,
-    ...(openaiTier() && { service_tier: openaiTier() }),
+    ...(openaiTier(model) && { service_tier: openaiTier(model) }),
     // A model that thinks first refuses a custom temperature.
     ...(effort === 'none' && options.temperature !== undefined && { temperature: options.temperature }),
     ...(options.schema && {
@@ -166,7 +172,7 @@ async function initiateAnthropic(
   options: StreamOptions,
 ): Promise<AsyncIterable<string>> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const model = anthropicModel();
+  const model = anthropicModel(options.planner);
 
   // Thinking counts toward max_tokens, so leave room for it on top of the answer.
   const maxTokens = options.maxTokens + 4000;

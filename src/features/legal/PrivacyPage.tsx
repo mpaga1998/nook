@@ -65,7 +65,7 @@ export function PrivacyPage({ onBack }: PrivacyPageProps) {
             push address your browser gives us for each device, and which notifications you want.
           </li>
           <li>
-            <strong>Usage data:</strong> timestamps of actions (e.g. when a pin was created), your
+            <strong>Usage data:</strong> timestamps of actions (e.g. when a pin was created or a trip was planned), your
             IP address (retained in server logs for up to 30 days for security purposes).
           </li>
           <li>
