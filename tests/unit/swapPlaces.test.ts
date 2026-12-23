@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ answer: vi.fn(), pins: vi.fn(), inTown: vi.fn() }));
+const m = vi.hoisted(() => ({ answer: vi.fn(), pins: vi.fn(), inTown: vi.fn(), search: vi.fn() }));
 vi.mock('../../api/lib/llm.js', () => ({ streamCompletion: m.answer }));
 vi.mock('../../api/lib/log.js', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('../../api/lib/communityPins.js', () => ({ queryPinsNear: m.pins }));
 vi.mock('../../api/lib/geocodeCity.js', () => ({ geocodeCity: async () => ({ lat: 38.72, lng: -9.14 }), townsNamed: async () => [] }));
-vi.mock('../../api/lib/placeSearch.js', () => ({ isInTown: m.inTown }));
+vi.mock('../../api/lib/placeSearch.js', () => ({ isInTown: m.inTown, searchPlace: m.search }));
 
 import { parseSwap, swapOptions } from '../../api/lib/swapPlaces.js';
 import type { SwapRequest } from '../../api/lib/tripEdit.js';
@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.pins.mockResolvedValue([]);
   m.inTown.mockResolvedValue(true);
+  m.search.mockResolvedValue(null);
 });
 
 describe('parseSwap', () => {
@@ -48,6 +49,21 @@ describe('swapOptions', () => {
     expect(r.pins.map((p) => p.name)).toEqual(['Zé da Mouraria', 'O Velho Eurico']);
     expect(r.ideas.map((p) => p.name)).toEqual(['Cervejaria Ramiro', 'Das Flores']);
     expect(r.ideas[0]).toMatchObject({ why: 'good soup', price: 9, kind: undefined });
+  });
+
+  it('knows a place by a longer or shorter name', async () => {
+    m.pins.mockResolvedValue([pin('Pizzeria Spontini')]);
+    says('Panzerotti Luini', 'Spontini', 'Piz');
+    const r = await swapOptions(request({ name: 'Luini', used: [] }));
+    expect(r.pins.map((p) => p.name)).toEqual(['Pizzeria Spontini']);
+    expect(r.ideas.map((p) => p.name)).toEqual(['Piz']);
+  });
+
+  it('offers only pins close to what is around that moment', async () => {
+    says();
+    m.pins.mockResolvedValue([pin('Across The River', { lat: 38.68 }), pin('Round The Corner', { lat: 38.721 })]);
+    m.search.mockImplementation(async (name: string) => (name === 'Graça' ? { lat: 38.72, lng: -9.13 } : null));
+    expect((await swapOptions(request())).pins.map((p) => p.name)).toEqual(['Round The Corner']);
   });
 
   it('leaves out ideas that nobody can find', async () => {

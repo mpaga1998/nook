@@ -9,7 +9,8 @@ import { fixItineraryStyle } from './itineraryStyle.js';
 import { streamCompletion } from './llm.js';
 import { logger } from './log.js';
 import { placeChecker } from './placeCheck.js';
-import { distanceKm, type LatLng } from './placeMatch.js';
+import { distanceKm, keyWords, type LatLng } from './placeMatch.js';
+import { searchPlace } from './placeSearch.js';
 import { plain, type Positions } from './tripChecks.js';
 import { cleanText, type MealKind, type StopKind, type TripDay, type TripItem } from './tripPlan.js';
 import { townFinder } from './tripTowns.js';
@@ -19,10 +20,11 @@ import type { NewPlace, SwapOptions, SwapRequest } from './tripEdit.js';
 export const SWAP_LIMITS = { wishChars: 200, used: 200 } as const;
 const MAX_PINS = 2;
 const MAX_IDEAS = 3;
-const PINS_ASKED = 15;
+const PINS_ASKED = 60;
 const MAX_TOKENS = 1200;
-/** A pin this far from the town's centre is somewhere else. */
-const PIN_KM = 12;
+/** How far a pin may be from what it replaces or from what is around it, and from the centre when those can't be found. */
+const PIN_KM = 2.5;
+const CENTER_KM = 4;
 
 const MEALS: MealKind[] = ['breakfast', 'lunch', 'dinner'];
 const KINDS: StopKind[] = ['sight', 'activity', 'nightlife', 'stay'];
@@ -31,6 +33,12 @@ const PIN_KINDS: Record<string, StopKind> = { nightlife: 'nightlife', stay: 'sta
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const texts = (v: unknown, max: number) => (Array.isArray(v) ? v : []).map((t) => cleanText(t, 120)).filter(Boolean).slice(0, max);
 const same = (name: string) => plain(name).toLowerCase();
+/** "Luini" is "Panzerotti Luini". */
+function samePlace(a: string, b: string): boolean {
+  if (same(a) === same(b)) return true;
+  const [x, y] = [keyWords(a), keyWords(b)].sort((p, q) => p.length - q.length);
+  return x.length > 0 && x.every((w) => y.includes(w));
+}
 
 export function parseSwap(raw: unknown): SwapRequest | { error: string } {
   if (!isObject(raw) || !isObject(raw.trip)) return { error: 'trip is required' };
@@ -77,7 +85,7 @@ const SCHEMA = {
             name: text('Full name of the place, nothing else'),
             kind: { type: 'string', enum: ['meal', ...KINDS] },
             why: text('Why it is worth it, 12 words or fewer'),
-            price: { type: ['number', 'null'], description: 'Price per person as a plain number; 0 if free, null if unknown' },
+            price: { type: 'number', description: 'What one person usually pays there, as a plain number; your best estimate, 0 only if it is free' },
           },
         },
       },
@@ -87,7 +95,8 @@ const SCHEMA = {
 
 const SYSTEM = `You help a budget traveler replace one place in a planned day.
 - Suggest six real places that exist today, by the exact name on the map. Never invent one. If unsure that a place exists, leave it out.
-- All of them are in the town given, and open on that weekday at that time.
+- All of them are in the town given, and open on that weekday at that time and for the hour after it. If a place closes early or keeps odd days, leave it out.
+- Never the place to replace, also not under a longer or shorter name.
 - Prefer places a short walk from what comes before and after, and different from each other.
 - Plain words, no marketing.`;
 
@@ -141,15 +150,22 @@ export async function swapOptions(r: SwapRequest): Promise<SwapOptions> {
   const at: Positions = await townFinder(r.trip, known)([r.town]).catch(() => new Map());
   const center = at.get(r.town);
 
-  const taken = new Set([r.name, ...r.used].map(same));
+  const taken = [r.name, ...r.used];
   const fresh = <T extends { name: string }>(list: T[]) => list.filter((p) => {
-    if (taken.has(same(p.name))) return false;
-    taken.add(same(p.name));
+    if (taken.some((t) => samePlace(t, p.name))) return false;
+    taken.push(p.name);
     return true;
   });
 
-  const near = center ? (await queryPinsNear(center, pinCategories(r), PINS_ASKED)).filter((p) => distanceKm(p, center) <= PIN_KM) : [];
-  const candidates = near.filter((p) => !taken.has(same(p.name)));
+  const [around, all] = center
+    ? await Promise.all([
+      Promise.all([r.name, ...r.near].map((name) => searchPlace(name, center).catch(() => null))),
+      queryPinsNear(center, pinCategories(r), PINS_ASKED),
+    ])
+    : [[], []];
+  const spots = around.filter((p): p is LatLng => p !== null);
+  const near = center ? all.filter((p) => (spots.length > 0 ? spots.some((s) => distanceKm(p, s) <= PIN_KM) : distanceKm(p, center) <= CENTER_KM)) : [];
+  const candidates = near.filter((p) => !taken.some((t) => samePlace(t, p.name))).slice(0, 15);
   // A wish needs judgement, so then the model picks from the pins too.
   const pins: NewPlace[] = r.wish ? [] : fresh(candidates.slice(0, MAX_PINS))
     .map((p) => ({ name: p.name, why: '', pinId: p.id, ...(!r.meal && { kind: PIN_KINDS[p.category] ?? 'sight' }) }));
