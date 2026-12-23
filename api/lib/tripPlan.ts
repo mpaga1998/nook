@@ -5,6 +5,13 @@
  * provider holds a model to a schema.
  */
 
+import {
+  amount, cleanNumber, cleanPin, cleanText, isObject, list, MAX_NAME, object, oneOf, oneOfThese, text, TRANSPORT_MODES, type Raw, type Schema,
+} from './tripFields.js';
+import { readRoute, type RouteStop, type RouteTask, type TripRoute } from './tripRoute.js';
+
+export { cleanText } from './tripFields.js';
+
 export type StopKind = 'sight' | 'activity' | 'nightlife' | 'stay' | 'rest' | 'hub';
 export type MealKind = 'breakfast' | 'lunch' | 'dinner';
 export type TransportMode = 'train' | 'bus' | 'flight' | 'ferry' | 'car';
@@ -111,26 +118,18 @@ export interface TripPlan {
   currency: string;
   days: TripDay[];
   tips: string[];
+  /** A trip planned by stops. Its days are empty until the traveler has a stop planned day by day. */
+  route?: TripRoute;
 }
 
 const STOP_KINDS: StopKind[] = ['sight', 'activity', 'nightlife', 'stay', 'rest', 'hub'];
 const MEALS: MealKind[] = ['breakfast', 'lunch', 'dinner'];
-const TRANSPORT_MODES: TransportMode[] = ['train', 'bus', 'flight', 'ferry', 'car'];
 const HOP_MODES: HopMode[] = ['walk', 'metro', 'tram', 'bus', 'train', 'taxi', 'boat', 'bike'];
 
 // ---------------------------------------------------------------------------
 // Schema for the model. Only keywords every provider takes: no lengths,
 // ranges or patterns. checkDay() covers those. "" stands for "none".
 // ---------------------------------------------------------------------------
-
-type Schema = Record<string, unknown>;
-const text = (description: string): Schema => ({ type: 'string', description });
-const oneOf = (values: string[], description?: string): Schema => ({ type: 'string', enum: values, ...(description && { description }) });
-const amount = (description: string): Schema => ({ type: ['number', 'null'], description });
-const list = (items: Schema, description?: string): Schema => ({ type: 'array', items, ...(description && { description }) });
-const object = (properties: Record<string, Schema>): Schema => ({
-  type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
-});
 
 const TIME = text('24-hour start time, HH:MM');
 const PRICE = amount("Price per person as a plain number in the trip's currency; 0 if free, null if unknown");
@@ -202,6 +201,8 @@ export const TRIP_SCHEMA = {
   }),
 };
 
+/** The days of one stop of a route. */
+export const DAYS_SCHEMA = { name: 'days', schema: object({ days: list(DAY, 'Only the days asked for') }) };
 export const DAY_SCHEMA = { name: 'day', schema: object({ days: list(DAY, 'Exactly one day') }) };
 
 // ---------------------------------------------------------------------------
@@ -209,31 +210,11 @@ export const DAY_SCHEMA = { name: 'day', schema: object({ days: list(DAY, 'Exact
 // ---------------------------------------------------------------------------
 
 const MAX_ITEMS = 30;
-const MAX_TEXT = 300;
-const MAX_NAME = 120;
-
-type Raw = Record<string, unknown>;
-const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-export function cleanText(v: unknown, max = MAX_TEXT): string {
-  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
-}
-
-/** Zero or more, otherwise unknown. */
-function cleanNumber(v: unknown): number | undefined {
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
-}
-
 function cleanTime(v: unknown): string | undefined {
   const m = typeof v === 'string' ? v.trim().match(/^(\d{1,2}):(\d{2})$/) : null;
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return undefined;
   return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
-
-const oneOfThese = <T extends string>(v: unknown, values: T[]): T | undefined => values.find((x) => x === v);
-
-const PIN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const cleanPin = (v: Raw, saved: boolean) => (saved && typeof v.pinId === 'string' && PIN_ID.test(v.pinId) ? { pinId: v.pinId } : {});
 
 /** Only our own code can say that a time is from a timetable, never the model. */
 function cleanTiming(v: Raw, saved: boolean): Pick<TransportItem, 'timing' | 'line' | 'checkedOn' | 'clockChange'> {
@@ -381,7 +362,10 @@ export function readPlan(raw: unknown): TripPlan | null {
     if ('problems' in checked) return null;
     days.push(checked.day);
   }
+  const route = raw.route === undefined ? undefined : readRoute(raw.route, days.length);
+  if (route === null) return null;
   return {
+    ...(route && { route }),
     version: 1, planner: oneOfThese(raw.planner, PLANNERS), title: cleanText(raw.title, MAX_NAME), summary: cleanText(raw.summary, 400), currency, days,
     tips: (Array.isArray(raw.tips) ? raw.tips : []).slice(0, 10).map((t) => cleanText(t)).filter(Boolean),
   };
@@ -398,9 +382,30 @@ export function withDay(plan: TripPlan, day: TripDay): TripPlan {
   return { ...plan, days: [...rest, swapped].sort((a, b) => a.day - b.day) };
 }
 
+/** New days for a trip that has none there yet. A day the traveler may have changed since stays. */
+export const fillDays = (plan: TripPlan, days: TripDay[]): TripPlan =>
+  days.reduce((p, d) => (p.days[d.day - 1]?.items.length === 0 ? withDay(p, d) : p), plan);
+
+/** The trip as it grows, piece by piece. Pieces that aren't part of the trip itself leave it as it is. */
+export function addToPlan(plan: TripPlan | null, event: TripEvent): TripPlan | null {
+  if (event.type === 'start') {
+    const { title, summary, currency, planner, stops } = event;
+    return { version: 1, planner, title, summary, currency, days: [], tips: [], ...(stops !== undefined && { route: { stops: [], book: [] } }) };
+  }
+  if (!plan) return null;
+  if (event.type === 'day') return { ...plan, days: [...plan.days, event.day] };
+  if (event.type === 'tips') return { ...plan, tips: event.tips };
+  if (event.type === 'stop' && plan.route) return { ...plan, route: { ...plan.route, stops: [...plan.route.stops, event.stop] } };
+  if (event.type === 'book' && plan.route) return { ...plan, route: { ...plan.route, book: event.book } };
+  return plan;
+}
+
 /** What the planner sends the app, one JSON object per line. */
 export type TripEvent =
-  | { type: 'start'; title: string; summary: string; currency: string; planner?: Planner }
+  /** `stops`: this trip is a route, with that many stops. */
+  | { type: 'start'; title: string; summary: string; currency: string; planner?: Planner; stops?: number }
+  | { type: 'stop'; stop: RouteStop }
+  | { type: 'book'; book: RouteTask[] }
   | { type: 'day'; day: TripDay }
   | { type: 'tips'; tips: string[] }
   /** The trip is in the traveler's trips now, under this id. */
@@ -412,8 +417,9 @@ export const TRIP_EVENTS_TYPE = 'application/x-ndjson';
 
 /** A whole trip as the events that would have built it. */
 export const planEvents = (plan: TripPlan): TripEvent[] => [
-  { type: 'start', title: plan.title, summary: plan.summary, currency: plan.currency, planner: plan.planner },
+  { type: 'start', title: plan.title, summary: plan.summary, currency: plan.currency, planner: plan.planner, ...(plan.route && { stops: plan.route.stops.length }) },
   ...plan.days.map((day): TripEvent => ({ type: 'day', day })),
+  ...(plan.route ? [...plan.route.stops.map((stop): TripEvent => ({ type: 'stop', stop })), { type: 'book' as const, book: plan.route.book }] : []),
   { type: 'tips', tips: plan.tips },
   { type: 'end' },
 ];

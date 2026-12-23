@@ -3,6 +3,7 @@
  * and shared: one `## Day N` section per day, timed bullets, and
  * `[Name](mapbox:Name|Town)` links that the map and the save button read.
  */
+import { stopDays, type RouteRide, type RouteStop } from './tripRoute.js';
 import { clockMinutes, type HopItem, type HopMode, type MealChoice, type TransportItem, type TransportMode, type TripDay, type TripItem, type TripPlan } from './tripPlan.js';
 
 const SYMBOLS: Record<string, string> = { EUR: '€', GBP: '£', USD: '$', JPY: '¥', KRW: '₩' };
@@ -148,12 +149,46 @@ export function tipsMarkdown(tips: string[]): string {
   return `## Smart tips\n\n${tips.map((t) => `- ${t}`).join('\n')}\n`;
 }
 
+/** "Flight to Tuxtla, 1 h 40 min, then bus to San Cristóbal, 1 h 30 min" */
+export const ridesText = (rides: RouteRide[]) => rides.map((r, i) => {
+  const name = TRANSPORT_NAMES[r.mode];
+  return `${i === 0 ? name : `then ${name.toLowerCase()}`} to ${r.to}${r.minutes === undefined ? '' : `, ${formatMinutes(r.minutes)}`}`;
+}).join(', ');
+
+export const nightsText = (nights: number) => `${nights} ${nights === 1 ? 'night' : 'nights'}`;
+
+/** The heading is what the map reads the stop's number from, see itineraryPlaces.ts. */
+function stopMarkdown(plan: TripPlan, stop: RouteStop, index: number): string {
+  const { from, to } = stopDays(plan.route!.stops, index);
+  const days = plan.days.slice(from - 1, to);
+  const price = (n: number | undefined) => (n === undefined ? undefined : n === 0 ? 'free' : `~${formatPrice(n, plan.currency)}`);
+  const facts = (...parts: (string | undefined)[]) => ((all) => (all ? ` (${all})` : ''))(join(parts, ', '));
+  return [
+    `## Stop ${index + 1} — ${stop.town} · ${days[0] ? `${formatDay(days[0].date, false)}, ` : ''}${nightsText(stop.nights)}`,
+    '',
+    ...(stop.rides.length > 0 ? [`Getting there: ${ridesText(stop.rides)}.${stop.rideNote ? ` ${stop.rideNote}` : ''}`, ''] : []),
+    ...(stop.intro ? [stop.intro, ''] : []),
+    ...(stop.best ? [`**${stop.best.title}.** ${stop.best.why}`, ''] : []),
+    ...stop.picks.map((p) => `- ${link(p.name, p.town)}${p.why && ` — ${p.why}`}${facts(p.when, p.minutes === undefined ? undefined : formatMinutes(p.minutes), price(p.price), p.pinId && 'nook pin')}`),
+    '',
+    ...(stop.food.length > 0 ? ['Where to eat:', '', ...stop.food.map((f) => `- ${link(f.name, stop.town)}${facts(price(f.price), f.why, f.pinId && 'nook pin')}`), ''] : []),
+    ...days.filter((d) => d.items.length > 0).flatMap((d) => [
+      `### ${formatDay(d.date)}${d.title ? ` · ${d.title}` : ''}`, '', ...(d.warning ? [`> ⚠️ ${d.warning}`, ''] : []), ...d.items.map((i) => itemMarkdown(i, plan.currency)), '',
+    ]),
+  ].join('\n');
+}
+
 /** The whole trip, or as much of it as there is so far. */
 export function planMarkdown(plan: TripPlan): string {
   if (plan.days.length === 0) return '';
   return [
     introMarkdown(plan.title, plan.summary, plan.days[0].date, plan.days[plan.days.length - 1].date),
-    ...plan.days.map((d) => dayMarkdown(d, plan.currency)),
+    ...(plan.route
+      ? [
+        ...plan.route.stops.map((s, i) => stopMarkdown(plan, s, i)),
+        ...(plan.route.book.length > 0 ? [`## Book these first\n\n${plan.route.book.map((t) => `- **${t.what}** ${t.why}`).join('\n')}\n`] : []),
+      ]
+      : plan.days.map((d) => dayMarkdown(d, plan.currency))),
     ...(plan.tips.length > 0 ? [tipsMarkdown(plan.tips)] : []),
   ].join('\n');
 }

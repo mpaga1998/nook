@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { CaretDown, CaretRight, Lightbulb, Star } from '@phosphor-icons/react';
 import type { TripDay, TripPlan } from '../../../api/lib/tripPlan';
 import { dayCost, formatCost, formatDay } from '../../../api/lib/tripPlanText';
 import { PlannerBadge } from './PlannerStatus';
-import { TripDayCards, type StarProps } from './TripDayCards';
+import { TripDayCards, type StarProps, type TripDayCardsProps } from './TripDayCards';
 import { hasTips, highlightOf } from './tripHighlight';
 import { useAddToMyMap } from './useAddToMyMap';
 import type { DayEditor, TripEditor } from './useTripEditor';
@@ -65,6 +65,42 @@ export function TripDayPage({ plan, day, editor, ...star }: { plan: TripPlan; da
   );
 }
 
+/** One day that folds open. */
+export function DayFold({ open, onToggle, children, ...cards }: { open: boolean; onToggle: () => void; children?: ReactNode } & TripDayCardsProps) {
+  const { day, currency, regenerating = false } = cards;
+  const panelId = useId();
+  const expanded = regenerating || open;
+  const Caret = expanded ? CaretDown : CaretRight;
+  return (
+    <section className="rounded-2xl border border-sand-200 bg-white">
+      <h3 className="m-0">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-controls={expanded ? panelId : undefined}
+          className="w-full !justify-between flex items-center gap-3 px-3.5 py-3 border-none bg-transparent text-left text-ink cursor-pointer"
+        >
+          <span className="min-w-0">
+            <span className="block text-[15px] leading-snug font-bold">{day.title || `Day ${day.day}`}</span>
+            <span className="block text-[13px] font-normal text-muted">{dayLine(day)}</span>
+          </span>
+          <span className="shrink-0 flex items-center gap-2">
+            <DayCost day={day} currency={currency} />
+            <Caret size={18} aria-hidden="true" />
+          </span>
+        </button>
+      </h3>
+      {expanded && (
+        <div id={panelId} className="px-3 pb-3">
+          <TripDayCards {...cards} />
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export interface TripPlanViewProps {
   plan: TripPlan;
   /** The trip is still being written. */
@@ -81,7 +117,6 @@ export interface TripPlanViewProps {
 export function TripPlanView({
   plan, isStreaming = false, totalDays = plan.days.length, onRegenerateDay, regeneratingDay = null, dayError = null, editor,
 }: TripPlanViewProps) {
-  const baseId = useId();
   const star = useAddToMyMap();
   const [open, setOpen] = useState<Set<number>>(() => new Set([1]));
   const allOpen = plan.days.every((d) => open.has(d.day));
@@ -128,47 +163,20 @@ export function TripPlanView({
       )}
 
       <div className="flex flex-col gap-2">
-        {plan.days.map((day) => {
-          const regenerating = regeneratingDay === day.day;
-          const expanded = regenerating || open.has(day.day);
-          const panelId = `${baseId}-day-${day.day}`;
-          const Caret = expanded ? CaretDown : CaretRight;
-          return (
-            <section key={day.day} className="rounded-2xl border border-sand-200 bg-white">
-              <h3 className="m-0">
-                <button
-                  type="button"
-                  onClick={() => toggle(day.day)}
-                  aria-expanded={expanded}
-                  aria-controls={expanded ? panelId : undefined}
-                  className="w-full !justify-between flex items-center gap-3 px-3.5 py-3 border-none bg-transparent text-left text-ink cursor-pointer"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-[15px] leading-snug font-bold">{day.title || `Day ${day.day}`}</span>
-                    <span className="block text-[13px] font-normal text-muted">{dayLine(day)}</span>
-                  </span>
-                  <span className="shrink-0 flex items-center gap-2">
-                    <DayCost day={day} currency={plan.currency} />
-                    <Caret size={18} aria-hidden="true" />
-                  </span>
-                </button>
-              </h3>
-              {expanded && (
-                <div id={panelId} className="px-3 pb-3">
-                  <TripDayCards
-                    day={day}
-                    currency={plan.currency}
-                    onRegenerate={onRegenerateDay && !isStreaming ? () => onRegenerateDay(day.day) : undefined}
-                    regenerating={regenerating}
-                    busy={regeneratingDay !== null}
-                    editor={isStreaming ? undefined : editor?.forDay(day)}
-                    {...star}
-                  />
-                </div>
-              )}
-            </section>
-          );
-        })}
+        {plan.days.map((day) => (
+          <DayFold
+            key={day.day}
+            day={day}
+            currency={plan.currency}
+            open={open.has(day.day)}
+            onToggle={() => toggle(day.day)}
+            onRegenerate={onRegenerateDay && !isStreaming ? () => onRegenerateDay(day.day) : undefined}
+            regenerating={regeneratingDay === day.day}
+            busy={regeneratingDay !== null}
+            editor={isStreaming ? undefined : editor?.forDay(day)}
+            {...star}
+          />
+        ))}
         {Array.from({ length: Math.min(waiting, 2) }, (_, i) => (
           <div key={`waiting-${i}`} aria-hidden="true" className="rounded-2xl border border-sand-200 bg-white px-3.5 py-4">
             <span className="block h-3.5 w-36 rounded-md bg-sand-100 animate-pulse" />

@@ -24,4 +24,6 @@ export interface ItineraryInput {
   budget?: 'budget' | 'mid-range' | 'luxury';
   notes?: string;
   tripType?: TripType;
+  /** A route with stops. Without it, the trip is planned day by day. */
+  shape?: 'route';
 }

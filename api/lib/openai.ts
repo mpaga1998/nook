@@ -8,8 +8,8 @@ import { logger } from './log.js';
 import { TripInput } from './types.js';
 import { streamCompletion, type LLMMessage } from './llm.js';
 import { validateTripInput } from './inputValidation.js';
-import { computeMaxTokens, tripDays } from './itineraryBudget.js';
-import { buildSystemPrompt, buildUserPrompt } from './prompts.js';
+import { computeMaxTokens, maxTokensFor, tripDays } from './itineraryBudget.js';
+import { buildRoutePrompt, buildSystemPrompt, buildUserPrompt } from './prompts.js';
 import type { TravelContext } from './travelContext.js';
 import type { PlacesContext } from './placesContext.js';
 import type { CommunityPinsContext } from './communityPins.js';
@@ -18,12 +18,13 @@ import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
 import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
-import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type Planner, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
+import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, DAYS_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type Planner, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
 import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, wishesLeftOut, type Problem, type TripState } from './tripChecks.js';
 import { placeChecker } from './placeCheck.js';
 import { realDepartures, matchRides } from './tripRides.js';
 import { townFinder } from './tripTowns.js';
+import { planRoute } from './planRoute.js';
 import { renderRegenerateDayBlock, REGENERATE_MAX_TOKENS, type RegenerateDayRequest } from './regenerateDay.js';
 
 export interface GenerationResult {
@@ -81,6 +82,32 @@ interface Version { day?: TripDay; problems: Problem[]; after?: TripState }
 const weight = ({ problems }: Version) => problems.reduce((sum, p) => sum + (isSerious(p) ? 100 : 1), 0);
 const isBetter = (a: Version, b: Version) => (a.day && b.day ? weight(a) < weight(b) : Boolean(a.day));
 
+/** The days of one stop of a route, planned on their own. */
+export interface Stretch {
+  from: number;
+  to: number;
+  town: string;
+  /** Town where the day before ends. */
+  startsIn?: string;
+  /** What the route recommends there. */
+  picks: string[];
+  /** Places that belong to the other stops. */
+  otherPlaces: string[];
+}
+
+function stretchPrompt({ from, to, town, startsIn, picks, otherPlaces }: Stretch, total: number): string {
+  return [
+    '',
+    `**🔁 WRITE ${from === to ? `DAY ${from}` : `DAYS ${from} TO ${to}`} ONLY. THIS OVERRIDES THE REQUEST ABOVE:**`,
+    `- The trip is a route, and these are the days of its stop in ${town}. \`days\` holds only ${to - from + 1 === 1 ? 'this one' : `these ${to - from + 1}`}, with \`day\` from ${from}. Follow every other rule.`,
+    ...(startsIn ? [`- Day ${from} starts in ${startsIn}, with the journey to ${town}.`] : []),
+    `- They sleep in ${town} every night${to === total ? ', and the last day ends with the departure' : `, also on day ${to}`}. Day trips come back there.`,
+    `- The traveler has seen these recommendations for ${town}. Build the days from them, under the same names, and leave out what doesn't fit: ${picks.join('; ')}`,
+    ...(otherPlaces.length > 0 ? [`- These places belong to other stops. Do not use them: ${otherPlaces.join('; ')}`] : []),
+    '- `dontMiss` is false everywhere.',
+  ].join('\n');
+}
+
 /** Asks again for one day that was missing or wrong. */
 function repairPrompt(day: number, { day: found, problems }: Version, state: TripState, endsIn?: string, keep: string[] = []): string {
   const used = [...state.used.values()].map((u) => u.name);
@@ -127,6 +154,8 @@ export async function generateItinerary(
     budgetContext?: BudgetContext;
     /** Rewrite only this day; the output is a single `## Day N` section. */
     regenerateDay?: RegenerateDayRequest;
+    /** Write only the days of one stop. */
+    stretch?: Stretch;
     /** Without one, the model set in the environment writes the trip. */
     planner?: Planner;
   } = {}
@@ -147,6 +176,8 @@ export async function generateItinerary(
 
   // STEP 2: Ask for the trip. Provider and fallback: see llm.ts.
   const only = options.regenerateDay?.day;
+  const { stretch } = options;
+  const part = only !== undefined || stretch !== undefined;
   const total = tripDays(input);
   const currency = options.travelContext?.currency ?? 'EUR';
   const userPrompt = buildUserPrompt(
@@ -161,7 +192,7 @@ export async function generateItinerary(
     await realDepartures(input, options.placesContext?.geocodedCoords),
   );
   const ask = (extra: string): LLMMessage[] => [
-    { role: 'system', content: buildSystemPrompt() },
+    { role: 'system', content: input.shape === 'route' ? buildRoutePrompt() : buildSystemPrompt() },
     { role: 'user', content: userPrompt + extra },
   ];
 
@@ -172,20 +203,29 @@ export async function generateItinerary(
   const unsolved: GenerationResult['unsolved'] = [];
   const findTowns = townFinder(input, options.placesContext?.geocodedCoords);
   const checkPlaces = placeChecker(input, { pins: options.communityPinsContext, places: options.placesContext });
-  let state = only === undefined || only === 1
-    ? startState(townOf(input.arrival.location), options.regenerateDay?.otherPlaces)
-    : startState(options.regenerateDay?.startsIn, options.regenerateDay?.otherPlaces);
+  if (input.shape === 'route') {
+    const { plan: route, markdown: text, retried } = await planRoute(input, {
+      ask, findTowns, checkPlaces, currency, planner, pins: options.communityPinsContext?.pins ?? [], onEvent: options.onEvent,
+    });
+    return { plan: route, markdown: text, retriedDays: retried ? [1] : [], failedDays: [], unsolved: [] };
+  }
+  const around = options.regenerateDay ?? stretch;
+  let state = (only ?? stretch?.from ?? 1) === 1
+    ? startState(townOf(input.arrival.location), around?.otherPlaces)
+    : startState(around?.startsIn, around?.otherPlaces);
   let tries = 0;
   let markdown = '';
-  let next = only ?? 1;
-  const end = only ?? total;
+  let next = only ?? stretch?.from ?? 1;
+  const end = only ?? stretch?.to ?? total;
+  /** Where a day has to end, when the days after it are fixed already. */
+  const endOf = (day: number) => options.regenerateDay?.endsIn ?? (stretch && day === end && day !== total ? stretch.town : undefined);
   const emit = (text: string) => {
     const piece = markdown ? `\n${text}` : text;
     markdown += piece;
     options.onToken?.(piece);
   };
   const intro = (head: Record<string, unknown>) => {
-    if (only !== undefined || plan.title) return;
+    if (part || plan.title) return;
     plan.title = fixItineraryStyle(cleanText(head.title, 120)).text || input.arrival.location;
     plan.summary = fixItineraryStyle(cleanText(head.summary, 400)).text;
     options.onEvent?.({ type: 'start', title: plan.title, summary: plan.summary, currency, planner });
@@ -199,7 +239,7 @@ export async function generateItinerary(
   const keep = (checked: TripDay) => {
     const day = markPins(fixStyle(checked), options.communityPinsContext?.pins ?? []);
     // One don't-miss per trip: the first one stands.
-    let taken = plan.days.some((d) => d.items.some((i) => i.type === 'stop' && i.dontMiss));
+    let taken = stretch !== undefined || plan.days.some((d) => d.items.some((i) => i.type === 'stop' && i.dontMiss));
     for (const i of day.items) {
       if (i.type !== 'stop' || !i.dontMiss) continue;
       if (taken) delete i.dontMiss;
@@ -215,7 +255,7 @@ export async function generateItinerary(
     const rides = await matchRides(checked.day, at);
     const trimmed = trimStays(day === total ? leaveInTime(rides.day, input) : rides.day);
     const real = await checkPlaces(trimmed, at);
-    const order = checkOrder(real.day, state, input, at, { lastDay: total, endsIn: options.regenerateDay?.endsIn });
+    const order = checkOrder(real.day, state, input, at, { lastDay: total, endsIn: endOf(day) });
     return { day: real.day, after: order.after, problems: [...rides.problems, ...order.problems, ...real.problems] };
   };
 
@@ -224,7 +264,7 @@ export async function generateItinerary(
     const day = next++;
     let best = await check(raw, day);
     // Later days are written already, and start where this one was meant to end.
-    const endsIn = day === total ? undefined : options.regenerateDay?.endsIn ?? best.day?.sleepIn;
+    const endsIn = day === total ? undefined : endOf(day) ?? best.day?.sleepIn;
     for (let n = 0; n < TRIES_PER_DAY && best.problems.some(isSerious) && tries < TRIES_PER_TRIP; n++) {
       logger.warn({ day, problems: best.problems.map((p) => p.fix) }, 'OPENAI: Asking for a day again');
       tries++;
@@ -260,9 +300,9 @@ export async function generateItinerary(
   try {
     if (options.regenerateDay?.fix) await settle(options.regenerateDay.fix);
     const stream = createDayStream();
-    const messages = ask(options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : '');
-    const maxTokens = only === undefined ? computeMaxTokens(input) : REGENERATE_MAX_TOKENS;
-    const schema = only === undefined ? TRIP_SCHEMA : DAY_SCHEMA;
+    const messages = ask(options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : stretch ? stretchPrompt(stretch, total) : '');
+    const maxTokens = only !== undefined ? REGENERATE_MAX_TOKENS : stretch ? maxTokensFor(end - next + 1) : computeMaxTokens(input);
+    const schema = only !== undefined ? DAY_SCHEMA : stretch ? DAYS_SCHEMA : TRIP_SCHEMA;
     if (next <= end) for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7, schema, planner })) {
       for (const raw of stream.push(delta)) {
         intro(stream.head());
@@ -278,10 +318,10 @@ export async function generateItinerary(
     // Cut off, or fewer days than asked for.
     while (next <= end) await settle(undefined);
     if (plan.days.every((d) => d.items.length === 0)) {
-      throw new Error(only === undefined ? 'The planner could not write this trip. Try again.' : 'The planner could not write a new day. Try again.');
+      throw new Error(`The planner could not write ${stretch ? 'these days' : only === undefined ? 'this trip' : 'a new day'}. Try again.`);
     }
 
-    if (only === undefined) {
+    if (!part) {
       const { tips } = stream.whole();
       plan.tips = (Array.isArray(tips) ? tips : [])
         .map((t) => fixItineraryStyle(cleanText(t)).text)

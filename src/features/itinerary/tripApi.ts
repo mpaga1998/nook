@@ -68,7 +68,9 @@ export async function renameTrip(id: string, title: string): Promise<void> {
 /** What a saved trip was planned from, as far as we still know it. */
 export function tripInput(trip: Trip, plan: TripPlan): ItineraryInput {
   const town = (place: string) => place.split(',')[0].trim().toLowerCase();
-  const nights = plan.days.flatMap((d) => (d.sleepIn ? [d.sleepIn] : []));
+  const nights = plan.route
+    ? plan.route.stops.map((s) => [s.town, s.country].filter(Boolean).join(', '))
+    : plan.days.flatMap((d) => (d.sleepIn ? [d.sleepIn] : []));
   const start = trip.arrival_location || nights[0] || trip.title;
   const end = trip.departure_location || nights[nights.length - 1] || start;
   return {

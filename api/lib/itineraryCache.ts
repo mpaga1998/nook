@@ -41,6 +41,7 @@ interface NormalisedTrip {
   interests: string[];
   desiredAttractions: string[];
   notes: string | undefined;
+  shape: 'route' | undefined;
 }
 
 function normaliseTrip(input: TripInput): NormalisedTrip {
@@ -58,6 +59,7 @@ function normaliseTrip(input: TripInput): NormalisedTrip {
     interests:          [...(input.interests ?? [])].map((i) => i.toLowerCase().trim()).sort(),
     desiredAttractions: [...(input.desiredAttractions ?? [])].map((a) => a.toLowerCase().trim()).sort(),
     notes:              input.notes?.toLowerCase().trim() || undefined,
+    shape:              input.shape,
   };
 }
 

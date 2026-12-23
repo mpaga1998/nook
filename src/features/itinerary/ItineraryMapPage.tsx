@@ -14,7 +14,7 @@ import { MapCanvas } from "../map/MapCanvas";
 import { dayColor } from "../map/mapTheme";
 import { addSavedPlace, listSavedPlaces } from "../savedPlaces/savedPlacesApi";
 import { parseTripPlaces, tripDays, type TripPlace } from "./itineraryPlaces";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useConfirm } from "../../components/dialogContext";
 import { track } from "../../lib/analytics";
 import { shareLink } from "../../lib/shareLink";
@@ -22,6 +22,10 @@ import { tripPath, tripShareUrl } from "../../lib/navigation";
 import { setItineraryPublic } from "../profile/publicProfileApi";
 import { ItineraryPreview } from "./ItineraryPreview";
 import { TripDayPage, TripTips } from "./TripPlanView";
+import { RouteView } from "./RouteView";
+import { RouteMap } from "./RouteMap";
+import { readSpot, spotParams, type RouteSpot } from "./routeSpot";
+import { useStopPlanning } from "./useStopPlanning";
 import { PlannerBadge } from "./PlannerStatus";
 import { hasTips } from "./tripHighlight";
 import { downloadCalendar } from "./tripCalendar";
@@ -113,6 +117,7 @@ async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
 /** Which places in a plan are nook pins, by the same key parseTripPlaces uses. */
 function pinIdsOf(plan: TripPlan | null | undefined): Map<string, string> {
   const ids = new Map<string, string>();
+  for (const p of plan?.route?.stops.flatMap((s) => [...s.picks, ...s.food]) ?? []) if (p.pinId) ids.set(p.name.trim().toLowerCase(), p.pinId);
   for (const item of plan?.days.flatMap((d) => d.items) ?? []) {
     const places = item.type === "stop" ? [item] : item.type === "meal" ? [item.pick, ...(item.second ? [item.second] : [])] : [];
     for (const p of places) if (p.pinId) ids.set(p.name.trim().toLowerCase(), p.pinId);
@@ -168,7 +173,9 @@ function formatDay(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
 }
 
-function dayLabel(day: number): string {
+/** Places of a route belong to a stop, others to a day. */
+function dayLabel(day: number, isRoute = false): string {
+  if (isRoute) return `Stop ${day}`;
   return day === 0 ? "Before day 1" : `Day ${day}`;
 }
 
@@ -184,7 +191,8 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
   const [located, setLocated] = useState<Located[]>([]);
   const [missed, setMissed] = useState<TripPlace[]>([]);
   const [geocoding, setGeocoding] = useState(false);
-  const [activeDay, setActiveDay] = useState<number | "all">("all");
+  const [chosenDay, setActiveDay] = useState<number | "all">("all");
+  const [params, setParams] = useSearchParams();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // Which day of cards is open. Null until the traveler picks one.
   const [planTab, setPlanTab] = useState<number | "tips" | null>(null);
@@ -263,6 +271,11 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
   }, [itinerary, places]);
 
   const days = useMemo(() => tripDays(located), [located]);
+  // A route shows the stop that is open, and the address holds it, so that the
+  // phone's back button goes back one step.
+  const route = itinerary?.trip_plan?.route;
+  const spot = readSpot(params, route?.stops.length ?? 0);
+  const activeDay = !route ? chosenDay : spot.stop !== null && days.includes(spot.stop + 1) ? spot.stop + 1 : "all";
   const visible = useMemo(
     () => (activeDay === "all" ? located : located.filter((p) => p.day === activeDay)),
     [located, activeDay]
@@ -365,8 +378,18 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
   const openTab = planTab ?? (plan ? firstDayToShow(plan) : null);
   const openDay = plan?.days.find((d) => d.day === openTab);
 
+  const openSpot = (next: RouteSpot) => {
+    setSelectedKey(null);
+    setParams(spotParams(next));
+  };
+  useEffect(() => { planPanel.current?.scrollTo?.({ top: 0 }); }, [spot.stop, spot.days]);
+
   /** The plan and the map follow each other's day. */
   const pickDay = (next: number | "all" | "tips") => {
+    if (route) {
+      openSpot({ stop: typeof next === "number" ? next - 1 : null, days: false });
+      return;
+    }
     if (next !== "all") {
       setPlanTab(next);
       planPanel.current?.scrollTo({ top: 0 });
@@ -409,6 +432,8 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
     });
   };
   const editor = useTripEditor(plan, input, changePlan, itineraryId, itineraryId);
+
+  const planning = useStopPlanning({ trip: itinerary, apply: changePlan, editor, spot, openSpot });
 
   // ── Share, public switch, save a copy ────────────────────────────────────
   async function setPublic(next: boolean): Promise<boolean> {
@@ -491,7 +516,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
           lat: p.lat,
           lng: p.lng,
           city: p.city || undefined,
-          note: `${dayLabel(p.day)} of "${itinerary.title}"`,
+          note: `${dayLabel(p.day, Boolean(route))} of "${itinerary.title}"`,
           source: "itinerary",
         });
       }
@@ -593,7 +618,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
           {...(wide ? { "aria-label": "Plan" } : { role: "tabpanel", "aria-labelledby": "trip-tab-plan" })}
           className="flex-1 min-h-0 overflow-y-auto bg-surface lg:flex-none lg:w-[480px] lg:border-r lg:border-sand-200"
         >
-          {plan && (
+          {plan && !route && (
             <nav aria-label="Days" className="sticky top-0 z-10 flex gap-2 px-4 py-2 overflow-x-auto bg-surface border-b border-sand-200">
               {plan.days.map((d) => (
                 <DayChip key={d.day} label={dayLabel(d.day)} active={openTab === d.day} onClick={() => pickDay(d.day)} />
@@ -610,10 +635,21 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
             )}
             {status === "loading" && <p role="status" className="m-0 text-sm text-muted">Loading trip…</p>}
             {itinerary && !plan && <ItineraryPreview markdown={itinerary.markdown_content} isStreaming={false} />}
-            {plan?.planner && <PlannerBadge planner={plan.planner} className="mb-3" />}
-            {plan && openDay && <TripDayPage plan={plan} day={openDay} editor={isOwner && !offline ? editor.forDay(openDay) : undefined} {...star} />}
-            {itinerary && plan && openDay && isOwner && !offline && <RateDay tripId={itinerary.id} day={openDay} />}
-            {plan && openTab === "tips" && <TripTips plan={plan} />}
+            {plan && route && itinerary && (
+              <RouteView
+                plan={plan}
+                spot={spot}
+                onSpot={openSpot}
+                map={!wide && !offline && <RouteMap stops={route.stops} onOpen={() => showTab("map")} />}
+                planning={isOwner && !offline ? planning : undefined}
+                editor={isOwner && !offline ? editor : undefined}
+                afterDay={(day) => isOwner && !offline && <RateDay tripId={itinerary.id} day={day} />}
+              />
+            )}
+            {plan?.planner && !route && <PlannerBadge planner={plan.planner} className="mb-3" />}
+            {plan && !route && openDay && <TripDayPage plan={plan} day={openDay} editor={isOwner && !offline ? editor.forDay(openDay) : undefined} {...star} />}
+            {itinerary && plan && !route && openDay && isOwner && !offline && <RateDay tripId={itinerary.id} day={openDay} />}
+            {plan && !route && openTab === "tips" && <TripTips plan={plan} />}
 
             {plan && itinerary && (
               <button
@@ -665,12 +701,12 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
       {showMap && (
       <div className="flex-1 min-h-0 flex flex-col">
       {days.length > 1 && (
-        <nav aria-label="Filter by day" className="flex gap-2 px-4 py-2 overflow-x-auto bg-surface border-b border-sand-200 shrink-0">
-          <DayChip label="All days" active={activeDay === "all"} onClick={() => pickDay("all")} />
+        <nav aria-label={route ? "Filter by stop" : "Filter by day"} className="flex gap-2 px-4 py-2 overflow-x-auto bg-surface border-b border-sand-200 shrink-0">
+          <DayChip label={route ? "All stops" : "All days"} active={activeDay === "all"} onClick={() => pickDay("all")} />
           {days.map((d) => (
             <DayChip
               key={d}
-              label={dayLabel(d)}
+              label={route ? `${d}. ${route.stops[d - 1]?.town}` : dayLabel(d)}
               color={dayColor(d)}
               active={activeDay === d}
               onClick={() => pickDay(d)}
@@ -705,7 +741,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
               />
               <div className="min-w-0 flex-1">
                 <p className="m-0 text-[15px] font-bold">{selected.label}</p>
-                <p className="m-0 text-xs text-muted">{dayLabel(selected.day)}{selected.city ? ` · ${selected.city}` : ""}</p>
+                <p className="m-0 text-xs text-muted">{dayLabel(selected.day, Boolean(route))}{selected.city ? ` · ${selected.city}` : ""}</p>
                 {selected.context && <p className="m-0 mt-1.5 text-[13px] leading-snug">{selected.context}</p>}
               </div>
               <button
@@ -749,7 +785,7 @@ export function ItineraryMapPage({ itineraryId, onBack }: { itineraryId: string;
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold truncate">{p.label}</span>
-                      <span className="block text-xs text-muted">{dayLabel(p.day)}</span>
+                      <span className="block text-xs text-muted">{dayLabel(p.day, Boolean(route))}</span>
                     </span>
                   </button>
                 </li>

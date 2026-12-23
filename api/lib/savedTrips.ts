@@ -7,9 +7,9 @@
 import type { Json } from '../../src/lib/database.types.js';
 import { logger } from './log.js';
 import { initSupabase } from './supabaseServer.js';
-import { cleanText, readPlan, type TripPlan } from './tripPlan.js';
+import { cleanText, fillDays, readPlan, type TripDay, type TripPlan } from './tripPlan.js';
 import { planMarkdown } from './tripPlanText.js';
-import type { TripInput } from './types.js';
+import type { TripInput, TripType } from './types.js';
 
 export interface SavedTrip {
   id: string;
@@ -62,5 +62,47 @@ export async function findSavedTrip(userId: string, id: string): Promise<(SavedT
   } catch (e) {
     logger.warn({ err: e instanceof Error ? e.message : e }, 'SAVED_TRIPS: Trip could not be read');
     return null;
+  }
+}
+
+const COLUMNS = 'title, trip_plan, arrival_location, departure_location, start_date, end_date, travel_pace, budget, interests, trip_type';
+
+/** Someone's own saved route, with what it was planned from. */
+export async function findSavedRoute(userId: string, id: string): Promise<{ title: string; plan: TripPlan; input: TripInput } | null> {
+  const { data, error } = await initSupabase().from('itineraries').select(COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle();
+  if (error) throw new Error('Your trip could not be read. Try again.');
+  const plan = readPlan(data?.trip_plan);
+  if (!data || !plan?.route) return null;
+  const { stops } = plan.route;
+  const named = (s: (typeof stops)[number]) => [s.town, s.country].filter(Boolean).join(', ');
+  return {
+    title: data.title,
+    plan,
+    input: {
+      arrival: { date: plan.days[0].date, location: data.arrival_location || named(stops[0]) },
+      departure: { date: plan.days[plan.days.length - 1].date, location: data.departure_location || named(stops[stops.length - 1]) },
+      stops: stops.map(named),
+      travelPace: (data.travel_pace ?? undefined) as TripInput['travelPace'],
+      budget: (data.budget ?? undefined) as TripInput['budget'],
+      interests: data.interests ?? undefined,
+      tripType: (data.trip_type ?? undefined) as TripType | undefined,
+    },
+  };
+}
+
+/** Puts new days in a saved trip, next to anything the traveler changed in the meantime. */
+export async function storeDays(userId: string, id: string, days: TripDay[]): Promise<boolean> {
+  try {
+    const now = await findSavedTrip(userId, id);
+    if (!now) return false;
+    const plan = fillDays(now.plan, days);
+    const { error } = await initSupabase().from('itineraries')
+      .update({ trip_plan: plan as unknown as Json, markdown_content: planMarkdown(plan) })
+      .eq('id', id).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+    return true;
+  } catch (e) {
+    logger.warn({ err: e instanceof Error ? e.message : e }, 'SAVED_TRIPS: Days could not be stored');
+    return false;
   }
 }

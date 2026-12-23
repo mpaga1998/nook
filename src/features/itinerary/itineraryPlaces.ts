@@ -17,7 +17,7 @@ export interface TripPlace {
   venue: string;
   /** Nearest city/town from the link, used as a geocoding hint. */
   city: string;
-  /** Day the place first appears on (1-based). 0 = before the first day header. */
+  /** Day the place first appears on (1-based), or the stop in a route. 0 = before the first header. */
   day: number;
   /** The itinerary line it came from, without markdown, for context. */
   context: string;
@@ -26,6 +26,8 @@ export interface TripPlace {
 const LINK_RE = /\[([^\]]+)\]\(mapbox:([^)|]+)\|([^)]+)\)/g;
 // "## Day 2 — Friday", "### Day 3:", "📅 Day 1 — Monday", "**Day 4**"
 const DAY_RE = /^\s*(?:#{1,4}\s*)?(?:[*_]{1,2})?\s*(?:📅\s*)?Day\s+(\d{1,2})\b/i;
+// A route has "## Stop 2 — Oaxaca" instead.
+const STOP_RE = /^##\s+Stop\s+(\d{1,2})\b/;
 
 function safeDecode(s: string): string {
   try {
@@ -51,7 +53,7 @@ export function parseTripPlaces(markdown: string): TripPlace[] {
   let day = 0;
 
   for (const line of markdown.split('\n')) {
-    const dm = line.match(DAY_RE);
+    const dm = line.match(DAY_RE) ?? line.match(STOP_RE);
     if (dm) day = Number(dm[1]);
 
     for (const m of line.matchAll(LINK_RE)) {

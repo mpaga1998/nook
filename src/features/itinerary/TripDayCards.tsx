@@ -1,13 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
-  AirplaneTilt, Armchair, ArrowsClockwise, Bank, Bed, Bicycle, Boat, Bus, Car, CaretRight, Clock, Coffee, ForkKnife,
+  Armchair, ArrowsClockwise, Bank, Bed, Bicycle, Boat, Bus, CaretRight, Clock, Coffee, ForkKnife,
   PencilSimple,
   MapPin, Martini, NavigationArrow, PersonSimpleWalk, Star, Subway, Taxi, Ticket, Train, Tram, Warning, type Icon,
 } from '@phosphor-icons/react';
 import { pinMapPath } from '../../lib/navigation';
 import { openVenueInMapsSync } from '../../lib/venueGeocoding';
-import type { HopMode, MealChoice, StopKind, TransportMode, TripDay, TripItem } from '../../../api/lib/tripPlan';
+import type { HopMode, MealChoice, StopKind, TripDay, TripItem } from '../../../api/lib/tripPlan';
 import { arrivalOf, formatMinutes, formatPrice, hopName, rideName, timetableOf } from '../../../api/lib/tripPlanText';
+import { TRANSPORT_ICONS } from './transportIcons';
 import { canMove, canRemove, canSwap, placeName } from '../../../api/lib/tripEdit';
 import type { SaveState, TripVenue } from './useAddToMyMap';
 import type { DayEditor } from './useTripEditor';
@@ -15,7 +16,6 @@ import type { DayEditor } from './useTripEditor';
 const STOP_ICONS: Record<StopKind, Icon> = {
   sight: Bank, activity: Ticket, nightlife: Martini, stay: Bed, rest: Armchair, hub: MapPin,
 };
-const TRANSPORT_ICONS: Record<TransportMode, Icon> = { train: Train, bus: Bus, flight: AirplaneTilt, ferry: Boat, car: Car };
 const HOP_ICONS: Record<HopMode, Icon> = {
   walk: PersonSimpleWalk, metro: Subway, tram: Tram, bus: Bus, train: Train, taxi: Taxi, boat: Boat, bike: Bicycle,
 };
@@ -44,7 +44,7 @@ function mapsUrl({ name, town }: TripVenue): string {
 }
 
 /** Opens a place in the phone's own maps app. */
-function MapsLink({ venue, label, className = '', children }: { venue: TripVenue; label?: string; className?: string; children: ReactNode }) {
+export function MapsLink({ venue, label, className = '', children }: { venue: TripVenue; label?: string; className?: string; children: ReactNode }) {
   return (
     <a
       href={mapsUrl(venue)}
@@ -97,7 +97,7 @@ function Facts({ children }: { children: ReactNode[] }) {
   );
 }
 
-function PinLink({ venue }: { venue: TripVenue }) {
+export function PinLink({ venue }: { venue: TripVenue }) {
   return (
     <a
       href={pinMapPath(venue.pinId!)}

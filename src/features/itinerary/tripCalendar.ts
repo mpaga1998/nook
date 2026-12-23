@@ -4,6 +4,7 @@
  * Tokyo stays 09:00 wherever the traveler's calendar is set.
  */
 import type { MealChoice, TransportItem, TripDay, TripItem, TripPlan } from '../../../api/lib/tripPlan';
+import { stopDays } from '../../../api/lib/tripRoute';
 import { formatPrice, rideName, timetableOf } from '../../../api/lib/tripPlanText';
 
 /** Used when the trip doesn't say how long something takes. */
@@ -92,6 +93,26 @@ function dayEvents(day: TripDay, currency: string, uid: string, now: string): st
   });
 }
 
+/** A stop of a route as one event of whole days, for the calendar's top row. */
+function stopEvents(plan: TripPlan, uid: string, now: string): string[] {
+  const stops = plan.route?.stops ?? [];
+  const whole = (date: string) => date.replace(/-/g, '');
+  return stops.flatMap((stop, i) => {
+    const { from } = stopDays(stops, i);
+    return [
+      'BEGIN:VEVENT',
+      `UID:${uid}-stop-${i}@nook`,
+      `DTSTAMP:${now}`,
+      `DTSTART;VALUE=DATE:${whole(plan.days[from - 1].date)}`,
+      `DTEND;VALUE=DATE:${whole(plan.days[from - 1 + stop.nights].date)}`,
+      `SUMMARY:${escape(stop.town)}`,
+      `LOCATION:${escape([stop.town, stop.country].filter(Boolean).join(', '))}`,
+      `DESCRIPTION:${escape([stop.intro, stop.picks.map((p) => p.name).join(', ')].filter(Boolean).join('\n'))}`,
+      'END:VEVENT',
+    ];
+  });
+}
+
 /** `id` keeps the events the same when the trip is exported again. */
 export function tripCalendar(plan: TripPlan, id: string, now = new Date()): string {
   const made = `${now.toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
@@ -101,6 +122,7 @@ export function tripCalendar(plan: TripPlan, id: string, now = new Date()): stri
     'PRODID:-//nook//Trip planner//EN',
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${escape(plan.title)}`,
+    ...stopEvents(plan, id, made),
     ...plan.days.flatMap((day) => dayEvents(day, plan.currency, id, made)),
     'END:VCALENDAR',
   ].map((line) => `${fold(line)}\r\n`).join('');
