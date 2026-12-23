@@ -190,6 +190,8 @@ async function ownChecks(input: TripInput, plan: TripPlan): Promise<{ left: stri
 }
 
 interface Result {
+  /** For each meal, whether it has a price. */
+  meals: boolean[];
   id: string;
   /** Trains, buses and ferries between towns. */
   rides: string[];
@@ -231,7 +233,7 @@ async function run(id: string, input: TripInput, file: string, saved?: string): 
   }
   const seconds = (Date.now() - start) / 1000;
   if (!saved) writeFileSync(join(out, `${file}.md`), markdown);
-  if (error) return { id: file, seconds, error, left: [], unreal: [], rides: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
+  if (error) return { id: file, seconds, error, left: [], unreal: [], rides: [], meals: [], issues: [], venues: 0, unconfirmed: [], unplacedTowns: [], ...form };
 
   const lookups = await lookUp(input, markdown);
   const venues = venuesOf(markdown);
@@ -240,6 +242,7 @@ async function run(id: string, input: TripInput, file: string, saved?: string): 
     ...(trip ? await ownChecks(input, trip) : { left: [], unreal: [] }),
     rides: (trip?.days ?? []).flatMap((d) => d.items.flatMap((i) => (i.type === 'transport' && i.mode !== 'flight' && i.mode !== 'car' && i.from.town !== i.to.town
       ? [`${i.timing} day ${d.day} ${i.time} ${i.mode} ${i.line ?? ''} ${i.from.name} (${i.from.town}) to ${i.to.name} (${i.to.town}), ${i.minutes} min`] : []))),
+    meals: (trip?.days ?? []).flatMap((d) => d.items.flatMap((i) => (i.type === 'meal' ? [i.pick.price !== undefined && i.pick.price > 0] : []))),
     issues: checkFacts(input, markdown, lookups),
     venues: venues.length,
     unconfirmed: venues.filter((v) => lookups.venues.get(venueKey(v)) === 'unknown').map((v) => `${v.name} (${v.city})`),
@@ -291,6 +294,7 @@ console.log(`Trips the planner's own checks pass: ${planned.filter((r) => r.left
 console.log(`Launch city places that can't be found: ${sum((r) => r.unreal.length)} in ${planned.filter((r) => r.unreal.length > 0).length} trips`);
 const checked = (r: Result) => r.rides.filter((x) => x.startsWith('checked')).length;
 console.log(`Rides between towns from a timetable: ${sum(checked)} of ${sum((r) => r.rides.length)}`);
+console.log(`Meals with a price: ${sum((r) => r.meals.filter(Boolean).length)} of ${sum((r) => r.meals.length)}`);
 console.log(`Repeated sights (not counted): ${sum((r) => r.issues.length - mistakes(r).length)}`);
 console.log(`Venues Mapbox couldn't confirm (not counted): ${sum((r) => r.unconfirmed.length)} of ${sum((r) => r.venues)}`);
 if (!saved) {

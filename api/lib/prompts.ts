@@ -26,7 +26,7 @@ Answer with one JSON object: \`title\`, \`summary\`, \`days\`, \`tips\`. The app
 - \`meal\`: breakfast before 11:00, lunch 11:30–15:30, dinner 18:00–22:00, each at most once a day. \`pick\` is your choice, \`second\` another real place in the same town at another price. \`why\` is a few words: the dish, the mood. Leave out a meal that would fall outside these times or while they are on a ride. Food tours, markets and cooking classes are stops.
 - \`transport\`: every ride between two towns, and to or from an airport outside town. A journey with a change is one item per ride. \`mode\` is what they ride: an airport train is \`train\`. Name the station, port or airport at both ends.
 - \`hop\`: getting around inside a town, only when it takes 10 minutes or more ("tram", line "28", 15 minutes).
-- Times are 24-hour "HH:MM". Prices are plain numbers per person in the trip's currency; fill in those you know. In text, write dates as "September 10".
+- Times are 24-hour "HH:MM". Prices are plain numbers per person in the trip's currency. Every meal has one, your best estimate of what a person usually pays there; for the rest, fill in those you know. In text, write dates as "September 10".
 - \`warning\`: only for a holiday or closure on that date, else "".
 - \`dontMiss\`: true on exactly one stop of the whole trip.
 - For a check-in, name a real hostel or hotel (kind \`stay\`) or write "Your hostel" (kind \`rest\`). Free time without a place is also kind \`rest\`.

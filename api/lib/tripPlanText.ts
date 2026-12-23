@@ -25,15 +25,30 @@ export function formatDay(date: string, weekday = true): string {
   });
 }
 
-/** Per person, from the first choice of each meal. Unknown prices count as nothing. */
-export function dayCost(day: TripDay): { food: number; transport: number; activities: number; total: number } {
+type Costs<T> = Record<'food' | 'transport' | 'activities' | 'total', T>;
+
+/** Per person, from the first choice of each meal. `more` is true where a price is unknown, so the sum is too low. */
+export function dayCost(day: TripDay): Costs<number> & { more: Costs<boolean> } {
   const cost = { food: 0, transport: 0, activities: 0 };
+  const more = { food: false, transport: false, activities: false };
   for (const i of day.items) {
+    if (i.type === 'meal') more.food ||= i.pick.price === undefined;
+    if (i.type === 'transport') more.transport ||= i.price === undefined;
+    if (i.type === 'stop' && ['sight', 'activity', 'nightlife'].includes(i.kind)) more.activities ||= i.price === undefined;
     if (i.type === 'meal') cost.food += i.pick.price ?? 0;
     if (i.type === 'transport') cost.transport += i.price ?? 0;
     if (i.type === 'stop' && i.kind !== 'stay') cost[i.kind === 'hub' ? 'transport' : 'activities'] += i.price ?? 0;
   }
-  return { ...cost, total: cost.food + cost.transport + cost.activities };
+  return {
+    ...cost, total: cost.food + cost.transport + cost.activities,
+    more: { ...more, total: more.food || more.transport || more.activities },
+  };
+}
+
+/** "â‚¬22 or more" when a price is missing, and nothing when none is known. */
+export function formatCost(amount: number, more: boolean, currency: string, about: string): string | undefined {
+  if (more) return amount === 0 ? undefined : `${formatPrice(amount, currency)} or more`;
+  return `${amount === 0 ? '' : about}${formatPrice(amount, currency)}`;
 }
 
 export const TRANSPORT_NAMES: Record<TransportMode, string> = { train: 'Train', bus: 'Bus', flight: 'Flight', ferry: 'Ferry', car: 'Drive' };
@@ -110,7 +125,7 @@ const heading = (day: number, date: string, title?: string) => `## Day ${day} â€
 export function dayMarkdown(day: TripDay, currency: string): string {
   if (day.items.length === 0) return failedDayMarkdown(day.day, day.date);
   const cost = dayCost(day);
-  const cells = [cost.food, cost.transport, cost.activities].map((n) => (n === 0 ? formatPrice(0, currency) : `~${formatPrice(n, currency)}`));
+  const cell = (what: keyof Costs<number>) => formatCost(cost[what], cost.more[what], currency, '~') ?? 'unknown';
   return [
     heading(day.day, day.date, day.title),
     '',
@@ -119,7 +134,7 @@ export function dayMarkdown(day: TripDay, currency: string): string {
     '',
     '| Food | Transport | Activities | Day total |',
     '|------|-----------|-----------|-----------|',
-    `| ${cells.join(' | ')} | **~${formatPrice(cost.total, currency)}** |`,
+    `| ${cell('food')} | ${cell('transport')} | ${cell('activities')} | **${cell('total')}** |`,
     '',
   ].join('\n');
 }

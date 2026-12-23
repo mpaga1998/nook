@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { CaretDown, CaretRight, Lightbulb, Star } from '@phosphor-icons/react';
 import type { TripDay, TripPlan } from '../../../api/lib/tripPlan';
-import { dayCost, formatDay, formatPrice } from '../../../api/lib/tripPlanText';
+import { dayCost, formatCost, formatDay } from '../../../api/lib/tripPlanText';
 import { TripDayCards, type StarProps } from './TripDayCards';
 import { hasTips, highlightOf } from './tripHighlight';
 import { useAddToMyMap } from './useAddToMyMap';
@@ -13,11 +13,12 @@ function dayLine(day: TripDay): string {
 }
 
 function DayCost({ day, currency }: { day: TripDay; currency: string }) {
-  const { total } = dayCost(day);
-  if (total === 0) return null;
+  const { total, more } = dayCost(day);
+  const text = total === 0 ? undefined : formatCost(total, more.total, currency, 'about ');
+  if (!text) return null;
   return (
     <span className="shrink-0 px-2.5 py-1 rounded-full bg-brand-50 text-brand-800 text-[13px] font-semibold whitespace-nowrap">
-      about {formatPrice(total, currency)}
+      {text}
     </span>
   );
 }
