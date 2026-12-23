@@ -90,9 +90,11 @@ export interface ItineraryFormProps {
   initialAttractions?: string;
   /** Batch 10: pre-fills "Where are you going?", e.g. the main city of a trip list. */
   initialDestination?: string;
+  /** There are no trips left this month. */
+  blocked?: boolean;
 }
 
-export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttractions, initialDestination }: ItineraryFormProps) {
+export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttractions, initialDestination, blocked = false }: ItineraryFormProps) {
   // Treat unknown / loading role as traveler so we don't make travelers
   // wait an extra render to see the wedge picker.
   const showTripType = userRole !== 'hostel';
@@ -629,7 +631,8 @@ export function ItineraryForm({ onSubmit, error, isMobile, userRole, initialAttr
       {/* Submit */}
       <button
         type="submit"
-        className="px-4 py-3 rounded-full border-none bg-brand-700 hover:bg-brand-800 text-white cursor-pointer font-semibold text-base mt-2 min-h-[52px]"
+        disabled={blocked}
+        className="px-4 py-3 rounded-full border-none bg-brand-700 enabled:hover:bg-brand-800 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-base mt-2 min-h-[52px]"
       >
         <Sparkle size={20} weight="fill" className="mr-2" aria-hidden="true" />Plan my trip
       </button>

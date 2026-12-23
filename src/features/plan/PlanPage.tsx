@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from "react-router";
 import { Sparkle } from "@phosphor-icons/react";
 import { Button, PageHeader } from "../../components/ui";
 import { FeatureErrorBoundary } from "../../components/FeatureErrorBoundary";
+import { PlannerStatus } from "../itinerary/PlannerStatus";
+import { useAllowance } from "../itinerary/useAllowance";
 import { SavedItinerariesTab } from "../profile/tabs/SavedItinerariesTab";
 
 const ItineraryModal = lazy(() =>
@@ -21,6 +23,7 @@ export function PlanPage() {
   const [attractions] = useState(state?.attractions);
   // Bumped when the planner closes so a trip saved there shows up in the list.
   const [listKey, setListKey] = useState(0);
+  const allowance = useAllowance(true, listKey);
 
   return (
     <div className="min-h-full bg-lace text-ink">
@@ -36,7 +39,8 @@ export function PlanPage() {
           <p className="m-0 text-sm text-muted">
             Tell nook where and for how long. The plan is built from corners other travelers pinned.
           </p>
-          <Button size="lg" className="!rounded-full self-start" onClick={() => setPlannerOpen(true)}>
+          {allowance && <PlannerStatus allowance={allowance} />}
+          <Button size="lg" disabled={allowance?.next === null} className="!rounded-full self-start" onClick={() => setPlannerOpen(true)}>
             Start a new plan
           </Button>
         </section>

@@ -7,13 +7,17 @@ const day = (n: number, name: string): TripDay => ({
   day: n, date: `2027-05-0${n}`, title: `Around ${name}`,
   items: [{ type: 'stop', time: '10:00', name, town: 'Lisbon', kind: 'sight', why: 'quiet', price: 0 }],
 });
-const plan: TripPlan = { version: 1, title: 'Lisbon slowly', summary: 'Two days.', currency: 'EUR', days: [day(1, 'Graça'), day(2, 'Belém')], tips: ['Go early'] };
+const plan: TripPlan = { version: 1, planner: 'premium', title: 'Lisbon slowly', summary: 'Two days.', currency: 'EUR', days: [day(1, 'Graça'), day(2, 'Belém')], tips: ['Go early'] };
 
 test('plan a trip, rewrite a day, save it', async ({ page }) => {
   await stubSupabase(page, true);
   await stubPlaceLookups(page);
   let saved: { title?: string; plan?: TripPlan } = {};
   await page.route('**/api/itinerary', async (r) => {
+    if (r.request().method() === 'GET') {
+      await r.fulfill({ json: { member: false, premiumLeft: 2, standardLeft: 5, next: 'premium', resetsOn: '2027-01-01' } });
+      return;
+    }
     const rewrite = Boolean(r.request().postDataJSON().regenerateDay);
     const events: TripEvent[] = rewrite ? [{ type: 'day', day: day(2, 'Marvila') }, { type: 'end' }] : planEvents(plan);
     await r.fulfill({ contentType: TRIP_EVENTS_TYPE, body: events.map((e) => `${JSON.stringify(e)}\n`).join('') });
@@ -24,12 +28,14 @@ test('plan a trip, rewrite a day, save it', async ({ page }) => {
   });
 
   await page.goto('/plan');
+  await expect(page.getByText('2 trips left on our best planner')).toBeVisible();
   await page.getByRole('button', { name: 'Start a new plan' }).click();
   await page.getByLabel('Where are you going?').fill('Lisbon, Portugal');
   await page.getByLabel('First day').fill('2027-05-01');
   await page.getByLabel('Last day').fill('2027-05-02');
   await page.getByRole('button', { name: 'Plan my trip' }).click();
   await expect(page.getByText('Lisbon slowly')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Premium Planner')).toBeVisible();
   await page.getByRole('button', { name: /Day 2 ·/ }).click();
   await expect(page.getByRole('link', { name: 'Map: Belém' })).toBeVisible();
 

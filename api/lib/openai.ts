@@ -18,7 +18,7 @@ import type { PracticalContext } from './practicalContext.js';
 import type { BudgetContext } from './budgetContext.js';
 import { fixItineraryStyle } from './itineraryStyle.js';
 import { createDayStream } from './dayStream.js';
-import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
+import { checkDay, cleanText, dateOfDay, DAY_SCHEMA, emptyDay, TRIP_SCHEMA, type MealChoice, type Planner, type TripDay, type TripEvent, type TripPlan } from './tripPlan.js';
 import { dayMarkdown, introMarkdown, tipsMarkdown } from './tripPlanText.js';
 import { checkOrder, isSerious, leaveInTime, missedStops, startState, townOf, townsIn, trimStays, wishesLeftOut, type Problem, type TripState } from './tripChecks.js';
 import { placeChecker } from './placeCheck.js';
@@ -127,6 +127,8 @@ export async function generateItinerary(
     budgetContext?: BudgetContext;
     /** Rewrite only this day; the output is a single `## Day N` section. */
     regenerateDay?: RegenerateDayRequest;
+    /** Without one, the model set in the environment writes the trip. */
+    planner?: Planner;
   } = {}
 ): Promise<GenerationResult> {
   logger.info({ location: input.arrival.location }, 'OPENAI: Generating itinerary');
@@ -163,7 +165,8 @@ export async function generateItinerary(
     { role: 'user', content: userPrompt + extra },
   ];
 
-  const plan: TripPlan = { version: 1, title: '', summary: '', currency, days: [], tips: [] };
+  const { planner } = options;
+  const plan: TripPlan = { version: 1, planner, title: '', summary: '', currency, days: [], tips: [] };
   const retriedDays: number[] = [];
   const failedDays: number[] = [];
   const unsolved: GenerationResult['unsolved'] = [];
@@ -185,7 +188,7 @@ export async function generateItinerary(
     if (only !== undefined || plan.title) return;
     plan.title = fixItineraryStyle(cleanText(head.title, 120)).text || input.arrival.location;
     plan.summary = fixItineraryStyle(cleanText(head.summary, 400)).text;
-    options.onEvent?.({ type: 'start', title: plan.title, summary: plan.summary, currency });
+    options.onEvent?.({ type: 'start', title: plan.title, summary: plan.summary, currency, planner });
     emit(introMarkdown(plan.title, plan.summary, input.arrival.date, input.departure.date));
   };
   const add = (day: TripDay) => {
@@ -232,7 +235,7 @@ export async function generateItinerary(
       const found: unknown[] = [];
       try {
         const prompt = ask(extra + repairPrompt(day, best, state, endsIn, rewrite?.keep));
-        for await (const delta of streamCompletion(prompt, { maxTokens: REGENERATE_MAX_TOKENS, temperature: 0.7, schema: DAY_SCHEMA })) {
+        for await (const delta of streamCompletion(prompt, { maxTokens: REGENERATE_MAX_TOKENS, temperature: 0.7, schema: DAY_SCHEMA, planner })) {
           found.push(...again.push(delta));
         }
         const version = await check(found[0], day);
@@ -260,7 +263,7 @@ export async function generateItinerary(
     const messages = ask(options.regenerateDay ? renderRegenerateDayBlock(options.regenerateDay) : '');
     const maxTokens = only === undefined ? computeMaxTokens(input) : REGENERATE_MAX_TOKENS;
     const schema = only === undefined ? TRIP_SCHEMA : DAY_SCHEMA;
-    if (next <= end) for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7, schema })) {
+    if (next <= end) for await (const delta of streamCompletion(messages, { maxTokens, temperature: 0.7, schema, planner })) {
       for (const raw of stream.push(delta)) {
         intro(stream.head());
         const number = (raw as { day?: unknown }).day;
